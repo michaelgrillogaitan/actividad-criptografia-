@@ -1,0 +1,159 @@
+<?php
+require_once __DIR__ . '/BaseModel.php';
+
+class TicketModel extends BaseModel {
+
+    public function crear(array $data): int {
+        $this->query(
+            "INSERT INTO tickets (creado_por, categoria_id, apartamento_id, titulo, descripcion, evidencia_url, prioridad)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                $data['creado_por'],
+                $data['categoria_id'],
+                $data['apartamento_id'] ?? null,
+                $data['titulo'],
+                $data['descripcion'],
+                $data['evidencia_url'] ?? null,
+                $data['prioridad'] ?? 'media',
+            ]
+        );
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function getByUsuario(int $usuarioId, array $filtros = []): array {
+        $where  = ["t.creado_por = ?", "t.status_archivado = 0"];
+        $params = [$usuarioId];
+
+        if (!empty($filtros['estado'])) {
+            $where[]  = "t.estado = ?";
+            $params[] = $filtros['estado'];
+        }
+        if (!empty($filtros['categoria_id'])) {
+            if ($filtros['categoria_id'] === 'otros') {
+                $where[] = "ct.nombre = 'Otros'";
+            } else {
+                $where[]  = "t.categoria_id = ?";
+                $params[] = (int) $filtros['categoria_id'];
+            }
+        }
+
+        return $this->query(
+            "SELECT t.*, ct.nombre AS categoria, u.nombre AS asignado_nombre
+             FROM tickets t
+             JOIN categorias_ticket ct ON ct.id = t.categoria_id
+             LEFT JOIN usuarios u ON u.id = t.asignado_a
+             WHERE " . implode(' AND ', $where) . "
+             ORDER BY t.creado_en DESC",
+            $params
+        )->fetchAll();
+    }
+
+    public function getTodos(array $filtros = []): array {
+        $where  = ["t.status_archivado = 0"];
+        $params = [];
+        if (!empty($filtros['estado'])) {
+            $where[]  = "t.estado = ?";
+            $params[] = $filtros['estado'];
+        }
+        if (!empty($filtros['prioridad'])) {
+            $where[]  = "t.prioridad = ?";
+            $params[] = $filtros['prioridad'];
+        }
+        if (!empty($filtros['rol_creador'])) {
+            $where[]  = "r.nombre = ?";
+            $params[] = $filtros['rol_creador'];
+        }
+        if (!empty($filtros['categoria_id'])) {
+            if ($filtros['categoria_id'] === 'otros') {
+                $where[] = "ct.nombre = 'Otros'";
+            } else {
+                $where[]  = "t.categoria_id = ?";
+                $params[] = (int) $filtros['categoria_id'];
+            }
+        }
+        $sql = "SELECT t.*, ct.nombre AS categoria, r.nombre AS creador_rol,
+                       u.nombre AS creador_nombre, u.apellido AS creador_apellido,
+                       a2.nombre AS asignado_nombre
+                FROM tickets t
+                JOIN categorias_ticket ct ON ct.id = t.categoria_id
+                JOIN usuarios u  ON u.id  = t.creado_por
+                JOIN roles r     ON r.id  = u.rol_id
+                LEFT JOIN usuarios a2 ON a2.id = t.asignado_a
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY t.prioridad DESC, t.creado_en DESC";
+        return $this->query($sql, $params)->fetchAll();
+    }
+
+    public function toggleReenvioConvivencia(int $ticketId): void {
+        $this->query(
+            "UPDATE tickets SET reenviado_convivencia = NOT reenviado_convivencia WHERE id = ?",
+            [$ticketId]
+        );
+    }
+
+    public function getConvivencia(array $filtros = []): array {
+        $where  = ["t.status_archivado = 0", "t.reenviado_convivencia = 1"];
+        $params = [];
+        if (!empty($filtros['estado'])) {
+            $where[]  = "t.estado = ?";
+            $params[] = $filtros['estado'];
+        }
+        if (!empty($filtros['prioridad'])) {
+            $where[]  = "t.prioridad = ?";
+            $params[] = $filtros['prioridad'];
+        }
+        if (!empty($filtros['categoria_id'])) {
+            if ($filtros['categoria_id'] === 'otros') {
+                $where[] = "ct.nombre = 'Otros'";
+            } else {
+                $where[]  = "t.categoria_id = ?";
+                $params[] = (int) $filtros['categoria_id'];
+            }
+        }
+        return $this->query(
+            "SELECT t.*, ct.nombre AS categoria, ct.rol AS categoria_rol,
+                    u.nombre AS creador_nombre, u.apellido AS creador_apellido, r.nombre AS creador_rol
+             FROM tickets t
+             JOIN categorias_ticket ct ON ct.id = t.categoria_id
+             JOIN usuarios u  ON u.id  = t.creado_por
+             JOIN roles r     ON r.id  = u.rol_id
+             WHERE " . implode(' AND ', $where) . "
+             ORDER BY t.prioridad DESC, t.creado_en DESC",
+            $params
+        )->fetchAll();
+    }
+
+    public function cambiarEstado(int $ticketId, string $estado, int $adminId): void {
+        $cerradoEn = $estado === 'cerrado' ? 'NOW()' : 'NULL';
+        $this->query(
+            "UPDATE tickets SET estado = ?, asignado_a = ?, cerrado_en = $cerradoEn WHERE id = ?",
+            [$estado, $adminId, $ticketId]
+        );
+    }
+
+    public function agregarCategoria(string $nombre, string $rol): int {
+        $this->query(
+            "INSERT INTO categorias_ticket (nombre, rol) VALUES (?, ?)",
+            [trim($nombre), $rol]
+        );
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function getCategorias(string $rol = ''): array {
+        if ($rol) {
+            return $this->query(
+                "SELECT * FROM categorias_ticket WHERE rol = ? ORDER BY nombre",
+                [$rol]
+            )->fetchAll();
+        }
+        return $this->query("SELECT * FROM categorias_ticket ORDER BY nombre")->fetchAll();
+    }
+
+    public function archivarAntiguas(): int {
+        $stmt = $this->query(
+            "UPDATE tickets SET status_archivado = 1
+             WHERE status_archivado = 0 AND creado_en < DATE_SUB(NOW(), INTERVAL 4 MONTH)"
+        );
+        return $stmt->rowCount();
+    }
+}

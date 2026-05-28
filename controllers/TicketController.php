@@ -1,0 +1,125 @@
+<?php
+require_once __DIR__ . '/../models/TicketModel.php';
+require_once __DIR__ . '/../config/auth.php';
+
+class TicketController {
+    private TicketModel $tickets;
+
+    public function __construct() {
+        $this->tickets = new TicketModel();
+    }
+
+    public function crear(): void {
+        Auth::requerir(['residente', 'celador']);
+        $categorias = $this->tickets->getCategorias($_SESSION['usuario_rol'] ?? '');
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $evidenciaUrl = $this->subirEvidencia();
+
+            $data = [
+                'creado_por'     => $_SESSION['usuario_id'],
+                'categoria_id'   => (int) filter_input(INPUT_POST, 'categoria_id', FILTER_SANITIZE_NUMBER_INT),
+                'titulo'         => filter_input(INPUT_POST, 'titulo',      FILTER_SANITIZE_SPECIAL_CHARS),
+                'descripcion'    => filter_input(INPUT_POST, 'descripcion', FILTER_SANITIZE_SPECIAL_CHARS),
+                'prioridad'      => filter_input(INPUT_POST, 'prioridad',   FILTER_SANITIZE_SPECIAL_CHARS),
+                'evidencia_url'  => $evidenciaUrl,
+            ];
+
+            $this->tickets->crear($data);
+            $_SESSION['success'] = 'Ticket creado exitosamente.';
+            header('Location: ' . BASE_URL . 'views/celador/mis_tickets.php');
+            exit;
+        }
+
+        include __DIR__ . '/../views/celador/crear_ticket.php';
+    }
+
+    public function lista(): void {
+        Auth::requerir('administrador');
+        $filtros = [
+            'estado'      => filter_input(INPUT_GET, 'estado',      FILTER_SANITIZE_SPECIAL_CHARS),
+            'prioridad'   => filter_input(INPUT_GET, 'prioridad',   FILTER_SANITIZE_SPECIAL_CHARS),
+            'rol_creador' => filter_input(INPUT_GET, 'rol_creador', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'residente',
+        ];
+        $tickets = $this->tickets->getTodos($filtros);
+        include __DIR__ . '/../views/administrador/tickets.php';
+    }
+
+    public function actualizarEstado(): void {
+        Auth::requerir(['administrador', 'convivencia']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+
+        $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
+        $estado   = filter_input(INPUT_POST, 'estado', FILTER_SANITIZE_SPECIAL_CHARS);
+        $estados  = ['abierto', 'en_proceso', 'cerrado'];
+
+        if (in_array($estado, $estados, true)) {
+            $this->tickets->cambiarEstado($ticketId, $estado, $_SESSION['usuario_id']);
+        }
+
+        $destino = ($_SESSION['usuario_rol'] === 'convivencia')
+            ? BASE_URL . 'views/convivencia/tickets.php'
+            : BASE_URL . 'views/administrador/tickets.php';
+        header('Location: ' . $destino);
+        exit;
+    }
+
+    public function agregarCategoriaTicket(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+
+        $nombre = trim(filter_input(INPUT_POST, 'nombre_categoria', FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
+        $rol    = filter_input(INPUT_POST, 'rol_categoria', FILTER_SANITIZE_SPECIAL_CHARS);
+
+        if (!$nombre || !in_array($rol, ['residente', 'celador'], true)) {
+            $_SESSION['error'] = 'Datos inválidos para la nueva categoría.';
+            header('Location: ' . BASE_URL . 'views/administrador/tickets.php');
+            exit;
+        }
+
+        $this->tickets->agregarCategoria($nombre, $rol);
+        $_SESSION['success'] = 'Categoría "' . htmlspecialchars($nombre) . '" agregada.';
+        header('Location: ' . BASE_URL . 'views/administrador/tickets.php?rol_creador=' . $rol);
+        exit;
+    }
+
+    public function reenviarConvivencia(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+
+        $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
+        if ($ticketId) {
+            $this->tickets->toggleReenvioConvivencia($ticketId);
+        }
+        header('Location: ' . BASE_URL . 'views/administrador/tickets.php');
+        exit;
+    }
+
+    public function listaConvivencia(): void {
+        Auth::requerir('convivencia');
+        $filtros = [
+            'estado'   => filter_input(INPUT_GET, 'estado',   FILTER_SANITIZE_SPECIAL_CHARS),
+            'prioridad'=> filter_input(INPUT_GET, 'prioridad', FILTER_SANITIZE_SPECIAL_CHARS),
+        ];
+        $tickets = $this->tickets->getConvivencia($filtros);
+        include __DIR__ . '/../views/convivencia/tickets.php';
+    }
+
+    private function subirEvidencia(): ?string {
+        if (!isset($_FILES['evidencia']) || $_FILES['evidencia']['error'] !== UPLOAD_ERR_OK) {
+            return null;
+        }
+        $file  = $_FILES['evidencia'];
+        $exts  = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
+        $ext   = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+        if (!in_array($ext, $exts, true) || $file['size'] > 5 * 1024 * 1024) {
+            return null;
+        }
+
+        $nombre = uniqid('ev_', true) . '.' . $ext;
+        $dest   = UPLOAD_DIR . $nombre;
+        move_uploaded_file($file['tmp_name'], $dest);
+        return 'uploads/' . $nombre;
+    }
+}

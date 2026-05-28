@@ -1,0 +1,248 @@
+<?php
+require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
+require_once __DIR__ . '/../../models/BaseModel.php';
+
+Auth::requerir('administrador');
+
+class NoticiaAdminModel extends BaseModel {
+    public function getTodas(): array {
+        return $this->query(
+            "SELECT n.*, u.nombre AS autor FROM noticias n
+             JOIN usuarios u ON u.id = n.autor_id
+             ORDER BY n.creado_en DESC"
+        )->fetchAll();
+    }
+    public function crear(int $autorId, string $titulo, string $contenido, ?string $imagenUrl = null): void {
+        $this->query(
+            "INSERT INTO noticias (autor_id, titulo, contenido, imagen_url) VALUES (?, ?, ?, ?)",
+            [$autorId, $titulo, $contenido, $imagenUrl]
+        );
+    }
+    public function getById(int $id): array|false {
+        return $this->query("SELECT * FROM noticias WHERE id = ?", [$id])->fetch();
+    }
+    public function togglePublicado(int $id): void {
+        $this->query("UPDATE noticias SET publicado = NOT publicado WHERE id = ?", [$id]);
+    }
+    public function eliminar(int $id): void {
+        $this->query("DELETE FROM noticias WHERE id = ?", [$id]);
+    }
+}
+
+$nm = new NoticiaAdminModel();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
+
+    if ($action === 'crear') {
+        $titulo    = filter_input(INPUT_POST, 'titulo',    FILTER_SANITIZE_SPECIAL_CHARS);
+        $contenido = filter_input(INPUT_POST, 'contenido', FILTER_DEFAULT);
+
+        if ($titulo && $contenido) {
+            $imagenUrl = null;
+
+            if (!empty($_FILES['imagen']['name'])) {
+                $ext       = strtolower(pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION));
+                $permitidos = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+                $maxBytes  = 5 * 1024 * 1024;
+
+                if (!in_array($ext, $permitidos) || $_FILES['imagen']['size'] > $maxBytes || $_FILES['imagen']['error'] !== UPLOAD_ERR_OK) {
+                    $_SESSION['error'] = 'Imagen inválida. Solo JPG, PNG, GIF o WEBP · máximo 5 MB.';
+                    header('Location: noticias.php');
+                    exit;
+                }
+
+                $nombre = 'noticia_' . bin2hex(random_bytes(8)) . '.' . $ext;
+                if (!move_uploaded_file($_FILES['imagen']['tmp_name'], UPLOAD_DIR . $nombre)) {
+                    $_SESSION['error'] = 'No se pudo guardar la imagen. Verifica permisos del directorio uploads/.';
+                    header('Location: noticias.php');
+                    exit;
+                }
+                $imagenUrl = $nombre;
+            }
+
+            $nm->crear($_SESSION['usuario_id'], $titulo, strip_tags($contenido), $imagenUrl);
+            $_SESSION['success'] = 'Comunicado publicado.';
+        }
+
+    } elseif ($action === 'toggle') {
+        $nm->togglePublicado((int)filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT));
+
+    } elseif ($action === 'eliminar') {
+        $id      = (int)filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
+        $noticia = $nm->getById($id);
+        if ($noticia && $noticia['imagen_url']) {
+            $ruta = UPLOAD_DIR . $noticia['imagen_url'];
+            if (file_exists($ruta)) unlink($ruta);
+        }
+        $nm->eliminar($id);
+        $_SESSION['success'] = 'Comunicado eliminado.';
+    }
+
+    header('Location: noticias.php');
+    exit;
+}
+
+$noticias  = $nm->getTodas();
+$pageTitle = 'Noticias – Kabash Retail';
+?>
+<?php include __DIR__ . '/../layouts/head.php'; ?>
+<?php include __DIR__ . '/../layouts/sidebar.php'; ?>
+
+<main class="p-6 min-h-screen">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-dark">Comunicados</h1>
+            <p class="text-slate-500">Publica noticias para todos los residentes.</p>
+        </div>
+        <button onclick="document.getElementById('modalNueva').classList.remove('hidden')"
+                class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> Nueva noticia
+        </button>
+    </div>
+
+    <?php if (!empty($_SESSION['success'])): ?>
+    <div class="bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 mb-5 flex items-center gap-2">
+        <i class="fa-solid fa-circle-check"></i>
+        <?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?>
+    </div>
+    <?php endif; ?>
+    <?php if (!empty($_SESSION['error'])): ?>
+    <div class="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 mb-5 flex items-center gap-2">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <?= htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?>
+    </div>
+    <?php endif; ?>
+
+    <div class="space-y-4">
+        <?php foreach ($noticias as $n): ?>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <?php if ($n['imagen_url']): ?>
+            <img src="<?= BASE_URL ?>uploads/<?= htmlspecialchars($n['imagen_url']) ?>"
+                 alt="Imagen del comunicado"
+                 class="w-full h-56 object-cover">
+            <?php endif; ?>
+            <div class="p-5 flex items-start justify-between gap-4">
+                <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="<?= $n['publicado'] ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500' ?> text-xs font-medium px-2 py-0.5 rounded-full">
+                            <?= $n['publicado'] ? 'Publicado' : 'Borrador' ?>
+                        </span>
+                        <span class="text-xs text-slate-400"><?= date('d/m/Y H:i', strtotime($n['creado_en'])) ?></span>
+                    </div>
+                    <h3 class="font-bold text-dark text-lg"><?= htmlspecialchars($n['titulo']) ?></h3>
+                    <p class="text-slate-500 text-sm mt-1 line-clamp-3"><?= htmlspecialchars($n['contenido']) ?></p>
+                </div>
+                <div class="flex flex-col gap-2 shrink-0">
+                    <form method="POST">
+                        <input type="hidden" name="action" value="toggle">
+                        <input type="hidden" name="id"     value="<?= $n['id'] ?>">
+                        <button class="text-xs px-3 py-1.5 rounded-lg <?= $n['publicado'] ? 'bg-yellow-50 text-yellow-700 hover:bg-yellow-100' : 'bg-green-50 text-green-700 hover:bg-green-100' ?> transition w-full">
+                            <?= $n['publicado'] ? 'Ocultar' : 'Publicar' ?>
+                        </button>
+                    </form>
+                    <form method="POST" onsubmit="return confirm('¿Eliminar este comunicado?')">
+                        <input type="hidden" name="action" value="eliminar">
+                        <input type="hidden" name="id"     value="<?= $n['id'] ?>">
+                        <button class="text-xs px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition w-full">
+                            Eliminar
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <?php endforeach; ?>
+        <?php if (empty($noticias)): ?>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">
+            <i class="fa-solid fa-newspaper text-slate-200 text-6xl mb-4"></i>
+            <p class="text-slate-500">Sin comunicados publicados.</p>
+        </div>
+        <?php endif; ?>
+    </div>
+</main>
+
+<!-- Modal nueva noticia -->
+<div id="modalNueva" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-5">
+            <h3 class="font-bold text-dark text-lg">Nuevo comunicado</h3>
+            <button onclick="document.getElementById('modalNueva').classList.add('hidden')"
+                    class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <form method="POST" enctype="multipart/form-data" class="space-y-4">
+            <input type="hidden" name="action" value="crear">
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1.5">Título *</label>
+                <input type="text" name="titulo" required maxlength="150"
+                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1.5">Contenido *</label>
+                <textarea name="contenido" required rows="5"
+                          class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
+                          placeholder="Escribe el comunicado aquí…"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                    Imagen <span class="text-slate-400 font-normal">(opcional · JPG, PNG, GIF, WEBP · máx 5 MB)</span>
+                </label>
+                <label class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition" id="zonaImagen">
+                    <div id="previewContainer" class="w-full h-full relative hidden">
+                        <img id="previewImg" src="" alt="" class="w-full h-full object-cover rounded-xl">
+                        <button type="button" onclick="limpiarImagen(event)"
+                                class="absolute top-2 right-2 w-6 h-6 bg-black/50 rounded-full text-white flex items-center justify-center hover:bg-black/70">
+                            <i class="fa-solid fa-xmark text-xs"></i>
+                        </button>
+                    </div>
+                    <div id="placeholderImagen" class="flex flex-col items-center text-slate-400 gap-1">
+                        <i class="fa-solid fa-image text-2xl"></i>
+                        <span class="text-xs">Haz clic para seleccionar una imagen</span>
+                    </div>
+                    <input type="file" name="imagen" id="inputImagen" accept="image/jpeg,image/png,image/gif,image/webp"
+                           class="hidden" onchange="previsualizarImagen(this)">
+                </label>
+            </div>
+
+            <div class="flex gap-3 pt-1">
+                <button type="button" onclick="document.getElementById('modalNueva').classList.add('hidden')"
+                        class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50">
+                    Cancelar
+                </button>
+                <button type="submit"
+                        class="flex-1 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-blue-500 transition">
+                    Publicar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function previsualizarImagen(input) {
+    if (!input.files || !input.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        document.getElementById('previewImg').src = e.target.result;
+        document.getElementById('previewContainer').classList.remove('hidden');
+        document.getElementById('placeholderImagen').classList.add('hidden');
+    };
+    reader.readAsDataURL(input.files[0]);
+}
+
+function limpiarImagen(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const input = document.getElementById('inputImagen');
+    input.value = '';
+    document.getElementById('previewContainer').classList.add('hidden');
+    document.getElementById('placeholderImagen').classList.remove('hidden');
+}
+</script>
+
+</div></body></html>

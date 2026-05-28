@@ -1,0 +1,80 @@
+<?php
+require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../../config/auth.php';
+require_once __DIR__ . '/../../models/AuditoriaModel.php';
+
+Auth::requerir('administrador');
+
+$am   = new AuditoriaModel();
+$logs = $am->getLogs(200);
+$pageTitle = 'Auditoría – Kabash Retail';
+?>
+<?php include __DIR__ . '/../layouts/head.php'; ?>
+<?php include __DIR__ . '/../layouts/sidebar.php'; ?>
+
+<main class="p-6 min-h-screen">
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-dark">Log de Auditoría</h1>
+        <p class="text-slate-500">Registro de todas las acciones administrativas del sistema.</p>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
+                    <tr>
+                        <th class="px-5 py-3 text-left font-medium">Fecha</th>
+                        <th class="px-5 py-3 text-left font-medium">Admin</th>
+                        <th class="px-5 py-3 text-left font-medium">Acción</th>
+                        <th class="px-5 py-3 text-left font-medium">Tabla</th>
+                        <th class="px-5 py-3 text-right font-medium">Antes</th>
+                        <th class="px-5 py-3 text-right font-medium">Después</th>
+                        <th class="px-5 py-3 text-left font-medium">IP</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    <?php if (empty($logs)): ?>
+                    <tr><td colspan="7" class="px-5 py-12 text-center text-slate-400">
+                        <i class="fa-solid fa-scroll text-3xl mb-2 block"></i>Sin registros de auditoría.
+                    </td></tr>
+                    <?php endif; ?>
+                    <?php foreach ($logs as $l): ?>
+                    <?php
+                    $accionColor = match(true) {
+                        str_contains($l['accion'], 'crear')      => 'bg-blue-100 text-blue-700',
+                        str_contains($l['accion'], 'eliminar'),
+                        str_contains($l['accion'], 'desactivar') => 'bg-red-100 text-red-700',
+                        str_contains($l['accion'], 'pago')       => 'bg-green-100 text-green-700',
+                        str_contains($l['accion'], 'mora')       => 'bg-orange-100 text-orange-700',
+                        default                                  => 'bg-slate-100 text-slate-600',
+                    };
+                    ?>
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-5 py-3 text-slate-500 text-xs whitespace-nowrap">
+                            <?= date('d/m/Y H:i:s', strtotime($l['fecha'])) ?>
+                        </td>
+                        <td class="px-5 py-3">
+                            <p class="font-medium text-dark text-xs"><?= htmlspecialchars($l['nombre'] . ' ' . $l['apellido']) ?></p>
+                        </td>
+                        <td class="px-5 py-3">
+                            <span class="<?= $accionColor ?> text-xs font-medium px-2.5 py-1 rounded-full">
+                                <?= htmlspecialchars(str_replace('_', ' ', $l['accion'])) ?>
+                            </span>
+                        </td>
+                        <td class="px-5 py-3 text-slate-400 text-xs"><?= htmlspecialchars($l['tabla_afectada'] ?? '—') ?></td>
+                        <td class="px-5 py-3 text-right text-xs <?= $l['monto_anterior'] !== null ? 'text-slate-600' : 'text-slate-300' ?>">
+                            <?= $l['monto_anterior'] !== null ? '$' . number_format($l['monto_anterior'], 0, ',', '.') : '—' ?>
+                        </td>
+                        <td class="px-5 py-3 text-right text-xs <?= $l['monto_nuevo'] !== null ? 'text-dark font-medium' : 'text-slate-300' ?>">
+                            <?= $l['monto_nuevo'] !== null ? '$' . number_format($l['monto_nuevo'], 0, ',', '.') : '—' ?>
+                        </td>
+                        <td class="px-5 py-3 text-slate-400 text-xs font-mono"><?= htmlspecialchars($l['ip_origen'] ?? '') ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+</div></body></html>

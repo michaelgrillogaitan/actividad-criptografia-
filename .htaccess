@@ -1,0 +1,34 @@
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # 1. Bloquea acceso directo a capas internas del MVC
+    RewriteRule ^(config|models|controllers|database)(/|$) - [F,L]
+
+    # 2. Pasa archivos PHP y assets directamente (sin pasar por index.php)
+    #    Esto evita usar -f que falla con espacios en la ruta en Windows
+    RewriteRule \.(php|css|js|jpg|jpeg|png|gif|ico|svg|woff2?|ttf|eot|pdf|csv|bat)$ - [L,NC]
+
+    # 3. Pasa directorios reales
+    RewriteRule ^(views|routes|assets|uploads)/ - [L]
+
+    # 4. Todo lo demás va al FrontController
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# Cabeceras de seguridad
+<IfModule mod_headers.c>
+    Header always set X-Frame-Options        "SAMEORIGIN"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy        "strict-origin-when-cross-origin"
+</IfModule>
+
+# Limites PHP
+<IfModule php_module>
+    php_value upload_max_filesize 5M
+    php_value post_max_size       6M
+    php_value max_execution_time  30
+    php_flag  display_errors      On
+</IfModule>

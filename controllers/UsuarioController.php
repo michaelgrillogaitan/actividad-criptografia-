@@ -1,0 +1,89 @@
+<?php
+require_once __DIR__ . '/../models/UsuarioModel.php';
+require_once __DIR__ . '/../models/AuditoriaModel.php';
+require_once __DIR__ . '/../config/auth.php';
+
+class UsuarioController {
+    private UsuarioModel   $usuarios;
+    private AuditoriaModel $auditoria;
+
+    public function __construct() {
+        $this->usuarios  = new UsuarioModel();
+        $this->auditoria = new AuditoriaModel();
+    }
+
+    public function lista(): void {
+        Auth::requerir('administrador');
+        $usuarios = $this->usuarios->getTodos();
+        $roles    = $this->usuarios->getRoles();
+        include __DIR__ . '/../views/administrador/usuarios.php';
+    }
+
+    public function crear(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+
+        $data = $this->sanitizarInput();
+        if (!$data['email'] || !$data['nombre'] || !$data['password'] || !$data['documento_identidad']) {
+            $_SESSION['error'] = 'Completa todos los campos obligatorios, incluyendo el documento de identidad.';
+            header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+            exit;
+        }
+
+        $nuevoId = $this->usuarios->crear($data);
+
+        if (!empty($data['apartamento_id'])) {
+            $this->usuarios->asignarApartamento($nuevoId, $data['apartamento_id'], $_SESSION['usuario_id']);
+        }
+
+        $this->auditoria->registrar($_SESSION['usuario_id'], 'crear_usuario', 'usuarios', $nuevoId);
+
+        $_SESSION['success'] = 'Usuario creado correctamente.';
+        header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+        exit;
+    }
+
+    public function actualizar(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+
+        $id   = (int) filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
+        $data = $this->sanitizarInput();
+
+        $antes = $this->usuarios->getById($id);
+        $this->usuarios->actualizar($id, $data);
+        $this->auditoria->registrar($_SESSION['usuario_id'], 'actualizar_usuario', 'usuarios', $id, null, null, $antes ?: []);
+
+        $_SESSION['success'] = 'Usuario actualizado.';
+        header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+        exit;
+    }
+
+    public function desactivar(): void {
+        Auth::requerir('administrador');
+        $id = (int) filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
+        if ($id === $_SESSION['usuario_id']) {
+            $_SESSION['error'] = 'No puedes desactivar tu propia cuenta.';
+        } else {
+            $this->usuarios->eliminar($id);
+            $this->auditoria->registrar($_SESSION['usuario_id'], 'desactivar_usuario', 'usuarios', $id);
+            $_SESSION['success'] = 'Usuario desactivado.';
+        }
+        header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+        exit;
+    }
+
+    private function sanitizarInput(): array {
+        return [
+            'nombre'              => filter_input(INPUT_POST, 'nombre',              FILTER_SANITIZE_SPECIAL_CHARS),
+            'apellido'            => filter_input(INPUT_POST, 'apellido',            FILTER_SANITIZE_SPECIAL_CHARS),
+            'email'               => filter_input(INPUT_POST, 'email',               FILTER_SANITIZE_EMAIL),
+            'telefono'            => filter_input(INPUT_POST, 'telefono',            FILTER_SANITIZE_SPECIAL_CHARS),
+            'documento_identidad' => filter_input(INPUT_POST, 'documento_identidad', FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
+            'rol_id'              => (int) filter_input(INPUT_POST, 'rol_id',        FILTER_SANITIZE_NUMBER_INT),
+            'activo'              => (int) filter_input(INPUT_POST, 'activo',        FILTER_SANITIZE_NUMBER_INT),
+            'password'            => filter_input(INPUT_POST, 'password',            FILTER_UNSAFE_RAW) ?? '',
+            'apartamento_id'      => (int) filter_input(INPUT_POST, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT),
+        ];
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/xampp/apache/conf/**)",
+      "Read(//c/xampp/apache/conf/extra/**)"
+    ]
+  }
+}
