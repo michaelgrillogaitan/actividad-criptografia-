@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../config/config.php';
-$pageTitle = 'Iniciar Sesión – Kabash Retail';
+$pageTitle    = 'Iniciar Sesión – Kabash Retail';
+$ocultarFooter = true;
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
 

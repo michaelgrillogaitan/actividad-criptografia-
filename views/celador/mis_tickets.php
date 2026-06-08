@@ -3,7 +3,7 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/TicketModel.php';
 
-Auth::requerir(['celador','residente']);
+Auth::requerir(['celador','titular']);
 
 $tm      = new TicketModel();
 $tickets = $tm->getByUsuario($_SESSION['usuario_id']);

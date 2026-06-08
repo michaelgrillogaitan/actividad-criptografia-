@@ -3,7 +3,7 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
 
-Auth::requerir('residente');
+Auth::requerir('titular');
 
 $fm       = new FacturaModel();
 $fm->actualizarMora();

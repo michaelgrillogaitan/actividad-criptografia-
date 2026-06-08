@@ -10,7 +10,7 @@ class TicketController {
     }
 
     public function crear(): void {
-        Auth::requerir(['residente', 'celador']);
+        Auth::requerir(['titular', 'celador']);
         $categorias = $this->tickets->getCategorias($_SESSION['usuario_rol'] ?? '');
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -39,7 +39,7 @@ class TicketController {
         $filtros = [
             'estado'      => filter_input(INPUT_GET, 'estado',      FILTER_SANITIZE_SPECIAL_CHARS),
             'prioridad'   => filter_input(INPUT_GET, 'prioridad',   FILTER_SANITIZE_SPECIAL_CHARS),
-            'rol_creador' => filter_input(INPUT_GET, 'rol_creador', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'residente',
+            'rol_creador' => filter_input(INPUT_GET, 'rol_creador', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'titular',
         ];
         $tickets = $this->tickets->getTodos($filtros);
         include __DIR__ . '/../views/administrador/tickets.php';
@@ -71,7 +71,7 @@ class TicketController {
         $nombre = trim(filter_input(INPUT_POST, 'nombre_categoria', FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
         $rol    = filter_input(INPUT_POST, 'rol_categoria', FILTER_SANITIZE_SPECIAL_CHARS);
 
-        if (!$nombre || !in_array($rol, ['residente', 'celador'], true)) {
+        if (!$nombre || !in_array($rol, ['titular', 'celador'], true)) {
             $_SESSION['error'] = 'Datos inválidos para la nueva categoría.';
             header('Location: ' . BASE_URL . 'views/administrador/tickets.php');
             exit;
@@ -103,6 +103,25 @@ class TicketController {
         ];
         $tickets = $this->tickets->getConvivencia($filtros);
         include __DIR__ . '/../views/convivencia/tickets.php';
+    }
+
+    public function responder(): void {
+        Auth::requerir(['administrador', 'convivencia']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+
+        $ticketId   = (int) filter_input(INPUT_POST, 'ticket_id',  FILTER_SANITIZE_NUMBER_INT);
+        $comentario = trim(filter_input(INPUT_POST, 'comentario',  FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
+
+        if ($ticketId && $comentario !== '') {
+            $this->tickets->agregarComentario($ticketId, $_SESSION['usuario_id'], $comentario);
+            $_SESSION['success'] = 'Respuesta enviada.';
+        }
+
+        $destino = ($_SESSION['usuario_rol'] === 'convivencia')
+            ? BASE_URL . 'views/convivencia/tickets.php'
+            : BASE_URL . 'views/administrador/tickets.php';
+        header('Location: ' . $destino);
+        exit;
     }
 
     private function subirEvidencia(): ?string {

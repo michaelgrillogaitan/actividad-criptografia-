@@ -16,7 +16,6 @@ match ($action) {
     'actualizar_parametro' => $ctrl->actualizarParametro(),
     'eliminar'            => $ctrl->eliminarFactura(),
     'crear'         => $ctrl->crearFactura(),
-    'generar_mes'          => $ctrl->generarMes(),
     'estado'        => $ctrl->estadoCuenta(),
     'reporte'       => $ctrl->reporte(),
     default         => header('Location: ' . BASE_URL),

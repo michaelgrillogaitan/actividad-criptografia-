@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../models/UsuarioModel.php';
 
 Auth::requerir('administrador');
 
+
 $fm     = new FacturaModel();
 $tm     = new TicketModel();
 $um     = new UsuarioModel();
@@ -33,6 +34,49 @@ foreach ($mapaData as $row) {
     }
     $torres[$tid]['apartamentos'][] = $row;
 }
+
+// Datos adicionales para el modal de detalle
+$db = Database::getConnection();
+
+// Residentes del hogar por apartamento
+$residentesMap = [];
+try {
+    $rows = $db->query(
+        "SELECT apartamento_id, nombre, apellido, documento_identidad, telefono
+         FROM residentes_hogar WHERE activo = 1 ORDER BY apartamento_id, nombre"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $r) { $residentesMap[$r['apartamento_id']][] = $r; }
+} catch (PDOException) {}
+
+// Facturas recientes por apartamento (máx 5)
+$facturasMap = [];
+try {
+    $rows = $db->query(
+        "SELECT f.apartamento_id, f.periodo, f.total, f.mora_acumulada, f.estado,
+                cc.nombre AS concepto
+         FROM facturas f
+         JOIN conceptos_cobro cc ON cc.id = f.concepto_id
+         WHERE f.status_archivado = 0
+         ORDER BY f.apartamento_id, f.periodo DESC, f.id DESC"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $f) {
+        $aid = $f['apartamento_id'];
+        if (count($facturasMap[$aid] ?? []) < 5) $facturasMap[$aid][] = $f;
+    }
+} catch (PDOException) {}
+
+// Parqueaderos asignados por usuario
+$parqMap = [];
+try {
+    $rows = $db->query(
+        "SELECT ap.usuario_id, p.numero, z.nombre AS zona, z.tipo
+         FROM asignaciones_parqueadero ap
+         JOIN parqueaderos p ON p.id = ap.parqueadero_id
+         JOIN zonas_parqueadero z ON z.id = p.zona_id
+         WHERE ap.fecha_fin IS NULL AND p.activo = 1 AND z.activo = 1"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $r) { $parqMap[$r['usuario_id']][] = $r; }
+} catch (PDOException) {}
 
 $pageTitle = 'Panel Administrador – Kabash Retail';
 ?>
@@ -180,16 +224,10 @@ $pageTitle = 'Panel Administrador – Kabash Retail';
                             'sin_facturas' => 'bg-blue-200',
                             default        => 'bg-slate-200',
                         };
-                        $residente = $apto['residente_nombre']
-                            ? $apto['residente_nombre'] . ' ' . $apto['residente_apellido']
-                            : 'Vacío';
-                        $tooltip = 'Apto ' . $apto['numero'] . ' — ' . $residente
-                            . ($apto['deuda_total'] > 0
-                                ? ' | Deuda: $' . number_format($apto['deuda_total'], 0, ',', '.')
-                                : '');
                     ?>
-                    <div class="h-9 rounded-lg <?= $color ?> flex items-center justify-center cursor-default transition-transform hover:scale-110"
-                         title="<?= htmlspecialchars($tooltip) ?>">
+                    <div class="h-9 rounded-lg <?= $color ?> flex items-center justify-center cursor-pointer transition-transform hover:scale-110 hover:brightness-110"
+                         onclick="abrirDetalleApto(<?= $apto['apartamento_id'] ?>)"
+                         title="Apto <?= htmlspecialchars($apto['numero']) ?>">
                         <span class="text-[10px] font-bold text-white drop-shadow-sm leading-none">
                             <?= htmlspecialchars($apto['numero']) ?>
                         </span>
@@ -355,14 +393,258 @@ $pageTitle = 'Panel Administrador – Kabash Retail';
     </div>
 </div>
 
+<!-- Modal detalle apartamento (se abre encima del mapa) -->
+<div id="modalDetalleApto" class="fixed inset-0 bg-black/40 z-[60] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <!-- Cabecera sticky -->
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 sticky top-0 bg-white rounded-t-2xl z-10">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <i class="fa-solid fa-door-open text-primary text-sm"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-dark leading-none" id="da-titulo">Apartamento</h4>
+                    <span id="da-estado-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full mt-0.5 inline-block"></span>
+                </div>
+            </div>
+            <button onclick="document.getElementById('modalDetalleApto').classList.add('hidden')"
+                    class="text-slate-400 hover:text-slate-600 p-1">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="px-6 py-5 space-y-5">
+            <!-- Titular -->
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-user text-slate-300"></i> Titular
+                </p>
+                <div id="da-titular"></div>
+            </div>
+            <!-- Vehículo y Parqueadero -->
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-car text-slate-300"></i> Vehículo y Parqueadero
+                </p>
+                <div id="da-parqueadero"></div>
+            </div>
+            <!-- Residentes -->
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-users text-slate-300"></i> Residentes del hogar
+                    <span id="da-res-count" class="bg-slate-100 text-slate-500 text-[10px] font-bold px-1.5 py-0.5 rounded-full"></span>
+                </p>
+                <div id="da-residentes"></div>
+            </div>
+            <!-- Facturas -->
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-invoice-dollar text-slate-300"></i> Facturas recientes
+                </p>
+                <div id="da-facturas"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+const aptoMapDash = <?= json_encode(
+    array_column(
+        array_map(fn($a) => [
+            'id'          => $a['apartamento_id'],
+            'numero'      => $a['numero'],
+            'torre'       => $a['torre'],
+            'estado'      => $a['estado'],
+            'deuda'       => (float)$a['deuda_total'],
+            'titular'     => $a['residente_nombre'] ? [
+                'nombre'        => $a['residente_nombre'] . ' ' . $a['residente_apellido'],
+                'email'         => $a['residente_email']       ?? '',
+                'telefono'      => $a['residente_telefono']    ?? '',
+                'documento'     => $a['residente_documento']   ?? '',
+                'dia_cobro'     => $a['residente_dia_cobro']   ?? null,
+                'tipo_vehiculo' => $a['residente_tipo_vehiculo'] ?? 'ninguno',
+                'usuario_id'    => $a['residente_id']          ?? null,
+            ] : null,
+            'spots'       => array_values($parqMap[$a['residente_id'] ?? 0] ?? []),
+            'residentes'  => array_values($residentesMap[$a['apartamento_id']] ?? []),
+            'facturas'    => array_values($facturasMap[$a['apartamento_id']]   ?? []),
+        ], $mapaData),
+        null, 'id'
+    ), JSON_UNESCAPED_UNICODE) ?>;
+
+const estadoInfo = {
+    mora:         { texto: 'En mora',      clase: 'bg-red-100 text-red-700' },
+    pendiente:    { texto: 'Pendiente',    clase: 'bg-yellow-100 text-yellow-700' },
+    pagado:       { texto: 'Al día',       clase: 'bg-green-100 text-green-700' },
+    sin_facturas: { texto: 'Sin facturas', clase: 'bg-blue-100 text-blue-700' },
+    vacio:        { texto: 'Vacío',        clase: 'bg-slate-100 text-slate-500' },
+};
+const vehiculoInfo = {
+    carro: { texto: 'Carro',       icon: 'fa-car',        clase: 'bg-blue-50 text-blue-600' },
+    moto:  { texto: 'Moto',        icon: 'fa-motorcycle', clase: 'bg-indigo-50 text-indigo-600' },
+    ambos: { texto: 'Carro y moto',icon: 'fa-car-side',   clase: 'bg-purple-50 text-purple-600' },
+};
+const spotColor = { carro: 'bg-blue-50 text-blue-600', moto: 'bg-indigo-50 text-indigo-600' };
+const spotIcon  = { carro: 'fa-car', moto: 'fa-motorcycle' };
+const estadoBadge = {
+    pagado:   'bg-green-100 text-green-700',
+    pendiente:'bg-yellow-100 text-yellow-700',
+    mora:     'bg-red-100 text-red-700',
+};
+
+function esc(s) {
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function fmt(n) {
+    return '$' + parseFloat(n||0).toLocaleString('es-CO', {maximumFractionDigits:0});
+}
+
+function abrirDetalleApto(id) {
+    const d = aptoMapDash[id];
+    if (!d) return;
+
+    document.getElementById('da-titulo').textContent = d.torre + ' – Apto ' + d.numero;
+    const ei    = estadoInfo[d.estado] ?? estadoInfo.vacio;
+    const badge = document.getElementById('da-estado-badge');
+    badge.textContent = ei.texto;
+    badge.className   = 'text-[10px] font-semibold px-2 py-0.5 rounded-full mt-0.5 inline-block ' + ei.clase;
+
+    // ── Titular ─────────────────────────────────────────────────
+    const titEl = document.getElementById('da-titular');
+    if (d.titular) {
+        const t        = d.titular;
+        const initials = t.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+        const vInfo    = vehiculoInfo[t.tipo_vehiculo] ?? null;
+        const vBadge   = vInfo
+            ? `<span class="${vInfo.clase} text-[10px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ml-1">
+                   <i class="fa-solid ${vInfo.icon}"></i>${vInfo.texto}
+               </span>` : `<span class="text-[10px] text-slate-400 ml-1">Sin vehículo</span>`;
+        titEl.innerHTML = `
+            <div class="bg-slate-50 rounded-xl p-4">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">${initials}</div>
+                    <div class="min-w-0">
+                        <p class="font-semibold text-dark text-sm">${esc(t.nombre)}</p>
+                        ${t.email    ? `<p class="text-xs text-slate-500 truncate">${esc(t.email)}</p>` : ''}
+                        <div class="flex flex-wrap gap-x-3 mt-0.5">
+                            ${t.telefono  ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-phone mr-1"></i>${esc(t.telefono)}</span>` : ''}
+                            ${t.documento ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-id-card mr-1"></i>${esc(t.documento)}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 border-t border-slate-200 pt-2 flex-wrap">
+                    <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wide">Vehículo:</span>${vBadge}
+                    ${t.dia_cobro ? `<span class="ml-auto bg-primary/10 text-primary text-[10px] font-semibold px-2 py-0.5 rounded-full">Día ${t.dia_cobro}</span>` : ''}
+                </div>
+            </div>`;
+    } else {
+        titEl.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado</p>`;
+    }
+
+    // ── Vehículo y Parqueadero ───────────────────────────────────
+    const parqEl = document.getElementById('da-parqueadero');
+    if (d.spots && d.spots.length > 0) {
+        const badges = d.spots.map(s =>
+            `<span class="${spotColor[s.tipo]||'bg-slate-100 text-slate-600'} text-xs font-semibold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
+                <i class="fa-solid ${spotIcon[s.tipo]||'fa-square-parking'}"></i>${esc(s.zona)} #${esc(s.numero)}
+            </span>`
+        ).join('');
+        parqEl.innerHTML = `<div class="flex flex-wrap gap-2">${badges}</div>`;
+    } else if (d.titular) {
+        parqEl.innerHTML = `<span class="text-xs text-slate-400 italic bg-slate-50 rounded-lg px-3 py-2 inline-block">Sin parqueadero asignado</span>`;
+    } else {
+        parqEl.innerHTML = `<span class="text-xs text-slate-300 italic">—</span>`;
+    }
+
+    // ── Residentes del hogar ─────────────────────────────────────
+    const resEl  = document.getElementById('da-residentes');
+    const resCnt = document.getElementById('da-res-count');
+    resCnt.textContent = d.residentes.length || '';
+    if (d.residentes.length === 0) {
+        resEl.innerHTML = d.titular
+            ? `<div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-start gap-3">
+                   <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5"></i>
+                   <div>
+                       <p class="text-sm font-semibold text-amber-700">Sin residentes registrados</p>
+                       <p class="text-xs text-amber-600 mt-0.5">El titular aún no ha registrado ningún habitante del hogar.</p>
+                   </div>
+               </div>`
+            : `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado.</p>`;
+    } else {
+        const filas = d.residentes.map(r => `
+            <div class="flex items-center gap-3 py-2.5 border-b border-slate-50 last:border-0">
+                <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold flex-shrink-0">
+                    ${(r.nombre[0]+r.apellido[0]).toUpperCase()}
+                </div>
+                <div class="min-w-0">
+                    <p class="text-sm font-medium text-dark">${esc(r.nombre+' '+r.apellido)}</p>
+                    <p class="text-xs text-slate-400">
+                        <i class="fa-solid fa-id-card mr-1"></i>${esc(r.documento_identidad)}
+                        ${r.telefono ? `<span class="ml-2"><i class="fa-solid fa-phone mr-1"></i>${esc(r.telefono)}</span>` : ''}
+                    </p>
+                </div>
+            </div>`).join('');
+        resEl.innerHTML = `<div class="bg-slate-50 rounded-xl px-4 divide-y divide-slate-100">${filas}</div>`;
+    }
+
+    // ── Facturas recientes ───────────────────────────────────────
+    const facEl = document.getElementById('da-facturas');
+    if (d.facturas.length === 0) {
+        facEl.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin facturas registradas.</p>`;
+    } else {
+        const filas = d.facturas.map(f => {
+            const b   = estadoBadge[f.estado] ?? 'bg-slate-100 text-slate-600';
+            const per = new Date(f.periodo+'T12:00:00').toLocaleDateString('es-CO',{month:'short',year:'numeric'});
+            const mora = parseFloat(f.mora_acumulada||0);
+            return `<tr class="border-b border-slate-50 last:border-0">
+                <td class="py-2 pr-2 text-xs text-slate-600 max-w-[130px] truncate pl-4">${esc(f.concepto)}</td>
+                <td class="py-2 pr-2 text-xs text-slate-400 whitespace-nowrap">${per}</td>
+                <td class="py-2 pr-2 text-xs font-semibold text-dark text-right whitespace-nowrap">${fmt(f.total)}</td>
+                <td class="py-2 pr-2 text-xs text-right whitespace-nowrap ${mora>0?'text-red-500 font-medium':'text-slate-300'}">${mora>0?fmt(mora):'—'}</td>
+                <td class="py-2 pr-4 text-right">
+                    <span class="${b} text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize">${f.estado}</span>
+                </td>
+            </tr>`;
+        }).join('');
+        facEl.innerHTML = `
+            <div class="bg-slate-50 rounded-xl overflow-hidden">
+                <table class="w-full">
+                    <thead><tr class="text-[10px] uppercase tracking-wide text-slate-400 border-b border-slate-200">
+                        <th class="px-4 pt-2 pb-1.5 font-medium text-left">Concepto</th>
+                        <th class="pt-2 pb-1.5 pr-2 font-medium text-left">Período</th>
+                        <th class="pt-2 pb-1.5 pr-2 font-medium text-right">Total</th>
+                        <th class="pt-2 pb-1.5 pr-2 font-medium text-right">Mora</th>
+                        <th class="pt-2 pb-1.5 pr-4 font-medium text-right">Estado</th>
+                    </tr></thead>
+                    <tbody>${filas}</tbody>
+                </table>
+                <div class="pb-2"></div>
+            </div>`;
+    }
+
+    // Deuda en mora destacada
+    if (d.deuda > 0) {
+        facEl.insertAdjacentHTML('beforebegin', `
+            <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center justify-between -mt-2 mb-2">
+                <p class="text-xs font-medium text-red-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Saldo pendiente</p>
+                <p class="text-base font-black text-red-700">${fmt(d.deuda)}</p>
+            </div>`);
+    }
+
+    document.getElementById('modalDetalleApto').classList.remove('hidden');
+}
+
 function toggleModal(id) {
     document.getElementById(id).classList.toggle('hidden');
 }
-['modalMapaTorres', 'modalTickets', 'modalMorosidad'].forEach(id => {
+['modalMapaTorres','modalTickets','modalMorosidad'].forEach(id => {
     document.getElementById(id).addEventListener('click', e => {
         if (e.target === document.getElementById(id)) toggleModal(id);
     });
+});
+document.getElementById('modalDetalleApto').addEventListener('click', e => {
+    if (e.target === document.getElementById('modalDetalleApto'))
+        document.getElementById('modalDetalleApto').classList.add('hidden');
 });
 </script>
 

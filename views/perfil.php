@@ -2,8 +2,9 @@
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../models/UsuarioModel.php';
+require_once __DIR__ . '/../models/ParqueaderoModel.php';
 
-Auth::requerir(['residente', 'administrador', 'contador', 'celador']);
+Auth::requerir(['titular', 'administrador', 'contador', 'celador']);
 
 $um      = new UsuarioModel();
 $userId  = (int) $_SESSION['usuario_id'];
@@ -36,6 +37,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
         }
+
+    } elseif ($action === 'vehiculo') {
+        $tipo = filter_input(INPUT_POST, 'tipo_vehiculo', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'ninguno';
+        (new ParqueaderoModel())->actualizarTipoVehiculo($userId, $tipo);
+        $_SESSION['success'] = 'Información de vehículo actualizada.';
+        header('Location: ' . BASE_URL . 'views/perfil.php');
+        exit;
 
     } elseif ($action === 'password') {
         $actual    = $_POST['password_actual']    ?? '';
@@ -209,6 +217,49 @@ $pageTitle = 'Mi Perfil – Kabash Retail';
         </div>
 
     </div>
+
+    <?php if (($_SESSION['usuario_rol'] ?? '') === 'titular'): ?>
+    <?php $tipoVehiculo = $usuario['tipo_vehiculo'] ?? 'ninguno'; ?>
+    <!-- Vehículo (solo titulares) -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mt-6">
+        <div class="flex items-center gap-3 mb-5">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center">
+                <i class="fa-solid fa-car text-indigo-500"></i>
+            </div>
+            <div>
+                <h2 class="font-semibold text-dark text-sm">Mi vehículo</h2>
+                <p class="text-xs text-slate-400">Declara si tienes carro, moto o ambos. Esto determina tu participación en el sorteo de parqueaderos.</p>
+            </div>
+        </div>
+        <form method="POST" class="space-y-4">
+            <input type="hidden" name="action" value="vehiculo">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <?php
+                $opciones = [
+                    'ninguno' => ['label' => 'Sin vehículo', 'icon' => 'fa-ban',        'color' => 'slate'],
+                    'carro'   => ['label' => 'Solo carro',   'icon' => 'fa-car',         'color' => 'blue'],
+                    'moto'    => ['label' => 'Solo moto',    'icon' => 'fa-motorcycle',  'color' => 'indigo'],
+                    'ambos'   => ['label' => 'Carro y moto', 'icon' => 'fa-car-side',    'color' => 'purple'],
+                ];
+                foreach ($opciones as $val => $op):
+                    $activo = $tipoVehiculo === $val;
+                ?>
+                <label class="flex flex-col items-center gap-2 border-2 rounded-xl px-3 py-4 cursor-pointer transition
+                              <?= $activo ? "border-{$op['color']}-500 bg-{$op['color']}-50" : 'border-slate-200 hover:border-slate-300' ?>">
+                    <input type="radio" name="tipo_vehiculo" value="<?= $val ?>" <?= $activo ? 'checked' : '' ?> class="hidden">
+                    <i class="fa-solid <?= $op['icon'] ?> text-xl <?= $activo ? "text-{$op['color']}-500" : 'text-slate-300' ?>"></i>
+                    <span class="text-xs font-medium text-center <?= $activo ? "text-{$op['color']}-700" : 'text-slate-500' ?>"><?= $op['label'] ?></span>
+                </label>
+                <?php endforeach; ?>
+            </div>
+            <button type="submit"
+                    class="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-semibold text-sm transition">
+                <i class="fa-solid fa-floppy-disk mr-2"></i>Guardar vehículo
+            </button>
+        </form>
+    </div>
+    <?php endif; ?>
+
 </main>
 
 <script>

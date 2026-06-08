@@ -149,6 +149,31 @@ class TicketModel extends BaseModel {
         return $this->query("SELECT * FROM categorias_ticket ORDER BY nombre")->fetchAll();
     }
 
+    public function agregarComentario(int $ticketId, int $usuarioId, string $comentario): void {
+        $this->query(
+            "INSERT INTO comentarios_ticket (ticket_id, usuario_id, comentario) VALUES (?, ?, ?)",
+            [$ticketId, $usuarioId, trim($comentario)]
+        );
+    }
+
+    public function getComentariosPorTickets(array $ticketIds): array {
+        if (empty($ticketIds)) return [];
+        $placeholders = implode(',', array_fill(0, count($ticketIds), '?'));
+        $rows = $this->query(
+            "SELECT c.ticket_id, c.comentario, c.creado_en, u.nombre, u.apellido
+             FROM comentarios_ticket c
+             JOIN usuarios u ON u.id = c.usuario_id
+             WHERE c.ticket_id IN ($placeholders)
+             ORDER BY c.creado_en ASC",
+            $ticketIds
+        )->fetchAll();
+        $map = [];
+        foreach ($rows as $r) {
+            $map[$r['ticket_id']][] = $r;
+        }
+        return $map;
+    }
+
     public function archivarAntiguas(): int {
         $stmt = $this->query(
             "UPDATE tickets SET status_archivado = 1

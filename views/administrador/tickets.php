@@ -6,7 +6,7 @@ require_once __DIR__ . '/../../models/TicketModel.php';
 Auth::requerir('administrador');
 
 $tm        = new TicketModel();
-$tabActual = filter_input(INPUT_GET, 'rol_creador', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'residente';
+$tabActual = filter_input(INPUT_GET, 'rol_creador', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'titular';
 $filtros   = [
     'estado'      => filter_input(INPUT_GET, 'estado',      FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'prioridad'   => filter_input(INPUT_GET, 'prioridad',   FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
@@ -14,9 +14,10 @@ $filtros   = [
     'rol_creador' => $tabActual,
 ];
 $categorias          = $tm->getCategorias($tabActual);
-$categoriasResidente = $tm->getCategorias('residente');
+$categoriasResidente = $tm->getCategorias('titular');
 $categoriasCelador   = $tm->getCategorias('celador');
 $tickets             = $tm->getTodos($filtros);
+$comentariosMap      = $tm->getComentariosPorTickets(array_column($tickets, 'id'));
 $pageTitle = 'Tickets – Kabash Retail';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
@@ -95,7 +96,7 @@ $pageTitle = 'Tickets – Kabash Retail';
                 <input type="hidden" name="action" value="agregar_categoria_ticket">
                 <select name="rol_categoria" required
                         class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <option value="residente">Residente</option>
+                    <option value="titular">Titular</option>
                     <option value="celador">Celador</option>
                 </select>
                 <input type="text" name="nombre_categoria" required maxlength="100"
@@ -111,9 +112,9 @@ $pageTitle = 'Tickets – Kabash Retail';
 
     <!-- Tabs residente / celador -->
     <div class="flex gap-1 bg-white rounded-2xl shadow-sm border border-slate-100 p-1.5 mb-5 w-fit">
-        <a href="?rol_creador=residente"
-           class="px-5 py-2 rounded-xl text-sm font-medium transition <?= $tabActual === 'residente' ? 'bg-primary text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50' ?>">
-            <i class="fa-solid fa-user mr-1.5"></i>Residentes
+        <a href="?rol_creador=titular"
+           class="px-5 py-2 rounded-xl text-sm font-medium transition <?= $tabActual === 'titular' ? 'bg-primary text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50' ?>">
+            <i class="fa-solid fa-user mr-1.5"></i>Titulares
         </a>
         <a href="?rol_creador=celador"
            class="px-5 py-2 rounded-xl text-sm font-medium transition <?= $tabActual === 'celador' ? 'bg-primary text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50' ?>">
@@ -240,7 +241,7 @@ $pageTitle = 'Tickets – Kabash Retail';
                         </button>
                     </form>
                     <!-- Reenviar a convivencia -->
-                    <form method="POST" action="<?= BASE_URL ?>routes/tickets.php">
+                    <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="mb-2">
                         <input type="hidden" name="action"    value="reenviar_convivencia">
                         <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
                         <?php if (!empty($t['reenviado_convivencia'])): ?>
@@ -254,6 +255,32 @@ $pageTitle = 'Tickets – Kabash Retail';
                             <i class="fa-solid fa-share-nodes"></i> Reenviar a Convivencia
                         </button>
                         <?php endif; ?>
+                    </form>
+                    <!-- Comentarios / respuestas -->
+                    <?php if (!empty($comentariosMap[$t['id']])): ?>
+                    <div class="border-t border-slate-100 pt-2 mt-1 space-y-1.5 mb-2">
+                        <?php foreach ($comentariosMap[$t['id']] as $c): ?>
+                        <div class="bg-blue-50 rounded-lg px-2.5 py-1.5">
+                            <p class="text-[10px] font-semibold text-blue-700">
+                                <?= htmlspecialchars($c['nombre'] . ' ' . $c['apellido']) ?>
+                                <span class="font-normal text-slate-400 ml-1"><?= date('d/m H:i', strtotime($c['creado_en'])) ?></span>
+                            </p>
+                            <p class="text-xs text-slate-700 mt-0.5"><?= nl2br(htmlspecialchars($c['comentario'])) ?></p>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
+                    <!-- Formulario respuesta -->
+                    <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-1.5">
+                        <input type="hidden" name="action"    value="responder">
+                        <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
+                        <input type="text" name="comentario" required maxlength="500"
+                               placeholder="Escribir respuesta…"
+                               class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-primary/40">
+                        <button type="submit"
+                                class="bg-primary text-white px-2.5 py-1.5 rounded-lg text-xs hover:bg-blue-500 transition" title="Enviar respuesta">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
                     </form>
                 </div>
                 <?php endforeach; ?>

@@ -11,8 +11,9 @@ $filtros = [
     'prioridad'   => filter_input(INPUT_GET, 'prioridad',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'categoria_id'=> filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
 ];
-$categorias = $tm->getCategorias();
-$tickets    = $tm->getConvivencia($filtros);
+$categorias     = $tm->getCategorias();
+$tickets        = $tm->getConvivencia($filtros);
+$comentariosMap = $tm->getComentariosPorTickets(array_column($tickets, 'id'));
 $pageTitle = 'Tickets – Convivencia';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
@@ -130,7 +131,7 @@ $pageTitle = 'Tickets – Convivencia';
                     </div>
 
                     <!-- Cambio de estado -->
-                    <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-1.5">
+                    <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-1.5 mb-2">
                         <input type="hidden" name="action"    value="actualizar_estado">
                         <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
                         <select name="estado"
@@ -144,6 +145,32 @@ $pageTitle = 'Tickets – Convivencia';
                         <button type="submit"
                                 class="bg-purple-600 text-white px-2.5 py-1.5 rounded-lg text-xs hover:bg-purple-700 transition">
                             OK
+                        </button>
+                    </form>
+                    <!-- Comentarios / respuestas -->
+                    <?php if (!empty($comentariosMap[$t['id']])): ?>
+                    <div class="border-t border-slate-100 pt-2 mt-1 space-y-1.5 mb-2">
+                        <?php foreach ($comentariosMap[$t['id']] as $c): ?>
+                        <div class="bg-purple-50 rounded-lg px-2.5 py-1.5">
+                            <p class="text-[10px] font-semibold text-purple-700">
+                                <?= htmlspecialchars($c['nombre'] . ' ' . $c['apellido']) ?>
+                                <span class="font-normal text-slate-400 ml-1"><?= date('d/m H:i', strtotime($c['creado_en'])) ?></span>
+                            </p>
+                            <p class="text-xs text-slate-700 mt-0.5"><?= nl2br(htmlspecialchars($c['comentario'])) ?></p>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
+                    <!-- Formulario respuesta -->
+                    <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-1.5">
+                        <input type="hidden" name="action"    value="responder">
+                        <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
+                        <input type="text" name="comentario" required maxlength="500"
+                               placeholder="Escribir respuesta…"
+                               class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-purple-300">
+                        <button type="submit"
+                                class="bg-purple-600 text-white px-2.5 py-1.5 rounded-lg text-xs hover:bg-purple-700 transition" title="Enviar respuesta">
+                            <i class="fa-solid fa-paper-plane"></i>
                         </button>
                     </form>
                 </div>

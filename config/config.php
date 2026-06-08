@@ -36,3 +36,62 @@ session_set_cookie_params([
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+
+// ─── Auto-migración (corre una vez por sesión) ────────────────
+if (empty($_SESSION['_migrated_v3'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        $__col = fn($t,$c) => (bool)$__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t' AND COLUMN_NAME='$c'"
+        )->fetchColumn();
+        $__tbl = fn($t) => (bool)$__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t'"
+        )->fetchColumn();
+
+        if (!$__col('usuarios','dia_cobro'))
+            $__pdo->exec("ALTER TABLE usuarios ADD COLUMN dia_cobro TINYINT UNSIGNED DEFAULT NULL");
+
+        if (!$__col('historial_propiedad','tipo_parqueadero'))
+            $__pdo->exec("ALTER TABLE historial_propiedad ADD COLUMN tipo_parqueadero ENUM('ninguno','carro','moto','ambos') NOT NULL DEFAULT 'ninguno'");
+
+        if (!$__tbl('residentes_hogar'))
+            $__pdo->exec("CREATE TABLE residentes_hogar (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                titular_id INT UNSIGNED NOT NULL,
+                apartamento_id INT UNSIGNED NOT NULL,
+                nombre VARCHAR(80) NOT NULL,
+                apellido VARCHAR(80) NOT NULL,
+                documento_identidad VARCHAR(20) NOT NULL,
+                telefono VARCHAR(20) DEFAULT NULL,
+                activo TINYINT(1) DEFAULT 1,
+                creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (titular_id) REFERENCES usuarios(id),
+                FOREIGN KEY (apartamento_id) REFERENCES apartamentos(id)
+            ) ENGINE=InnoDB");
+
+        $__pdo->exec("UPDATE roles SET nombre='titular' WHERE nombre='residente'");
+        $__pdo->exec("UPDATE categorias_ticket SET rol='titular' WHERE rol='residente'");
+
+        $__pdo->exec("ALTER TABLE conceptos_cobro MODIFY COLUMN tipo
+            ENUM('administracion','arriendo','multa','cuota_extraordinaria','parqueadero') NOT NULL");
+
+        $__pdo->exec("INSERT IGNORE INTO conceptos_cobro (nombre,tipo,aplica_mora,activo) VALUES
+            ('Parqueadero Carro','parqueadero',0,1),
+            ('Parqueadero Moto','parqueadero',0,1),
+            ('Parqueadero Carro + Moto','parqueadero',0,1)");
+
+        $__pdo->exec("INSERT INTO parametros (clave,valor,descripcion) VALUES
+            ('cargo_parqueadero_carro',80000,'Parqueadero carro'),
+            ('cargo_parqueadero_moto',50000,'Parqueadero moto'),
+            ('cargo_parqueadero_ambos',130000,'Parqueadero carro+moto')
+            ON DUPLICATE KEY UPDATE valor=valor");
+
+        unset($__pdo, $__col, $__tbl);
+    } catch (Throwable) {}
+
+    $_SESSION['_migrated_v3'] = true;
+}

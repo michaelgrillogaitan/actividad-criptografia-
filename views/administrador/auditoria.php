@@ -40,21 +40,29 @@ $pageTitle = 'Auditoría – Kabash Retail';
                     <?php endif; ?>
                     <?php foreach ($logs as $l): ?>
                     <?php
+                    $esSistema   = empty($l['id_admin']);
                     $accionColor = match(true) {
-                        str_contains($l['accion'], 'crear')      => 'bg-blue-100 text-blue-700',
+                        str_contains($l['accion'], 'automatico')  => 'bg-indigo-100 text-indigo-700',
+                        str_contains($l['accion'], 'crear')       => 'bg-blue-100 text-blue-700',
                         str_contains($l['accion'], 'eliminar'),
-                        str_contains($l['accion'], 'desactivar') => 'bg-red-100 text-red-700',
-                        str_contains($l['accion'], 'pago')       => 'bg-green-100 text-green-700',
-                        str_contains($l['accion'], 'mora')       => 'bg-orange-100 text-orange-700',
-                        default                                  => 'bg-slate-100 text-slate-600',
+                        str_contains($l['accion'], 'desactivar')  => 'bg-red-100 text-red-700',
+                        str_contains($l['accion'], 'pago')        => 'bg-green-100 text-green-700',
+                        str_contains($l['accion'], 'mora')        => 'bg-orange-100 text-orange-700',
+                        default                                   => 'bg-slate-100 text-slate-600',
                     };
                     ?>
-                    <tr class="hover:bg-slate-50 transition">
+                    <tr class="hover:bg-slate-50 transition <?= $esSistema ? 'bg-indigo-50/40' : '' ?>">
                         <td class="px-5 py-3 text-slate-500 text-xs whitespace-nowrap">
                             <?= date('d/m/Y H:i:s', strtotime($l['fecha'])) ?>
                         </td>
                         <td class="px-5 py-3">
+                            <?php if ($esSistema): ?>
+                            <span class="inline-flex items-center gap-1 text-xs font-medium text-indigo-600">
+                                <i class="fa-solid fa-robot text-[10px]"></i> Sistema
+                            </span>
+                            <?php else: ?>
                             <p class="font-medium text-dark text-xs"><?= htmlspecialchars($l['nombre'] . ' ' . $l['apellido']) ?></p>
+                            <?php endif; ?>
                         </td>
                         <td class="px-5 py-3">
                             <span class="<?= $accionColor ?> text-xs font-medium px-2.5 py-1 rounded-full">
@@ -66,7 +74,11 @@ $pageTitle = 'Auditoría – Kabash Retail';
                             <?= $l['monto_anterior'] !== null ? '$' . number_format($l['monto_anterior'], 0, ',', '.') : '—' ?>
                         </td>
                         <td class="px-5 py-3 text-right text-xs <?= $l['monto_nuevo'] !== null ? 'text-dark font-medium' : 'text-slate-300' ?>">
-                            <?= $l['monto_nuevo'] !== null ? '$' . number_format($l['monto_nuevo'], 0, ',', '.') : '—' ?>
+                            <?php if ($l['monto_nuevo'] !== null): ?>
+                                <?= $esSistema
+                                    ? (int)$l['monto_nuevo'] . ' factura(s)'
+                                    : '$' . number_format($l['monto_nuevo'], 0, ',', '.') ?>
+                            <?php else: ?>—<?php endif; ?>
                         </td>
                         <td class="px-5 py-3 text-slate-400 text-xs font-mono"><?= htmlspecialchars($l['ip_origen'] ?? '') ?></td>
                     </tr>

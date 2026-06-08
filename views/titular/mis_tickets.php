@@ -3,14 +3,14 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/TicketModel.php';
 
-Auth::requerir('residente');
+Auth::requerir('titular');
 
 $tm      = new TicketModel();
 $filtros = [
     'estado'      => filter_input(INPUT_GET, 'estado',      FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'categoria_id'=> filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
 ];
-$categorias = $tm->getCategorias('residente');
+$categorias = $tm->getCategorias('titular');
 $tickets    = $tm->getByUsuario($_SESSION['usuario_id'], $filtros);
 $pageTitle = 'Mis Tickets – Kabash Retail';
 ?>

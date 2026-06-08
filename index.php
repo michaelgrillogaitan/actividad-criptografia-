@@ -85,7 +85,7 @@ if (isset($_GET['test'])) {
 // ── Flujo normal: redirige según el rol de sesión activa ──────────
 if (!empty($_SESSION['usuario_id'])) {
     $destinos = [
-        'residente'     => 'views/residente/dashboard.php',
+        'titular'       => 'views/titular/dashboard.php',
         'administrador' => 'views/administrador/dashboard.php',
         'contador'      => 'views/contador/dashboard.php',
         'celador'       => 'views/celador/dashboard.php',

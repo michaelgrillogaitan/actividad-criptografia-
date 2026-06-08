@@ -4,13 +4,13 @@ require_once __DIR__ . '/BaseModel.php';
 class AuditoriaModel extends BaseModel {
 
     public function registrar(
-        int    $adminId,
+        ?int   $adminId,
         string $accion,
-        string $tabla      = '',
-        ?int   $registroId = null,
-        ?float $montoAntes = null,
+        string $tabla        = '',
+        ?int   $registroId   = null,
+        ?float $montoAntes   = null,
         ?float $montoDespues = null,
-        array  $datosExtra = []
+        array  $datosExtra   = []
     ): void {
         $this->query(
             "INSERT INTO logs_auditoria
@@ -32,7 +32,7 @@ class AuditoriaModel extends BaseModel {
     public function getLogs(int $limit = 100): array {
         return $this->query(
             "SELECT l.*, u.nombre, u.apellido FROM logs_auditoria l
-             JOIN usuarios u ON u.id = l.id_admin
+             LEFT JOIN usuarios u ON u.id = l.id_admin
              ORDER BY l.fecha DESC LIMIT ?",
             [$limit]
         )->fetchAll();

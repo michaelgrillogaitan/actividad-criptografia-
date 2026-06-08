@@ -3,13 +3,16 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
 require_once __DIR__ . '/../../models/TicketModel.php';
+require_once __DIR__ . '/../../models/UsuarioModel.php';
 
-Auth::requerir('residente');
+Auth::requerir('titular');
 
-$fm       = new FacturaModel();
-$tm       = new TicketModel();
-$facturas = $fm->getByUsuario($_SESSION['usuario_id']);
-$tickets  = $tm->getByUsuario($_SESSION['usuario_id']);
+$fm         = new FacturaModel();
+$tm         = new TicketModel();
+$um         = new UsuarioModel();
+$facturas   = $fm->getByUsuario($_SESSION['usuario_id']);
+$tickets    = $tm->getByUsuario($_SESSION['usuario_id']);
+$residentes = $um->getResidentesHogar($_SESSION['usuario_id']);
 
 $pagadas   = count(array_filter($facturas, fn($f) => $f['estado'] === 'pagado'));
 $pendientes= count(array_filter($facturas, fn($f) => $f['estado'] === 'pendiente'));
@@ -29,6 +32,25 @@ $pageTitle = 'Mi Dashboard – Kabash Retail';
         </h1>
         <p class="text-slate-500">Aquí tienes el resumen de tu estado de cuenta.</p>
     </div>
+
+    <!-- Advertencia: sin residentes registrados -->
+    <?php if (empty($residentes)): ?>
+    <div class="bg-amber-50 border border-amber-300 rounded-2xl px-5 py-4 mb-6 flex items-start gap-4">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="fa-solid fa-triangle-exclamation text-amber-500 text-lg"></i>
+        </div>
+        <div class="flex-1">
+            <p class="font-bold text-amber-800 text-sm mb-0.5">Aún no has registrado los residentes de tu hogar</p>
+            <p class="text-xs text-amber-700 leading-relaxed">
+                Registra a todas las personas que viven en tu apartamento. Es un requisito de la administración para el control de acceso del conjunto.
+            </p>
+        </div>
+        <a href="mis_residentes.php"
+           class="flex-shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold px-4 py-2 rounded-xl transition whitespace-nowrap">
+            Registrar ahora
+        </a>
+    </div>
+    <?php endif; ?>
 
     <!-- Semáforo de cuotas -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">

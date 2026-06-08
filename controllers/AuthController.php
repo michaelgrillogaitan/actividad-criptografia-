@@ -27,7 +27,7 @@ class AuthController {
                 $_SESSION['usuario_nombre'] = $usuario['nombre'];
 
                 $destinos = [
-                    'residente'     => 'residente/dashboard.php',
+                    'titular'       => 'titular/dashboard.php',
                     'administrador' => 'administrador/dashboard.php',
                     'contador'      => 'contador/dashboard.php',
                     'celador'       => 'celador/dashboard.php',

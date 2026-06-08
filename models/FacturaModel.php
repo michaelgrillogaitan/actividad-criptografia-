@@ -24,13 +24,27 @@ class FacturaModel extends BaseModel {
         return $this->query($sql, [$usuarioId])->fetchAll();
     }
 
-    // Resumen global para el administrador (conteo por semáforo)
     public function getMapaTorres(): array {
-        return $this->query(
+        $tieneParqueadero = $this->columnaExiste('historial_propiedad', 'tipo_parqueadero');
+        $tieneDiaCobro    = $this->columnaExiste('usuarios', 'dia_cobro');
+
+        $tieneVehiculo    = $this->columnaExiste('usuarios', 'tipo_vehiculo');
+        $parqSql   = $tieneParqueadero ? ', hp.tipo_parqueadero' : '';
+        $diaSql    = $tieneDiaCobro    ? ', u.dia_cobro AS residente_dia_cobro' : '';
+        $vehSql    = $tieneVehiculo    ? ', u.tipo_vehiculo AS residente_tipo_vehiculo' : '';
+        $groupParq = $tieneParqueadero ? ', hp.tipo_parqueadero' : '';
+        $groupDia  = $tieneDiaCobro    ? ', u.dia_cobro' : '';
+        $groupVeh  = $tieneVehiculo    ? ', u.tipo_vehiculo' : '';
+
+        $rows = $this->query(
             "SELECT t.id AS torre_id, t.nombre AS torre,
                     a.id AS apartamento_id, a.numero,
+                    u.id AS residente_id,
                     u.nombre AS residente_nombre, u.apellido AS residente_apellido,
-                    hp.tipo_relacion,
+                    u.email AS residente_email, u.telefono AS residente_telefono,
+                    u.documento_identidad AS residente_documento
+                    {$diaSql}{$vehSql},
+                    hp.tipo_relacion{$parqSql},
                     CASE
                         WHEN hp.usuario_id IS NULL THEN 'vacio'
                         WHEN MAX(CASE f.estado WHEN 'mora'      THEN 1 ELSE 0 END) = 1 THEN 'mora'
@@ -44,10 +58,24 @@ class FacturaModel extends BaseModel {
              LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
              LEFT JOIN usuarios u  ON u.id = hp.usuario_id AND u.activo = 1
              LEFT JOIN facturas f  ON f.usuario_id = hp.usuario_id AND f.status_archivado = 0
-             GROUP BY t.id, t.nombre, a.id, a.numero, u.nombre, u.apellido, hp.tipo_relacion, hp.usuario_id
+             GROUP BY t.id, t.nombre, a.id, a.numero,
+                      u.id, u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad
+                      {$groupDia}{$groupVeh}, hp.tipo_relacion{$groupParq}, hp.usuario_id
              ORDER BY t.nombre, CAST(a.numero AS UNSIGNED), a.numero"
         )->fetchAll();
+
+        if (!$tieneParqueadero) {
+            foreach ($rows as &$row) { $row['tipo_parqueadero']          = 'ninguno'; }
+        }
+        if (!$tieneDiaCobro) {
+            foreach ($rows as &$row) { $row['residente_dia_cobro']       = null; }
+        }
+        if (!$tieneVehiculo) {
+            foreach ($rows as &$row) { $row['residente_tipo_vehiculo']   = 'ninguno'; }
+        }
+        return $rows;
     }
+
 
     public function getMonitorMorosidad(): array {
         return $this->query(
@@ -65,7 +93,7 @@ class FacturaModel extends BaseModel {
                         ELSE 'sin_facturas'
                     END AS estado_peor
              FROM usuarios u
-             JOIN roles r ON r.id = u.rol_id AND r.nombre = 'residente'
+             JOIN roles r ON r.id = u.rol_id AND r.nombre IN ('titular','residente')
              LEFT JOIN historial_propiedad hp ON hp.usuario_id = u.id AND hp.fecha_fin IS NULL
              LEFT JOIN apartamentos a ON a.id = hp.apartamento_id
              LEFT JOIN torres t       ON t.id = a.torre_id
@@ -181,9 +209,68 @@ class FacturaModel extends BaseModel {
     public function getConceptosFacturables(): array {
         return $this->query(
             "SELECT id, nombre, tipo, valor_defecto FROM conceptos_cobro
-             WHERE tipo IN ('administracion','multa') AND activo = 1
+             WHERE tipo IN ('administracion','multa','parqueadero') AND activo = 1
              ORDER BY tipo, nombre"
         )->fetchAll();
+    }
+
+    public function generarParqueaderoAutomatico(): int {
+        $idCarro = $this->query(
+            "SELECT id FROM conceptos_cobro WHERE tipo = 'parqueadero' AND nombre LIKE '%Carro%' AND nombre NOT LIKE '%Moto%' AND activo = 1 LIMIT 1"
+        )->fetch()['id'] ?? null;
+        $idMoto  = $this->query(
+            "SELECT id FROM conceptos_cobro WHERE tipo = 'parqueadero' AND nombre LIKE '%Moto%' AND nombre NOT LIKE '%Carro%' AND activo = 1 LIMIT 1"
+        )->fetch()['id'] ?? null;
+        $idAmbos = $this->query(
+            "SELECT id FROM conceptos_cobro WHERE tipo = 'parqueadero' AND nombre LIKE '%Carro%' AND nombre LIKE '%Moto%' AND activo = 1 LIMIT 1"
+        )->fetch()['id'] ?? null;
+
+        if (!$idCarro || !$idMoto) return 0;
+
+        $precioCarro = $this->getParametro('cargo_parqueadero_carro');
+        $precioMoto  = $this->getParametro('cargo_parqueadero_moto');
+        $precioAmbos = $this->getParametro('cargo_parqueadero_ambos');
+        $diasPago    = max(1, (int) ($this->getParametro('dias_pago') ?: 30));
+        $periodo     = date('Y-m-01');
+        $limite      = date('Y-m-d', strtotime("+{$diasPago} days"));
+
+        $titulares = $this->query(
+            "SELECT hp.usuario_id, hp.apartamento_id, hp.tipo_parqueadero
+             FROM historial_propiedad hp
+             JOIN usuarios u ON u.id = hp.usuario_id AND u.activo = 1
+             WHERE hp.fecha_fin IS NULL
+               AND hp.tipo_parqueadero != 'ninguno'
+               AND u.dia_cobro IS NOT NULL
+               AND u.dia_cobro <= DAY(CURDATE())"
+        )->fetchAll();
+
+        $count = 0;
+        foreach ($titulares as $t) {
+            $cobros = match($t['tipo_parqueadero']) {
+                'carro' => [[$idCarro,  $precioCarro]],
+                'moto'  => [[$idMoto,   $precioMoto]],
+                'ambos' => $idAmbos && $precioAmbos > 0
+                           ? [[$idAmbos, $precioAmbos]]
+                           : [[$idCarro, $precioCarro], [$idMoto, $precioMoto]],
+                default => [],
+            };
+            foreach ($cobros as [$conceptoId, $monto]) {
+                if ($monto <= 0) continue;
+                $existe = $this->query(
+                    "SELECT 1 FROM facturas WHERE usuario_id=? AND apartamento_id=? AND periodo=? AND concepto_id=?",
+                    [$t['usuario_id'], $t['apartamento_id'], $periodo, $conceptoId]
+                )->fetch();
+                if (!$existe) {
+                    $this->query(
+                        "INSERT INTO facturas (usuario_id, apartamento_id, concepto_id, periodo, monto_base, cargo_gestion, fecha_limite, generada_auto)
+                         VALUES (?, ?, ?, ?, ?, 0, ?, 1)",
+                        [$t['usuario_id'], $t['apartamento_id'], $conceptoId, $periodo, $monto, $limite]
+                    );
+                    $count++;
+                }
+            }
+        }
+        return $count;
     }
 
     public function getParametro(string $clave): float {
@@ -192,7 +279,12 @@ class FacturaModel extends BaseModel {
     }
 
     public function actualizarParametro(string $clave, float $valor): void {
-        $this->query("UPDATE parametros SET valor = ? WHERE clave = ?", [$valor, $clave]);
+        $this->query(
+            "INSERT INTO parametros (clave, valor)
+             VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE valor = VALUES(valor)",
+            [$clave, $valor]
+        );
     }
 
     public function agregarConceptoMulta(string $nombre, ?float $valorDefecto = null): int {
@@ -210,26 +302,30 @@ class FacturaModel extends BaseModel {
         );
     }
 
-    public function generarMes(string $periodo, float $monto, string $fechaLimite): int {
+    public function generarMesAutomatico(): int {
         $stmt = $this->query(
             "INSERT INTO facturas
                  (usuario_id, apartamento_id, concepto_id, periodo, monto_base, cargo_gestion, fecha_limite, generada_auto)
              SELECT hp.usuario_id, hp.apartamento_id,
                     (SELECT id FROM conceptos_cobro WHERE tipo = 'administracion' AND activo = 1 LIMIT 1),
-                    ?, ?, p.valor, ?, 1
+                    DATE_FORMAT(CURDATE(), '%Y-%m-01'),
+                    (SELECT valor FROM parametros WHERE clave = 'cargo_administracion'),
+                    1000,
+                    DATE_ADD(CURDATE(), INTERVAL (SELECT COALESCE(valor, 30) FROM parametros WHERE clave = 'dias_pago') DAY),
+                    1
              FROM historial_propiedad hp
-             JOIN parametros p ON p.clave = 'cargo_administracion'
+             JOIN usuarios u ON u.id = hp.usuario_id AND u.activo = 1
              WHERE hp.fecha_fin IS NULL
+               AND u.dia_cobro IS NOT NULL
+               AND u.dia_cobro <= DAY(CURDATE())
                AND NOT EXISTS (
                    SELECT 1 FROM facturas f
-                    WHERE f.usuario_id     = hp.usuario_id
-                      AND f.apartamento_id = hp.apartamento_id
-                      AND f.periodo        = ?
-                      AND f.concepto_id    = (SELECT id FROM conceptos_cobro WHERE tipo = 'administracion' AND activo = 1 LIMIT 1)
-               )",
-            [$periodo, $monto, $fechaLimite, $periodo]
+                   WHERE f.usuario_id     = hp.usuario_id
+                     AND f.apartamento_id = hp.apartamento_id
+                     AND f.periodo        = DATE_FORMAT(CURDATE(), '%Y-%m-01')
+                     AND f.concepto_id    = (SELECT id FROM conceptos_cobro WHERE tipo = 'administracion' AND activo = 1 LIMIT 1)
+               )"
         );
-
         return $stmt->rowCount();
     }
 

@@ -3,7 +3,7 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
 
-Auth::requerir(['residente','administrador','contador','celador']);
+Auth::requerir(['titular','administrador','contador','celador']);
 
 // Consulta noticias publicadas
 class NoticiaModel extends BaseModel {

@@ -13,4 +13,30 @@ abstract class BaseModel {
         $stmt->execute($params);
         return $stmt;
     }
+
+    public function tablaExiste(string $tabla): bool {
+        static $cacheT = [];
+        if (!isset($cacheT[$tabla])) {
+            $cacheT[$tabla] = (bool) $this->query(
+                "SELECT COUNT(*) FROM information_schema.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                [$tabla]
+            )->fetchColumn();
+        }
+        return $cacheT[$tabla];
+    }
+
+    public function columnaExiste(string $tabla, string $columna): bool {
+        static $cache = [];
+        $key = "$tabla.$columna";
+        if (!isset($cache[$key])) {
+            $cache[$key] = (bool) $this->query(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE()
+                   AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+                [$tabla, $columna]
+            )->fetchColumn();
+        }
+        return $cache[$key];
+    }
 }

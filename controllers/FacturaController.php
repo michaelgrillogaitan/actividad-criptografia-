@@ -12,13 +12,12 @@ class FacturaController {
         $this->auditoria = new AuditoriaModel();
     }
 
-    // Dashboard residente: estado de cuenta
     public function estadoCuenta(): void {
-        Auth::requerir('residente');
+        Auth::requerir('titular');
         $usuarioId = $_SESSION['usuario_id'];
         $facturas  = $this->facturas->getByUsuario($usuarioId);
         $resumen   = $this->calcularResumen($facturas);
-        include __DIR__ . '/../views/residente/estado_cuenta.php';
+        include __DIR__ . '/../views/titular/estado_cuenta.php';
     }
 
     // Admin: resumen global de morosidad
@@ -48,7 +47,7 @@ class FacturaController {
 
     // Registra un pago y actualiza estado
     public function registrarPago(): void {
-        Auth::requerir(['administrador', 'residente']);
+        Auth::requerir(['administrador', 'titular']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
 
         $facturaId = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
@@ -86,12 +85,12 @@ class FacturaController {
                 0
             );
             $db->commit();
-        } catch (Exception $e) {
+        } catch (Exception) {
             $db->rollBack();
             $_SESSION['error'] = 'Error al registrar el pago.';
         }
 
-        header('Location: ' . BASE_URL . 'views/residente/estado_cuenta.php');
+        header('Location: ' . BASE_URL . 'views/titular/estado_cuenta.php');
         exit;
     }
 
@@ -156,7 +155,7 @@ class FacturaController {
             exit;
         }
 
-        $cargoGestion = $this->facturas->getParametro('cargo_administracion');
+        $cargoGestion = 1000;
 
         $nuevoId = $this->facturas->crear([
             'usuario_id'     => $usuarioId,
@@ -244,7 +243,7 @@ class FacturaController {
         $clave = filter_input(INPUT_POST, 'clave', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
         $valor = filter_input(INPUT_POST, 'valor', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
 
-        $clavesPermitidas = ['tasa_interes_mora', 'tope_legal_mora'];
+        $clavesPermitidas = ['cargo_administracion', 'tasa_interes_mora', 'tope_legal_mora', 'cargo_parqueadero_carro', 'cargo_parqueadero_moto', 'cargo_parqueadero_ambos', 'dias_pago'];
         if (!in_array($clave, $clavesPermitidas) || $valor === null || $valor === false || (float)$valor < 0) {
             $_SESSION['error'] = 'Parámetro inválido.';
             header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
@@ -286,33 +285,6 @@ class FacturaController {
         exit;
     }
 
-    public function generarMes(): void {
-        Auth::requerir('administrador');
-        $monto       = filter_input(INPUT_POST, 'monto_base',    FILTER_VALIDATE_FLOAT);
-        $fechaLimite = filter_input(INPUT_POST, 'fecha_limite',  FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
-
-        if (!$monto || $monto <= 0) {
-            $_SESSION['error'] = 'Ingresa un valor válido para la factura de administración.';
-            header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
-            exit;
-        }
-
-        if (!$fechaLimite || !strtotime($fechaLimite)) {
-            $fechaLimite = date('Y-m-t');
-        }
-
-        $periodo = date('Y-m-01');
-        $count   = $this->facturas->generarMes($periodo, $monto, $fechaLimite);
-        $this->auditoria->registrar($_SESSION['usuario_id'], 'generar_facturas_administracion', 'facturas', null);
-
-        if ($count === 0) {
-            $_SESSION['success'] = 'Todos los residentes ya tienen su factura de administración de este mes.';
-        } else {
-            $_SESSION['success'] = "Se generaron {$count} factura(s) de administración — " . date('F Y') . '.';
-        }
-        header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
-        exit;
-    }
 
     // Reporte para el contador
     public function reporte(): void {

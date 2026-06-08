@@ -3,9 +3,13 @@ require_once __DIR__ . '/BaseModel.php';
 
 class UsuarioModel extends BaseModel {
 
+    // Normaliza 'residente' → 'titular' por si la BD fue creada con el nombre antiguo
+    private const ROL_SQL = "CASE r.nombre WHEN 'residente' THEN 'titular' ELSE r.nombre END AS rol";
+
     public function getByEmail(string $email): array|false {
+        $rolSql = self::ROL_SQL;
         return $this->query(
-            "SELECT u.*, r.nombre AS rol FROM usuarios u
+            "SELECT u.*, {$rolSql} FROM usuarios u
              JOIN roles r ON r.id = u.rol_id
              WHERE u.email = ? AND u.activo = 1",
             [$email]
@@ -13,19 +17,22 @@ class UsuarioModel extends BaseModel {
     }
 
     public function getById(int $id): array|false {
+        $rolSql = self::ROL_SQL;
         return $this->query(
-            "SELECT u.*, r.nombre AS rol FROM usuarios u
+            "SELECT u.*, {$rolSql} FROM usuarios u
              JOIN roles r ON r.id = u.rol_id WHERE u.id = ?",
             [$id]
         )->fetch();
     }
 
     public function getTodos(): array {
-        return $this->query(
-            "SELECT u.*, r.nombre AS rol,
-                    hp.tipo_relacion,
-                    t.nombre  AS torre,
-                    a.numero  AS apartamento
+        $rolSql           = self::ROL_SQL;
+        $tieneParqueadero = $this->columnaExiste('historial_propiedad', 'tipo_parqueadero');
+        $parqSql          = $tieneParqueadero ? ', hp.tipo_parqueadero' : '';
+        $rows = $this->query(
+            "SELECT u.*, {$rolSql},
+                    hp.tipo_relacion{$parqSql},
+                    t.nombre AS torre, a.numero AS apartamento
              FROM usuarios u
              JOIN roles r ON r.id = u.rol_id
              LEFT JOIN historial_propiedad hp ON hp.usuario_id = u.id AND hp.fecha_fin IS NULL
@@ -33,6 +40,10 @@ class UsuarioModel extends BaseModel {
              LEFT JOIN torres t ON t.id = a.torre_id
              ORDER BY u.creado_en DESC"
         )->fetchAll();
+        if (!$tieneParqueadero) {
+            foreach ($rows as &$row) { $row['tipo_parqueadero'] = 'ninguno'; }
+        }
+        return $rows;
     }
 
     public function getTorres(): array {
@@ -54,27 +65,56 @@ class UsuarioModel extends BaseModel {
             "UPDATE historial_propiedad SET fecha_fin = CURDATE() WHERE usuario_id = ? AND fecha_fin IS NULL",
             [$usuario_id]
         );
+        // tipo_parqueadero empieza siempre en 'ninguno'; lo actualiza el sistema de parqueaderos al asignar un puesto
+        if ($this->columnaExiste('historial_propiedad', 'tipo_parqueadero')) {
+            $this->query(
+                "INSERT INTO historial_propiedad (usuario_id, apartamento_id, tipo_relacion, tipo_parqueadero, fecha_inicio, registrado_por)
+                 VALUES (?, ?, 'propietario', 'ninguno', CURDATE(), ?)",
+                [$usuario_id, $apartamento_id, $registrado_por]
+            );
+        } else {
+            $this->query(
+                "INSERT INTO historial_propiedad (usuario_id, apartamento_id, tipo_relacion, fecha_inicio, registrado_por)
+                 VALUES (?, ?, 'propietario', CURDATE(), ?)",
+                [$usuario_id, $apartamento_id, $registrado_por]
+            );
+        }
+    }
+
+    public function actualizarParqueadero(int $usuario_id, string $tipo_parqueadero): void {
+        if (!$this->columnaExiste('historial_propiedad', 'tipo_parqueadero')) return;
         $this->query(
-            "INSERT INTO historial_propiedad (usuario_id, apartamento_id, tipo_relacion, fecha_inicio, registrado_por)
-             VALUES (?, ?, 'propietario', CURDATE(), ?)",
-            [$usuario_id, $apartamento_id, $registrado_por]
+            "UPDATE historial_propiedad SET tipo_parqueadero = ? WHERE usuario_id = ? AND fecha_fin IS NULL",
+            [$tipo_parqueadero, $usuario_id]
         );
     }
 
     public function crear(array $data): int {
-        $this->query(
-            "INSERT INTO usuarios (rol_id, nombre, apellido, email, telefono, documento_identidad, password_hash)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [
-                $data['rol_id'],
-                $data['nombre'],
-                $data['apellido'],
-                $data['email'],
-                $data['telefono'] ?? null,
-                $data['documento_identidad'],
-                password_hash($data['password'], PASSWORD_BCRYPT, ['cost' => 12]),
-            ]
-        );
+        $hash         = password_hash($data['password'], PASSWORD_BCRYPT, ['cost' => 12]);
+        $valVehiculo  = ['ninguno','carro','moto','ambos'];
+        $tipoVehiculo = in_array($data['tipo_vehiculo'] ?? '', $valVehiculo, true)
+                        ? $data['tipo_vehiculo'] : 'ninguno';
+        try {
+            $this->query(
+                "INSERT INTO usuarios (rol_id, nombre, apellido, email, telefono, documento_identidad, password_hash, dia_cobro, tipo_vehiculo)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    $data['rol_id'], $data['nombre'], $data['apellido'], $data['email'],
+                    $data['telefono'] ?? null, $data['documento_identidad'], $hash,
+                    !empty($data['dia_cobro']) ? (int)$data['dia_cobro'] : null,
+                    $tipoVehiculo,
+                ]
+            );
+        } catch (PDOException) {
+            $this->query(
+                "INSERT INTO usuarios (rol_id, nombre, apellido, email, telefono, documento_identidad, password_hash)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                    $data['rol_id'], $data['nombre'], $data['apellido'], $data['email'],
+                    $data['telefono'] ?? null, $data['documento_identidad'], $hash,
+                ]
+            );
+        }
         return (int) $this->db->lastInsertId();
     }
 
@@ -98,7 +138,8 @@ class UsuarioModel extends BaseModel {
     }
 
     public function actualizar(int $id, array $data): void {
-        $campos = ['nombre', 'apellido', 'telefono', 'documento_identidad', 'rol_id', 'activo'];
+        // dia_cobro se omite automáticamente si la columna no existe (PDO ignorará el campo al fallar)
+        $campos = ['nombre', 'apellido', 'telefono', 'documento_identidad', 'rol_id', 'activo', 'dia_cobro', 'tipo_vehiculo'];
         $sets   = [];
         $vals   = [];
         foreach ($campos as $c) {
@@ -123,6 +164,55 @@ class UsuarioModel extends BaseModel {
         return $this->query("SELECT * FROM roles")->fetchAll();
     }
 
+    public function obtenerOCrearTorre(string $nombre): int {
+        $nombre = trim($nombre);
+        $row = $this->query("SELECT id FROM torres WHERE LOWER(nombre) = LOWER(?)", [$nombre])->fetch();
+        if ($row) return (int)$row['id'];
+        $this->query("INSERT INTO torres (nombre, pisos) VALUES (?, 1)", [$nombre]);
+        return (int)$this->db->lastInsertId();
+    }
+
+    public function obtenerOCrearApartamento(int $torre_id, string $numero): int {
+        $numero = trim($numero);
+        $row = $this->query(
+            "SELECT id FROM apartamentos WHERE torre_id = ? AND numero = ?", [$torre_id, $numero]
+        )->fetch();
+        if ($row) return (int)$row['id'];
+        $this->query("INSERT INTO apartamentos (torre_id, numero, activo) VALUES (?, ?, 1)", [$torre_id, $numero]);
+        return (int)$this->db->lastInsertId();
+    }
+
+    public function getRolPorNombre(string $nombre): array|false {
+        $nombre = strtolower(trim($nombre));
+        $row = $this->query("SELECT id FROM roles WHERE LOWER(nombre) = ?", [$nombre])->fetch();
+        if ($row) return $row;
+        // Alias y correcciones comunes
+        $alias = [
+            'residente'    => 'titular',
+            'propietario'  => 'titular',
+            'admin'        => 'administrador',
+            'convivecia'   => 'convivencia',
+            'conviviencia' => 'convivencia',
+            'vigilante'    => 'celador',
+            'seguridad'    => 'celador',
+            'contadora'    => 'contador',
+        ];
+        if (isset($alias[$nombre])) {
+            return $this->query("SELECT id FROM roles WHERE LOWER(nombre) = ?", [$alias[$nombre]])->fetch();
+        }
+        return false;
+    }
+
+    public function getApartamentoPorTorreYNumero(string $torre, string $numero): array|false {
+        return $this->query(
+            "SELECT a.id FROM apartamentos a
+             JOIN torres t ON t.id = a.torre_id
+             WHERE LOWER(t.nombre) = LOWER(?) AND a.numero = ? AND a.activo = 1
+             LIMIT 1",
+            [strtolower(trim($torre)), trim($numero)]
+        )->fetch();
+    }
+
     public function getResidentes(): array {
         return $this->query(
             "SELECT u.id, u.nombre, u.apellido,
@@ -131,12 +221,55 @@ class UsuarioModel extends BaseModel {
                     a.numero AS numero_apto,
                     t.nombre AS torre_nombre
              FROM usuarios u
-             JOIN roles r ON r.id = u.rol_id AND r.nombre = 'residente'
+             JOIN roles r ON r.id = u.rol_id AND r.nombre IN ('titular','residente')
              LEFT JOIN historial_propiedad hp ON hp.usuario_id = u.id AND hp.fecha_fin IS NULL
              LEFT JOIN apartamentos a ON a.id = hp.apartamento_id
              LEFT JOIN torres t ON t.id = a.torre_id
              WHERE u.activo = 1
              ORDER BY hp.tipo_relacion, u.nombre, u.apellido"
         )->fetchAll();
+    }
+
+    public function getApartamentoTitular(int $titular_id): array|false {
+        return $this->query(
+            "SELECT a.id, a.numero, t.nombre AS torre
+             FROM historial_propiedad hp
+             JOIN apartamentos a ON a.id = hp.apartamento_id
+             JOIN torres t ON t.id = a.torre_id
+             WHERE hp.usuario_id = ? AND hp.fecha_fin IS NULL",
+            [$titular_id]
+        )->fetch();
+    }
+
+    public function getResidentesHogar(int $titular_id): array {
+        return $this->query(
+            "SELECT * FROM residentes_hogar
+             WHERE titular_id = ? AND activo = 1
+             ORDER BY nombre, apellido",
+            [$titular_id]
+        )->fetchAll();
+    }
+
+    public function registrarResidenteHogar(array $data): int {
+        $this->query(
+            "INSERT INTO residentes_hogar (titular_id, apartamento_id, nombre, apellido, documento_identidad, telefono)
+             VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                $data['titular_id'],
+                $data['apartamento_id'],
+                $data['nombre'],
+                $data['apellido'],
+                $data['documento_identidad'],
+                $data['telefono'] ?? null,
+            ]
+        );
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function eliminarResidenteHogar(int $id, int $titular_id): void {
+        $this->query(
+            "UPDATE residentes_hogar SET activo = 0 WHERE id = ? AND titular_id = ?",
+            [$id, $titular_id]
+        );
     }
 }

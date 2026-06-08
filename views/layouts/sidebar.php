@@ -5,16 +5,18 @@ $nombre = $_SESSION['usuario_nombre'] ?? 'Usuario';
 // Rutas absolutas para que funcionen desde cualquier subdirectorio
 $base  = BASE_URL . 'views/';
 $menus = [
-    'residente' => [
-        ['icon' => 'fa-gauge',        'label' => 'Dashboard',       'href' => $base . 'residente/dashboard.php'],
-        ['icon' => 'fa-file-invoice', 'label' => 'Estado de Cuenta','href' => $base . 'residente/estado_cuenta.php'],
-        ['icon' => 'fa-ticket',       'label' => 'Mis Tickets',     'href' => $base . 'residente/mis_tickets.php'],
-        ['icon' => 'fa-newspaper',    'label' => 'Noticias',        'href' => $base . 'residente/noticias.php'],
+    'titular' => [
+        ['icon' => 'fa-gauge',        'label' => 'Dashboard',       'href' => $base . 'titular/dashboard.php'],
+        ['icon' => 'fa-file-invoice', 'label' => 'Estado de Cuenta','href' => $base . 'titular/estado_cuenta.php'],
+        ['icon' => 'fa-ticket',       'label' => 'Mis Tickets',     'href' => $base . 'titular/mis_tickets.php'],
+        ['icon' => 'fa-newspaper',    'label' => 'Noticias',        'href' => $base . 'titular/noticias.php'],
+        ['icon' => 'fa-users',        'label' => 'Mis Residentes',  'href' => $base . 'titular/mis_residentes.php'],
     ],
     'administrador' => [
         ['icon' => 'fa-gauge',              'label' => 'Dashboard',    'href' => $base . 'administrador/dashboard.php'],
         ['icon' => 'fa-users',              'label' => 'Usuarios',     'href' => $base . 'administrador/usuarios.php'],
         ['icon' => 'fa-building',           'label' => 'Apartamentos', 'href' => $base . 'administrador/apartamentos.php'],
+        ['icon' => 'fa-square-parking',     'label' => 'Parqueaderos', 'href' => $base . 'administrador/parqueaderos.php'],
         ['icon' => 'fa-file-invoice-dollar','label' => 'Facturas',     'href' => $base . 'administrador/facturas.php'],
         ['icon' => 'fa-ticket',             'label' => 'Tickets',      'href' => $base . 'administrador/tickets.php'],
         ['icon' => 'fa-newspaper',          'label' => 'Noticias',     'href' => $base . 'administrador/noticias.php'],

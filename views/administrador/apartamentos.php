@@ -7,59 +7,125 @@ Auth::requerir('administrador');
 
 class ApartamentoModel extends BaseModel {
     public function getTorresConApartamentos(): array {
-        $torres = $this->query("SELECT * FROM torres ORDER BY nombre")->fetchAll();
+        $torres          = $this->query("SELECT * FROM torres ORDER BY nombre")->fetchAll();
+        $tieneParqueadero = $this->columnaExiste('historial_propiedad', 'tipo_parqueadero');
+        $tieneVehiculo    = $this->columnaExiste('usuarios', 'tipo_vehiculo');
+        $vehiculoSql      = $tieneVehiculo ? ', u.tipo_vehiculo' : '';
         foreach ($torres as &$t) {
-            $t['apartamentos'] = $this->query(
-                "SELECT a.*, hp.usuario_id, u.nombre, u.apellido
-                 FROM apartamentos a
-                 LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
-                 LEFT JOIN usuarios u ON u.id = hp.usuario_id
-                 WHERE a.torre_id = ? ORDER BY a.numero",
-                [$t['id']]
-            )->fetchAll();
+            if ($tieneParqueadero) {
+                $t['apartamentos'] = $this->query(
+                    "SELECT a.*,
+                            hp.usuario_id, hp.tipo_parqueadero,
+                            u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad{$vehiculoSql}
+                     FROM apartamentos a
+                     LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
+                     LEFT JOIN usuarios u ON u.id = hp.usuario_id
+                     WHERE a.torre_id = ?
+                     ORDER BY CAST(a.numero AS UNSIGNED), a.numero",
+                    [$t['id']]
+                )->fetchAll();
+            } else {
+                $aptos = $this->query(
+                    "SELECT a.*, hp.usuario_id, u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad{$vehiculoSql}
+                     FROM apartamentos a
+                     LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
+                     LEFT JOIN usuarios u ON u.id = hp.usuario_id
+                     WHERE a.torre_id = ?
+                     ORDER BY CAST(a.numero AS UNSIGNED), a.numero",
+                    [$t['id']]
+                )->fetchAll();
+                foreach ($aptos as &$a) { $a['tipo_parqueadero'] = 'ninguno'; }
+                $t['apartamentos'] = $aptos;
+            }
+            if (!$tieneVehiculo) {
+                foreach ($t['apartamentos'] as &$a) { $a['tipo_vehiculo'] = 'ninguno'; }
+            }
         }
         return $torres;
     }
-    public function getResidentes(): array {
-        return $this->query(
-            "SELECT u.id, u.nombre, u.apellido
-             FROM usuarios u
-             JOIN roles r ON r.id = u.rol_id
-             WHERE r.nombre = 'residente' AND u.activo = 1
-             ORDER BY u.apellido, u.nombre"
+
+    public function getParqueaderosPorTitulares(): array {
+        if (!$this->tablaExiste('asignaciones_parqueadero')) return [];
+        $rows = $this->query(
+            "SELECT ap.usuario_id, p.numero, z.nombre AS zona, z.tipo
+             FROM asignaciones_parqueadero ap
+             JOIN parqueaderos p ON p.id = ap.parqueadero_id
+             JOIN zonas_parqueadero z ON z.id = p.zona_id
+             WHERE ap.fecha_fin IS NULL AND p.activo = 1 AND z.activo = 1"
         )->fetchAll();
+        $map = [];
+        foreach ($rows as $r) {
+            $map[$r['usuario_id']][] = [
+                'numero' => $r['numero'],
+                'zona'   => $r['zona'],
+                'tipo'   => $r['tipo'],
+            ];
+        }
+        return $map;
     }
-    public function asignarResidente(int $aptoId, int $usuarioId, string $fechaInicio, int $registradoPor): void {
-        $this->query(
-            "UPDATE historial_propiedad SET fecha_fin = CURDATE() WHERE apartamento_id = ? AND fecha_fin IS NULL",
-            [$aptoId]
-        );
-        $this->query(
-            "INSERT INTO historial_propiedad (usuario_id, apartamento_id, fecha_inicio, registrado_por)
-             VALUES (?, ?, ?, ?)",
-            [$usuarioId, $aptoId, $fechaInicio, $registradoPor]
-        );
+
+    public function getResidentesHogarPorApartamento(): array {
+        $rows = $this->query(
+            "SELECT apartamento_id, nombre, apellido, documento_identidad, telefono
+             FROM residentes_hogar WHERE activo = 1
+             ORDER BY apartamento_id, nombre"
+        )->fetchAll();
+        $map = [];
+        foreach ($rows as $r) {
+            $map[$r['apartamento_id']][] = $r;
+        }
+        return $map;
     }
-    public function desasignarResidente(int $aptoId): void {
-        $this->query(
-            "UPDATE historial_propiedad SET fecha_fin = CURDATE() WHERE apartamento_id = ? AND fecha_fin IS NULL",
-            [$aptoId]
-        );
+
+    public function getFacturasRecientesPorApartamento(): array {
+        $rows = $this->query(
+            "SELECT f.apartamento_id, f.periodo, f.total, f.mora_acumulada, f.estado,
+                    cc.nombre AS concepto
+             FROM facturas f
+             JOIN conceptos_cobro cc ON cc.id = f.concepto_id
+             WHERE f.status_archivado = 0
+             ORDER BY f.apartamento_id, f.periodo DESC, f.id DESC"
+        )->fetchAll();
+        $map = [];
+        foreach ($rows as $r) {
+            $id = $r['apartamento_id'];
+            if (!isset($map[$id])) $map[$id] = [];
+            if (count($map[$id]) < 6) $map[$id][] = $r;
+        }
+        return $map;
     }
+
+    public function editarTorre(int $id, string $nombre, int $pisos, int $aptosPorPiso): void {
+        $nombre = trim($nombre);
+        $pisos  = max(1, $pisos);
+        $this->query("UPDATE torres SET nombre = ?, pisos = ? WHERE id = ?", [$nombre, $pisos, $id]);
+        if ($aptosPorPiso > 0) {
+            for ($p = 1; $p <= $pisos; $p++) {
+                for ($a = 1; $a <= $aptosPorPiso; $a++) {
+                    $numero = $p . '0' . $a;
+                    $this->query(
+                        "INSERT IGNORE INTO apartamentos (torre_id, numero, activo) VALUES (?, ?, 1)",
+                        [$id, $numero]
+                    );
+                }
+            }
+        }
+    }
+
     public function crearTorre(string $nombre, int $pisos, int $aptosPorPiso): void {
         $this->query("INSERT INTO torres (nombre, pisos) VALUES (?, ?)", [$nombre, $pisos]);
         if ($aptosPorPiso < 1) return;
         $torreId = (int) $this->db->lastInsertId();
         for ($piso = 1; $piso <= $pisos; $piso++) {
             for ($apt = 1; $apt <= $aptosPorPiso; $apt++) {
-                $numero = $piso . '0' . $apt;
                 $this->query(
                     "INSERT IGNORE INTO apartamentos (torre_id, numero) VALUES (?, ?)",
-                    [$torreId, $numero]
+                    [$torreId, $piso . '0' . $apt]
                 );
             }
         }
     }
+
     public function crearApartamento(int $torreId, string $numero, float $area): void {
         $this->query("INSERT INTO apartamentos (torre_id, numero, area_m2) VALUES (?, ?, ?)",
             [$torreId, $numero, $area]);
@@ -70,8 +136,14 @@ $am = new ApartamentoModel();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
-
-    if ($action === 'crear_torre') {
+    if ($action === 'editar_torre') {
+        $am->editarTorre(
+            (int) filter_input(INPUT_POST, 'torre_id',      FILTER_SANITIZE_NUMBER_INT),
+            filter_input(INPUT_POST, 'nombre',               FILTER_SANITIZE_SPECIAL_CHARS),
+            (int) filter_input(INPUT_POST, 'pisos',          FILTER_SANITIZE_NUMBER_INT),
+            (int) filter_input(INPUT_POST, 'aptos_por_piso', FILTER_SANITIZE_NUMBER_INT)
+        );
+    } elseif ($action === 'crear_torre') {
         $am->crearTorre(
             filter_input(INPUT_POST, 'nombre', FILTER_SANITIZE_SPECIAL_CHARS),
             (int) filter_input(INPUT_POST, 'pisos', FILTER_SANITIZE_NUMBER_INT),
@@ -83,25 +155,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             filter_input(INPUT_POST, 'numero', FILTER_SANITIZE_SPECIAL_CHARS),
             (float) filter_input(INPUT_POST, 'area', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION)
         );
-    } elseif ($action === 'asignar_residente') {
-        $am->asignarResidente(
-            (int) filter_input(INPUT_POST, 'apto_id',    FILTER_SANITIZE_NUMBER_INT),
-            (int) filter_input(INPUT_POST, 'usuario_id', FILTER_SANITIZE_NUMBER_INT),
-            filter_input(INPUT_POST, 'fecha_inicio',  FILTER_SANITIZE_SPECIAL_CHARS),
-            (int) ($_SESSION['usuario_id'] ?? 0)
-        );
-    } elseif ($action === 'desasignar_residente') {
-        $am->desasignarResidente(
-            (int) filter_input(INPUT_POST, 'apto_id', FILTER_SANITIZE_NUMBER_INT)
-        );
     }
-
     header('Location: apartamentos.php');
     exit;
 }
 
-$torres    = $am->getTorresConApartamentos();
-$residentes = $am->getResidentes();
+$torres           = $am->getTorresConApartamentos();
+$residentesMap    = $am->getResidentesHogarPorApartamento();
+$facturasMap      = $am->getFacturasRecientesPorApartamento();
+$parqueaderosMap  = $am->getParqueaderosPorTitulares();
+
+// Construye la estructura de datos JS por apartamento
+$aptoDataJS = [];
+foreach ($torres as $torre) {
+    foreach ($torre['apartamentos'] as $a) {
+        $aptoId    = $a['id'];
+        $titId     = $a['usuario_id'] ?? null;
+        $aptoDataJS[$aptoId] = [
+            'numero'           => $a['numero'],
+            'torre'            => $torre['nombre'],
+            'area'             => $a['area_m2'],
+            'titular'          => $titId ? [
+                'nombre'       => $a['nombre'] . ' ' . $a['apellido'],
+                'email'        => $a['email']              ?? '',
+                'telefono'     => $a['telefono']           ?? '',
+                'documento'    => $a['documento_identidad'] ?? '',
+                'tipo_vehiculo'=> $a['tipo_vehiculo']      ?? 'ninguno',
+            ] : null,
+            'parqueadero'      => $a['tipo_parqueadero']   ?? 'ninguno',
+            'spots_asignados'  => array_values($parqueaderosMap[$titId] ?? []),
+            'residentes'       => array_values($residentesMap[$aptoId]  ?? []),
+            'facturas'         => array_values($facturasMap[$aptoId]    ?? []),
+        ];
+    }
+}
+
 $pageTitle = 'Apartamentos – Kabash Retail';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
@@ -113,21 +201,20 @@ $pageTitle = 'Apartamentos – Kabash Retail';
             <h1 class="text-2xl font-bold text-dark">Torres y Apartamentos</h1>
             <p class="text-slate-500">Mapa físico del conjunto residencial.</p>
         </div>
-        <div class="flex gap-2">
-            <button onclick="toggleModal('modalTorre')"
-                    class="border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
-                <i class="fa-solid fa-building-circle-arrow-right"></i> Nueva torre
-            </button>
-        </div>
+        <button onclick="toggleModal('modalTorre')"
+                class="border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
+            <i class="fa-solid fa-building-circle-arrow-right"></i> Nueva torre
+        </button>
     </div>
 
+    <!-- Tarjetas de torres -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
     <?php foreach ($torres as $torre):
         $ocupados = count(array_filter($torre['apartamentos'], fn($a) => !empty($a['usuario_id'])));
     ?>
-    <button onclick="toggleModal('modalTorre_<?= $torre['id'] ?>')"
-            class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex items-center justify-between hover:border-primary/40 hover:shadow-md transition text-left w-full group">
-        <div class="flex items-center gap-3">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex items-center justify-between hover:border-primary/40 hover:shadow-md transition group">
+        <button onclick="toggleModal('modalTorre_<?= $torre['id'] ?>')"
+                class="flex items-center gap-3 flex-1 text-left">
             <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition">
                 <i class="fa-solid fa-building text-primary"></i>
             </div>
@@ -135,11 +222,17 @@ $pageTitle = 'Apartamentos – Kabash Retail';
                 <p class="font-bold text-dark"><?= htmlspecialchars($torre['nombre']) ?></p>
                 <p class="text-xs text-slate-400"><?= $torre['pisos'] ?> piso(s) · <?= $ocupados ?> ocupados / <?= count($torre['apartamentos']) ?> unidades</p>
             </div>
+        </button>
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <button onclick="abrirEditarTorre(<?= $torre['id'] ?>, '<?= htmlspecialchars(addslashes($torre['nombre'])) ?>', <?= $torre['pisos'] ?>)"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition" title="Editar torre">
+                <i class="fa-solid fa-pen-to-square"></i>
+            </button>
+            <span class="bg-primary/10 text-primary text-sm font-bold px-3 py-1.5 rounded-full">
+                <?= count($torre['apartamentos']) ?>
+            </span>
         </div>
-        <span class="bg-primary/10 text-primary text-sm font-bold px-3 py-1.5 rounded-full flex-shrink-0">
-            <?= count($torre['apartamentos']) ?>
-        </span>
-    </button>
+    </div>
     <?php endforeach; ?>
     </div>
 
@@ -154,7 +247,7 @@ $pageTitle = 'Apartamentos – Kabash Retail';
     <?php endif; ?>
 </main>
 
-<!-- Modal Torre -->
+<!-- ─── Modal Nueva Torre ──────────────────────────────────────────── -->
 <div id="modalTorre" class="modal-backdrop fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
         <div class="flex items-center justify-between mb-5">
@@ -192,7 +285,7 @@ $pageTitle = 'Apartamentos – Kabash Retail';
     </div>
 </div>
 
-<!-- Modales por torre -->
+<!-- ─── Modales de mapa por torre ─────────────────────────────────── -->
 <?php foreach ($torres as $torre): ?>
 <div id="modalTorre_<?= $torre['id'] ?>" class="modal-backdrop fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
@@ -202,35 +295,46 @@ $pageTitle = 'Apartamentos – Kabash Retail';
                     <i class="fa-solid fa-building text-primary mr-2"></i><?= htmlspecialchars($torre['nombre']) ?>
                     <span class="ml-2 bg-primary/10 text-primary text-sm font-bold px-2.5 py-1 rounded-full"><?= count($torre['apartamentos']) ?></span>
                 </h3>
-                <p class="text-xs text-slate-400"><?= $torre['pisos'] ?> piso(s)</p>
+                <p class="text-xs text-slate-400"><?= $torre['pisos'] ?> piso(s) · Clic en un apartamento para ver detalles</p>
             </div>
             <button onclick="toggleModal('modalTorre_<?= $torre['id'] ?>')" class="text-slate-400 hover:text-slate-600">
                 <i class="fa-solid fa-xmark text-xl"></i>
             </button>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2">
+
+        <!-- Leyenda -->
+        <div class="flex gap-3 mb-4 flex-wrap">
+            <span class="flex items-center gap-1.5 text-xs text-slate-500">
+                <span class="w-3 h-3 rounded bg-primary/20 border border-primary/40 inline-block"></span> Ocupado
+            </span>
+            <span class="flex items-center gap-1.5 text-xs text-slate-500">
+                <span class="w-3 h-3 rounded bg-slate-100 border border-slate-300 inline-block"></span> Vacío
+            </span>
+            <span class="flex items-center gap-1.5 text-xs text-slate-500">
+                <i class="fa-solid fa-square-parking text-primary text-[10px]"></i> Con parqueadero
+            </span>
+        </div>
+
+        <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 xl:grid-cols-8 gap-2">
             <?php foreach ($torre['apartamentos'] as $a):
                 $tieneResidente = !empty($a['usuario_id']);
+                $tieneParqueo   = !empty($a['tipo_parqueadero']) && $a['tipo_parqueadero'] !== 'ninguno';
                 $bg = $tieneResidente
                     ? 'bg-primary/10 border-primary/30 hover:bg-primary/20'
-                    : 'bg-slate-50 border-slate-200 hover:bg-blue-50 hover:border-primary/30';
-                $nombreCompleto = $tieneResidente ? htmlspecialchars($a['nombre'] . ' ' . $a['apellido']) : '';
-                $aptoData = json_encode([
-                    'id'        => $a['id'],
-                    'numero'    => $a['numero'],
-                    'torre'     => $torre['nombre'],
-                    'usuario_id'=> $a['usuario_id'] ?? '',
-                    'nombre'    => $a['nombre'] ?? '',
-                    'apellido'  => $a['apellido'] ?? '',
-                ]);
+                    : 'bg-slate-50 border-slate-200 hover:bg-slate-100';
             ?>
-            <div class="<?= $bg ?> border rounded-xl p-3 text-center cursor-pointer transition"
-                 onclick='abrirModalAsignar(<?= $aptoData ?>)'>
-                <p class="font-bold text-dark text-sm"><?= htmlspecialchars($a['numero']) ?></p>
+            <div class="<?= $bg ?> border rounded-xl p-3 text-center cursor-pointer transition group"
+                 onclick="abrirDetalle(<?= $a['id'] ?>)">
+                <p class="font-bold text-dark text-sm leading-tight"><?= htmlspecialchars($a['numero']) ?></p>
                 <?php if ($tieneResidente): ?>
-                <p class="text-primary text-xs truncate"><?= $nombreCompleto ?></p>
+                <p class="text-primary text-[10px] truncate mt-0.5" title="<?= htmlspecialchars($a['nombre'] . ' ' . $a['apellido']) ?>">
+                    <?= htmlspecialchars($a['nombre']) ?>
+                </p>
                 <?php else: ?>
-                <p class="text-slate-400 text-xs">Vacío</p>
+                <p class="text-slate-400 text-[10px] mt-0.5">Vacío</p>
+                <?php endif; ?>
+                <?php if ($tieneParqueo): ?>
+                <i class="fa-solid fa-square-parking text-primary text-[9px] mt-0.5 block"></i>
                 <?php endif; ?>
             </div>
             <?php endforeach; ?>
@@ -244,67 +348,101 @@ $pageTitle = 'Apartamentos – Kabash Retail';
 </div>
 <?php endforeach; ?>
 
-<!-- Modal Asignar Residente -->
-<div id="modalAsignar" class="modal-backdrop fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-        <div class="flex items-center justify-between mb-5">
-            <div>
-                <h3 class="font-bold text-dark">Apartamento <span id="ma-numero"></span></h3>
-                <p class="text-xs text-slate-400" id="ma-torre"></p>
+<!-- ─── Modal Detalle de Apartamento ──────────────────────────────── -->
+<div id="modalDetalle" class="fixed inset-0 bg-black/50 z-[60] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+
+        <!-- Cabecera -->
+        <div class="flex items-center justify-between px-6 py-5 border-b border-slate-100 sticky top-0 bg-white rounded-t-2xl z-10">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <i class="fa-solid fa-door-open text-primary"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-dark text-lg leading-none" id="det-titulo">Apartamento</h3>
+                    <p class="text-xs text-slate-400 mt-0.5" id="det-subtitulo"></p>
+                </div>
             </div>
-            <button onclick="toggleModal('modalAsignar')" class="text-slate-400 hover:text-slate-600">
+            <button onclick="document.getElementById('modalDetalle').classList.add('hidden')"
+                    class="text-slate-400 hover:text-slate-600 p-1">
                 <i class="fa-solid fa-xmark text-xl"></i>
             </button>
         </div>
 
-        <!-- Residente actual -->
-        <div id="ma-residente-actual" class="hidden mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-xs text-slate-500 mb-0.5">Residente actual</p>
-                    <p class="text-sm font-semibold text-dark" id="ma-nombre-actual"></p>
-                </div>
-                <form method="POST">
-                    <input type="hidden" name="action" value="desasignar_residente">
-                    <input type="hidden" name="apto_id" id="ma-apto-id-desasignar">
-                    <button type="submit"
-                            class="text-xs text-red-500 hover:text-red-700 border border-red-200 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition">
-                        <i class="fa-solid fa-user-minus mr-1"></i>Retirar
-                    </button>
-                </form>
-            </div>
-        </div>
+        <div class="px-6 py-5 space-y-5">
 
-        <!-- Formulario asignar -->
-        <form method="POST" class="space-y-4">
-            <input type="hidden" name="action" value="asignar_residente">
-            <input type="hidden" name="apto_id" id="ma-apto-id">
+            <!-- Titular -->
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Residente *</label>
-                <select name="usuario_id" required
-                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <option value="">— Seleccionar —</option>
-                    <?php foreach ($residentes as $r): ?>
-                    <option value="<?= $r['id'] ?>">
-                        <?= htmlspecialchars($r['apellido'] . ', ' . $r['nombre']) ?>
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-                <?php if (empty($residentes)): ?>
-                <p class="text-xs text-slate-400 mt-1">No hay residentes registrados aún.</p>
-                <?php endif; ?>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-user text-slate-300"></i> Titular
+                </p>
+                <div id="det-titular-bloque"></div>
             </div>
+
+            <!-- Vehículo y Parqueadero -->
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Fecha de inicio *</label>
-                <input type="date" name="fecha_inicio" id="ma-fecha-inicio" required
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-car text-slate-300"></i> Vehículo y Parqueadero
+                </p>
+                <div id="det-parqueadero-bloque"></div>
+            </div>
+
+            <!-- Residentes del hogar -->
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-users text-slate-300"></i> Residentes del hogar
+                    <span id="det-residentes-count" class="bg-slate-100 text-slate-500 text-[10px] font-bold px-1.5 py-0.5 rounded-full"></span>
+                </p>
+                <div id="det-residentes-bloque"></div>
+            </div>
+
+            <!-- Facturas recientes -->
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-invoice-dollar text-slate-300"></i> Facturas recientes
+                </p>
+                <div id="det-facturas-bloque"></div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- ─── Modal Editar Torre ─────────────────────────────────────────── -->
+<div id="modalEditarTorre" class="modal-backdrop fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <div class="flex items-center justify-between mb-5">
+            <h3 class="font-bold text-dark">Editar torre</h3>
+            <button onclick="toggleModal('modalEditarTorre')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <form method="POST" class="space-y-4">
+            <input type="hidden" name="action"   value="editar_torre">
+            <input type="hidden" name="torre_id" id="editTorreId">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la torre *</label>
+                <input type="text" name="nombre" id="editTorreNombre" required
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1.5">Número de pisos</label>
+                <input type="number" name="pisos" id="editTorrePisos" min="1" max="50" oninput="actualizarPreviewEditarTorre()"
+                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1.5">Apartamentos por piso</label>
+                <input type="number" name="aptos_por_piso" id="editTorreAptosPiso" min="0" max="20" value="0" oninput="actualizarPreviewEditarTorre()"
+                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <p class="text-xs text-slate-400 mt-1">Solo se crearán los apartamentos que no existan aún. Pon 0 para no agregar ninguno.</p>
+            </div>
+            <div id="torre-edit-preview" class="bg-slate-50 rounded-xl p-3 text-xs text-slate-500 space-y-0.5"></div>
             <div class="flex gap-3">
-                <button type="button" onclick="toggleModal('modalAsignar')"
+                <button type="button" onclick="toggleModal('modalEditarTorre')"
                         class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm">Cancelar</button>
-                <button type="submit" <?= empty($residentes) ? 'disabled' : '' ?>
-                        class="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-500 transition disabled:opacity-50">
-                    <i class="fa-solid fa-user-plus mr-1"></i>Asignar
+                <button type="submit"
+                        class="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-500 transition">
+                    <i class="fa-solid fa-floppy-disk mr-1"></i>Guardar
                 </button>
             </div>
         </form>
@@ -312,20 +450,212 @@ $pageTitle = 'Apartamentos – Kabash Retail';
 </div>
 
 <script>
+const aptoData = <?= json_encode($aptoDataJS, JSON_UNESCAPED_UNICODE) ?>;
+
+const parqueoLabel = {
+    ninguno: null,
+    carro:   { texto: 'Solo carro',    clase: 'bg-blue-50 text-blue-600',   icon: 'fa-car' },
+    moto:    { texto: 'Solo moto',     clase: 'bg-green-50 text-green-700', icon: 'fa-motorcycle' },
+    ambos:   { texto: 'Carro y moto',  clase: 'bg-indigo-50 text-indigo-600', icon: 'fa-square-parking' },
+};
+
+const estadoBadge = {
+    pagado:   'bg-green-100 text-green-700',
+    pendiente:'bg-yellow-100 text-yellow-700',
+    mora:     'bg-red-100 text-red-700',
+};
+
+function fmt(n) {
+    return '$' + parseFloat(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+}
+
+function abrirDetalle(id) {
+    const d = aptoData[id];
+    if (!d) return;
+
+    // Cabecera
+    document.getElementById('det-titulo').textContent    = d.torre + ' – Apto ' + d.numero;
+    document.getElementById('det-subtitulo').textContent = d.area ? d.area + ' m²' : '';
+
+    // ── Titular ──────────────────────────────────────────────────────
+    const titBloque = document.getElementById('det-titular-bloque');
+    const vehiculoLabel = {
+        ninguno: null,
+        carro:   { texto: 'Carro',        icon: 'fa-car',        clase: 'bg-blue-50 text-blue-600' },
+        moto:    { texto: 'Moto',          icon: 'fa-motorcycle', clase: 'bg-indigo-50 text-indigo-600' },
+        ambos:   { texto: 'Carro y moto',  icon: 'fa-car-side',   clase: 'bg-purple-50 text-purple-600' },
+    };
+    if (d.titular) {
+        const initials  = d.titular.nombre.split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase();
+        const vInfo     = vehiculoLabel[d.titular.tipo_vehiculo] ?? null;
+        const vBadge    = vInfo
+            ? `<span class="${vInfo.clase} text-[10px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ml-1">
+                   <i class="fa-solid ${vInfo.icon}"></i> ${vInfo.texto}
+               </span>`
+            : `<span class="text-[10px] text-slate-400 ml-1">Sin vehículo</span>`;
+        titBloque.innerHTML = `
+            <div class="bg-slate-50 rounded-xl p-4">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
+                        ${initials}
+                    </div>
+                    <div class="min-w-0">
+                        <p class="font-semibold text-dark text-sm">${escHtml(d.titular.nombre)}</p>
+                        <p class="text-xs text-slate-500 truncate">${escHtml(d.titular.email)}</p>
+                        <div class="flex flex-wrap gap-x-3 mt-0.5">
+                            ${d.titular.telefono ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-phone mr-1"></i>${escHtml(d.titular.telefono)}</span>` : ''}
+                            ${d.titular.documento ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-id-card mr-1"></i>${escHtml(d.titular.documento)}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 border-t border-slate-200 pt-2 mt-1">
+                    <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wide">Vehículo:</span>
+                    ${vBadge}
+                </div>
+            </div>`;
+    } else {
+        titBloque.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado</p>`;
+    }
+
+    // ── Vehículo y Parqueadero ───────────────────────────────────────
+    const parqBloque = document.getElementById('det-parqueadero-bloque');
+    const tipoIcono  = { carro: 'fa-car', moto: 'fa-motorcycle' };
+    const tipoColor  = { carro: 'bg-blue-50 text-blue-600', moto: 'bg-indigo-50 text-indigo-600' };
+
+    if (d.spots_asignados && d.spots_asignados.length > 0) {
+        const spots = d.spots_asignados.map(s => `
+            <span class="${tipoColor[s.tipo] ?? 'bg-slate-100 text-slate-600'} text-xs font-semibold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
+                <i class="fa-solid ${tipoIcono[s.tipo] ?? 'fa-square-parking'}"></i>
+                ${escHtml(s.zona)} #${escHtml(s.numero)}
+            </span>`).join('');
+        parqBloque.innerHTML = `<div class="flex flex-wrap gap-2">${spots}</div>`;
+    } else if (d.titular) {
+        parqBloque.innerHTML = `<span class="text-xs text-slate-400 italic bg-slate-50 rounded-lg px-3 py-2 inline-block">Sin parqueadero asignado</span>`;
+    } else {
+        parqBloque.innerHTML = `<span class="text-xs text-slate-300 italic">—</span>`;
+    }
+
+    // ── Residentes del hogar ─────────────────────────────────────────
+    const resBloque = document.getElementById('det-residentes-bloque');
+    const resCnt    = document.getElementById('det-residentes-count');
+    resCnt.textContent = d.residentes.length ? `${d.residentes.length}` : '';
+
+    if (d.residentes.length === 0) {
+        resBloque.innerHTML = d.titular
+            ? `<div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-start gap-3">
+                   <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5"></i>
+                   <div>
+                       <p class="text-sm font-semibold text-amber-700">Sin residentes registrados</p>
+                       <p class="text-xs text-amber-600 mt-0.5">El titular aún no ha registrado ningún habitante del hogar.</p>
+                   </div>
+               </div>`
+            : `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado.</p>`;
+    } else {
+        const filas = d.residentes.map(r => `
+            <div class="flex items-center gap-3 py-2.5 border-b border-slate-50 last:border-0">
+                <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold flex-shrink-0">
+                    ${(r.nombre[0] + r.apellido[0]).toUpperCase()}
+                </div>
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm font-medium text-dark">${escHtml(r.nombre + ' ' + r.apellido)}</p>
+                    <p class="text-xs text-slate-400">
+                        <i class="fa-solid fa-id-card mr-1"></i>${escHtml(r.documento_identidad)}
+                        ${r.telefono ? `<span class="ml-2"><i class="fa-solid fa-phone mr-1"></i>${escHtml(r.telefono)}</span>` : ''}
+                    </p>
+                </div>
+            </div>`).join('');
+        resBloque.innerHTML = `<div class="bg-slate-50 rounded-xl px-4 divide-y divide-slate-100">${filas}</div>`;
+    }
+
+    // ── Facturas recientes ───────────────────────────────────────────
+    const facBloque = document.getElementById('det-facturas-bloque');
+    if (d.facturas.length === 0) {
+        facBloque.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin facturas registradas</p>`;
+    } else {
+        const filas = d.facturas.map(f => {
+            const badge   = estadoBadge[f.estado] ?? 'bg-slate-100 text-slate-600';
+            const periodo = new Date(f.periodo + 'T12:00:00').toLocaleDateString('es-CO', { month: 'short', year: 'numeric' });
+            const mora    = parseFloat(f.mora_acumulada || 0);
+            return `
+                <tr class="border-b border-slate-50 last:border-0">
+                    <td class="py-2.5 pr-3 text-xs text-slate-600 max-w-[140px] truncate">${escHtml(f.concepto)}</td>
+                    <td class="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">${periodo}</td>
+                    <td class="py-2.5 pr-3 text-xs font-semibold text-dark whitespace-nowrap text-right">${fmt(f.total)}</td>
+                    <td class="py-2.5 pr-3 text-xs text-right ${mora > 0 ? 'text-red-500 font-medium' : 'text-slate-300'} whitespace-nowrap">${mora > 0 ? fmt(mora) : '—'}</td>
+                    <td class="py-2.5 text-right">
+                        <span class="${badge} text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize whitespace-nowrap">${f.estado}</span>
+                    </td>
+                </tr>`;
+        }).join('');
+        facBloque.innerHTML = `
+            <div class="bg-slate-50 rounded-xl overflow-hidden">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="text-[10px] uppercase tracking-wide text-slate-400 border-b border-slate-200">
+                            <th class="px-4 pt-2.5 pb-1.5 font-medium">Concepto</th>
+                            <th class="pt-2.5 pb-1.5 pr-3 font-medium">Período</th>
+                            <th class="pt-2.5 pb-1.5 pr-3 font-medium text-right">Total</th>
+                            <th class="pt-2.5 pb-1.5 pr-3 font-medium text-right">Mora</th>
+                            <th class="pt-2.5 pb-1.5 font-medium text-right pr-4">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody class="px-4">${filas}</tbody>
+                </table>
+                <div class="px-4 pb-2.5"></div>
+            </div>`;
+        // Indenta las celdas de la tabla con padding izquierdo en la primera columna
+        facBloque.querySelectorAll('tbody td:first-child').forEach(td => td.classList.add('pl-4'));
+    }
+
+    document.getElementById('modalDetalle').classList.remove('hidden');
+}
+
+function abrirEditarTorre(id, nombre, pisos) {
+    document.getElementById('editTorreId').value        = id;
+    document.getElementById('editTorreNombre').value    = nombre;
+    document.getElementById('editTorrePisos').value     = pisos;
+    document.getElementById('editTorreAptosPiso').value = 0;
+    document.getElementById('torre-edit-preview').innerHTML = '';
+    toggleModal('modalEditarTorre');
+}
+
+function actualizarPreviewEditarTorre() {
+    const pisos   = parseInt(document.getElementById('editTorrePisos').value) || 0;
+    const porPiso = parseInt(document.getElementById('editTorreAptosPiso').value) || 0;
+    const preview = document.getElementById('torre-edit-preview');
+    if (porPiso === 0 || pisos === 0) { preview.innerHTML = ''; return; }
+    const total = pisos * porPiso;
+    let html = `<p class="font-medium text-slate-600">Se agregarán hasta <strong>${total}</strong> apartamento(s) nuevos:</p>`;
+    for (let p = 1; p <= Math.min(pisos, 3); p++) {
+        const aptos = Array.from({length: porPiso}, (_, i) =>
+            `<span class="inline-block bg-white border border-slate-200 rounded px-1.5 py-0.5 mr-1 mb-1">${p}0${i+1}</span>`
+        ).join('');
+        html += `<div><span class="font-medium">Piso ${p}:</span> ${aptos}</div>`;
+    }
+    if (pisos > 3) html += `<p class="text-slate-400 italic">… hasta piso ${pisos}</p>`;
+    preview.innerHTML = html;
+}
+
+function escHtml(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
 function toggleModal(id) {
     document.getElementById(id).classList.toggle('hidden');
     if (id === 'modalTorre') actualizarPreviewTorre();
 }
 
 function actualizarPreviewTorre() {
-    const pisos     = parseInt(document.getElementById('torre-pisos').value) || 0;
-    const porPiso   = parseInt(document.getElementById('torre-aptos-piso').value) || 0;
-    const preview   = document.getElementById('torre-preview');
+    const pisos   = parseInt(document.getElementById('torre-pisos').value) || 0;
+    const porPiso = parseInt(document.getElementById('torre-aptos-piso').value) || 0;
+    const preview = document.getElementById('torre-preview');
     if (porPiso === 0 || pisos === 0) { preview.innerHTML = ''; return; }
     const total = pisos * porPiso;
     let html = `<p class="font-medium text-slate-600">Se crearán <strong>${total}</strong> apartamento(s):</p>`;
     for (let p = 1; p <= Math.min(pisos, 3); p++) {
-        const aptos = Array.from({length: porPiso}, (_, i) => `<span class="inline-block bg-white border border-slate-200 rounded px-1.5 py-0.5 mr-1 mb-1">${p}0${i + 1}</span>`).join('');
+        const aptos = Array.from({length: porPiso}, (_, i) =>
+            `<span class="inline-block bg-white border border-slate-200 rounded px-1.5 py-0.5 mr-1 mb-1">${p}0${i+1}</span>`
+        ).join('');
         html += `<div><span class="font-medium">Piso ${p}:</span> ${aptos}</div>`;
     }
     if (pisos > 3) html += `<p class="text-slate-400 italic">… hasta piso ${pisos}</p>`;
@@ -333,28 +663,12 @@ function actualizarPreviewTorre() {
 }
 
 document.addEventListener('DOMContentLoaded', actualizarPreviewTorre);
+
+// Cierra modales al pulsar el backdrop
 document.addEventListener('click', e => {
     if (e.target.classList.contains('modal-backdrop')) toggleModal(e.target.id);
+    if (e.target.id === 'modalDetalle') e.target.classList.add('hidden');
 });
-
-function abrirModalAsignar(data) {
-    document.getElementById('ma-numero').textContent        = data.numero;
-    document.getElementById('ma-torre').textContent         = data.torre;
-    document.getElementById('ma-apto-id').value             = data.id;
-    document.getElementById('ma-apto-id-desasignar').value  = data.id;
-
-    document.getElementById('ma-fecha-inicio').value = new Date().toISOString().split('T')[0];
-
-    const bloqueActual = document.getElementById('ma-residente-actual');
-    if (data.usuario_id) {
-        document.getElementById('ma-nombre-actual').textContent = data.nombre + ' ' + data.apellido;
-        bloqueActual.classList.remove('hidden');
-    } else {
-        bloqueActual.classList.add('hidden');
-    }
-
-    toggleModal('modalAsignar');
-}
 </script>
 
 </div></body></html>
