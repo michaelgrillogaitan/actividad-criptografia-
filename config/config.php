@@ -55,6 +55,9 @@ if (empty($_SESSION['_migrated_v3'])) {
         if (!$__col('usuarios','dia_cobro'))
             $__pdo->exec("ALTER TABLE usuarios ADD COLUMN dia_cobro TINYINT UNSIGNED DEFAULT NULL");
 
+        if (!$__col('usuarios','placa_vehiculo'))
+            $__pdo->exec("ALTER TABLE usuarios ADD COLUMN placa_vehiculo VARCHAR(20) DEFAULT NULL");
+
         if (!$__col('historial_propiedad','tipo_parqueadero'))
             $__pdo->exec("ALTER TABLE historial_propiedad ADD COLUMN tipo_parqueadero ENUM('ninguno','carro','moto','ambos') NOT NULL DEFAULT 'ninguno'");
 
@@ -89,6 +92,10 @@ if (empty($_SESSION['_migrated_v3'])) {
             ('cargo_parqueadero_moto',50000,'Parqueadero moto'),
             ('cargo_parqueadero_ambos',130000,'Parqueadero carro+moto')
             ON DUPLICATE KEY UPDATE valor=valor");
+
+        $__pdo->exec("INSERT IGNORE INTO parametros (clave, valor, descripcion) VALUES
+            ('dias_descuento_puntual', 0, 'Días desde la generación de la factura en que aplica el descuento por pago puntual (0 = desactivado)'),
+            ('descuento_puntual',      0, 'Monto fijo a descontar de la factura si el pago se realiza dentro del plazo puntual')");
 
         unset($__pdo, $__col, $__tbl);
     } catch (Throwable) {}

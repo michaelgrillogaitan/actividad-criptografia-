@@ -29,12 +29,15 @@ class FacturaModel extends BaseModel {
         $tieneDiaCobro    = $this->columnaExiste('usuarios', 'dia_cobro');
 
         $tieneVehiculo    = $this->columnaExiste('usuarios', 'tipo_vehiculo');
+        $tienePlaca       = $this->columnaExiste('usuarios', 'placa_vehiculo');
         $parqSql   = $tieneParqueadero ? ', hp.tipo_parqueadero' : '';
         $diaSql    = $tieneDiaCobro    ? ', u.dia_cobro AS residente_dia_cobro' : '';
         $vehSql    = $tieneVehiculo    ? ', u.tipo_vehiculo AS residente_tipo_vehiculo' : '';
+        $placaSql  = $tienePlaca       ? ', u.placa_vehiculo AS residente_placa_vehiculo' : '';
         $groupParq = $tieneParqueadero ? ', hp.tipo_parqueadero' : '';
         $groupDia  = $tieneDiaCobro    ? ', u.dia_cobro' : '';
         $groupVeh  = $tieneVehiculo    ? ', u.tipo_vehiculo' : '';
+        $groupPla  = $tienePlaca       ? ', u.placa_vehiculo' : '';
 
         $rows = $this->query(
             "SELECT t.id AS torre_id, t.nombre AS torre,
@@ -43,7 +46,7 @@ class FacturaModel extends BaseModel {
                     u.nombre AS residente_nombre, u.apellido AS residente_apellido,
                     u.email AS residente_email, u.telefono AS residente_telefono,
                     u.documento_identidad AS residente_documento
-                    {$diaSql}{$vehSql},
+                    {$diaSql}{$vehSql}{$placaSql},
                     hp.tipo_relacion{$parqSql},
                     CASE
                         WHEN hp.usuario_id IS NULL THEN 'vacio'
@@ -60,7 +63,7 @@ class FacturaModel extends BaseModel {
              LEFT JOIN facturas f  ON f.usuario_id = hp.usuario_id AND f.status_archivado = 0
              GROUP BY t.id, t.nombre, a.id, a.numero,
                       u.id, u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad
-                      {$groupDia}{$groupVeh}, hp.tipo_relacion{$groupParq}, hp.usuario_id
+                      {$groupDia}{$groupVeh}{$groupPla}, hp.tipo_relacion{$groupParq}, hp.usuario_id
              ORDER BY t.nombre, CAST(a.numero AS UNSIGNED), a.numero"
         )->fetchAll();
 
@@ -72,6 +75,9 @@ class FacturaModel extends BaseModel {
         }
         if (!$tieneVehiculo) {
             foreach ($rows as &$row) { $row['residente_tipo_vehiculo']   = 'ninguno'; }
+        }
+        if (!$tienePlaca) {
+            foreach ($rows as &$row) { $row['residente_placa_vehiculo']  = null; }
         }
         return $rows;
     }
@@ -227,11 +233,12 @@ class FacturaModel extends BaseModel {
 
         if (!$idCarro || !$idMoto) return 0;
 
+        $periodo = date('Y-m-01');
+
         $precioCarro = $this->getParametro('cargo_parqueadero_carro');
         $precioMoto  = $this->getParametro('cargo_parqueadero_moto');
         $precioAmbos = $this->getParametro('cargo_parqueadero_ambos');
         $diasPago    = max(1, (int) ($this->getParametro('dias_pago') ?: 30));
-        $periodo     = date('Y-m-01');
         $limite      = date('Y-m-d', strtotime("+{$diasPago} days"));
 
         $titulares = $this->query(
@@ -241,7 +248,8 @@ class FacturaModel extends BaseModel {
              WHERE hp.fecha_fin IS NULL
                AND hp.tipo_parqueadero != 'ninguno'
                AND u.dia_cobro IS NOT NULL
-               AND u.dia_cobro <= DAY(CURDATE())"
+               AND u.dia_cobro <= DAY(CURDATE())
+               AND DATE(u.creado_en) <= DATE(CONCAT(DATE_FORMAT(CURDATE(), '%Y-%m-'), LPAD(u.dia_cobro, 2, '0')))"
         )->fetchAll();
 
         $count = 0;
@@ -276,6 +284,19 @@ class FacturaModel extends BaseModel {
     public function getParametro(string $clave): float {
         $row = $this->query("SELECT valor FROM parametros WHERE clave = ?", [$clave])->fetch();
         return $row ? (float) $row['valor'] : 0.0;
+    }
+
+    // Descuento por pago puntual: devuelve el monto a descontar si la factura aún está dentro del plazo.
+    public function calcularDescuentoPuntual(array $factura): float {
+        if ($factura['estado'] !== 'pendiente') return 0.0;
+        $dias  = (int) $this->getParametro('dias_descuento_puntual');
+        $monto = $this->getParametro('descuento_puntual');
+        if ($dias <= 0 || $monto <= 0) return 0.0;
+        $limite = strtotime("+{$dias} days", strtotime($factura['creado_en']));
+        if (time() <= $limite) {
+            return min($monto, (float) $factura['total']);
+        }
+        return 0.0;
     }
 
     public function actualizarParametro(string $clave, float $valor): void {
@@ -318,6 +339,7 @@ class FacturaModel extends BaseModel {
              WHERE hp.fecha_fin IS NULL
                AND u.dia_cobro IS NOT NULL
                AND u.dia_cobro <= DAY(CURDATE())
+               AND DATE(u.creado_en) <= DATE(CONCAT(DATE_FORMAT(CURDATE(), '%Y-%m-'), LPAD(u.dia_cobro, 2, '0')))
                AND NOT EXISTS (
                    SELECT 1 FROM facturas f
                    WHERE f.usuario_id     = hp.usuario_id

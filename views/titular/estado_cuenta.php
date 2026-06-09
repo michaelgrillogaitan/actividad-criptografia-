@@ -9,6 +9,9 @@ $fm       = new FacturaModel();
 $fm->actualizarMora();
 $facturas = $fm->getByUsuario($_SESSION['usuario_id']);
 
+$diasDescuento  = (int) $fm->getParametro('dias_descuento_puntual');
+$montoDescuento = $fm->getParametro('descuento_puntual');
+
 $pageTitle = 'Estado de Cuenta – Kabash Retail';
 $filtro    = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'todos';
 
@@ -95,6 +98,7 @@ $totalDeuda = array_sum(array_map(
                         <th class="px-5 py-3 text-right font-medium">Base</th>
                         <th class="px-5 py-3 text-right font-medium">Mora</th>
                         <th class="px-5 py-3 text-right font-medium">Total</th>
+                        <th class="px-5 py-3 text-right font-medium text-green-600">Descuento</th>
                         <th class="px-5 py-3 text-center font-medium">Acción</th>
                     </tr>
                 </thead>
@@ -120,6 +124,14 @@ $totalDeuda = array_sum(array_map(
                         'rojo'     => 'semaforo-rojo',
                         default    => 'semaforo-amarillo',
                     };
+                    $descuento = 0.0;
+                    if ($f['estado'] === 'pendiente' && $diasDescuento > 0 && $montoDescuento > 0) {
+                        $limDesc = strtotime("+{$diasDescuento} days", strtotime($f['creado_en']));
+                        if (time() <= $limDesc) {
+                            $descuento = min($montoDescuento, (float)$f['total']);
+                        }
+                    }
+                    $totalConDescuento = (float)$f['total'] - $descuento;
                     ?>
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-5 py-4">
@@ -138,9 +150,16 @@ $totalDeuda = array_sum(array_map(
                             $<?= number_format($f['mora_acumulada'], 0, ',', '.') ?>
                         </td>
                         <td class="px-5 py-4 text-right font-bold text-dark">$<?= number_format($f['total'], 0, ',', '.') ?></td>
+                        <td class="px-5 py-4 text-right">
+                            <?php if ($descuento > 0): ?>
+                            <span class="text-green-600 font-semibold text-sm">-$<?= number_format($descuento, 0, ',', '.') ?></span>
+                            <?php else: ?>
+                            <span class="text-slate-300 text-xs">—</span>
+                            <?php endif; ?>
+                        </td>
                         <td class="px-5 py-4 text-center">
                             <?php if ($f['estado'] !== 'pagado'): ?>
-                            <button onclick="abrirModal(<?= $f['id'] ?>, <?= $f['total'] ?>, '<?= htmlspecialchars($f['concepto']) ?>')"
+                            <button onclick="abrirModal(<?= $f['id'] ?>, <?= $f['total'] ?>, '<?= htmlspecialchars($f['concepto']) ?>', <?= $descuento ?>)"
                                     class="bg-primary hover:bg-blue-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition">
                                 Pagar
                             </button>
@@ -173,8 +192,13 @@ $totalDeuda = array_sum(array_map(
             <div class="bg-slate-50 rounded-xl p-4 mb-5">
                 <p class="text-slate-500 text-sm">Concepto</p>
                 <p id="modalConcepto" class="font-bold text-dark"></p>
+                <div id="modalDescuentoBox" class="hidden mt-2 bg-green-50 border border-green-200 rounded-lg px-3 py-2 flex items-center justify-between">
+                    <span class="text-xs text-green-700"><i class="fa-solid fa-tag mr-1"></i>Descuento por pago puntual</span>
+                    <span id="modalDescuentoMonto" class="text-sm font-bold text-green-700"></span>
+                </div>
                 <p class="text-slate-500 text-sm mt-2">Total a pagar</p>
-                <p id="modalTotal"    class="font-black text-2xl text-dark"></p>
+                <p id="modalTotal" class="font-black text-2xl text-dark"></p>
+                <p id="modalTotalOriginal" class="hidden text-xs text-slate-400 line-through mt-0.5"></p>
             </div>
 
             <div class="space-y-4">
@@ -213,11 +237,27 @@ $totalDeuda = array_sum(array_map(
 </div>
 
 <script>
-function abrirModal(id, total, concepto) {
-    document.getElementById('modalFacturaId').value = id;
-    document.getElementById('modalMonto').value     = total;
+function abrirModal(id, total, concepto, descuento = 0) {
+    const montoPagar = total - descuento;
+    document.getElementById('modalFacturaId').value      = id;
+    document.getElementById('modalMonto').value          = montoPagar;
     document.getElementById('modalConcepto').textContent = concepto;
-    document.getElementById('modalTotal').textContent    = '$' + total.toLocaleString('es-CO');
+    document.getElementById('modalTotal').textContent    = '$' + montoPagar.toLocaleString('es-CO');
+
+    const descBox      = document.getElementById('modalDescuentoBox');
+    const descMonto    = document.getElementById('modalDescuentoMonto');
+    const totalOrigEl  = document.getElementById('modalTotalOriginal');
+
+    if (descuento > 0) {
+        descMonto.textContent   = '-$' + descuento.toLocaleString('es-CO');
+        totalOrigEl.textContent = 'Precio original: $' + total.toLocaleString('es-CO');
+        descBox.classList.remove('hidden');
+        totalOrigEl.classList.remove('hidden');
+    } else {
+        descBox.classList.add('hidden');
+        totalOrigEl.classList.add('hidden');
+    }
+
     document.getElementById('modalPago').classList.remove('hidden');
 }
 function cerrarModal() {

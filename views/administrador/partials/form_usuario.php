@@ -95,7 +95,7 @@
             <label class="block text-xs font-medium text-slate-600 mb-1">
                 <i class="fa-solid fa-car text-indigo-500 mr-1"></i>Tipo de vehículo
             </label>
-            <select name="tipo_vehiculo"
+            <select name="tipo_vehiculo" onchange="togglePlaca(this)"
                     class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <option value="ninguno">Sin vehículo</option>
                 <option value="carro">Solo carro</option>
@@ -113,5 +113,14 @@
                    class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             <p class="text-[10px] text-slate-400 mt-0.5">Día del mes en que se genera la factura</p>
         </div>
+    </div>
+    <div class="mt-3 placa-field" style="display:none">
+        <label class="block text-xs font-medium text-slate-600 mb-1">
+            <i class="fa-solid fa-hashtag text-slate-400 mr-1"></i>Placa del vehículo
+        </label>
+        <input type="text" name="placa_vehiculo" maxlength="10" placeholder="Ej: ABC123"
+               class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+               style="text-transform:uppercase">
+        <p class="text-[10px] text-slate-400 mt-0.5">Requerida si tiene vehículo.</p>
     </div>
 </div>

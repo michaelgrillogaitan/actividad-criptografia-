@@ -10,12 +10,14 @@ class ParqueaderoModel extends BaseModel {
         )->fetchAll();
         foreach ($zonas as &$z) {
             $tieneVehiculo = $this->columnaExiste('usuarios', 'tipo_vehiculo');
-            $vSql = $tieneVehiculo ? ', u.tipo_vehiculo' : '';
+            $tienePlaca    = $this->columnaExiste('usuarios', 'placa_vehiculo');
+            $vSql  = $tieneVehiculo ? ', u.tipo_vehiculo' : '';
+            $pSql  = $tienePlaca    ? ', u.placa_vehiculo' : '';
             $z['parqueaderos'] = $this->query(
                 "SELECT p.*,
                         ap.id AS asignacion_id, ap.tipo_asignacion, ap.fecha_inicio,
                         u.id AS titular_id, u.nombre, u.apellido,
-                        u.email, u.telefono, u.documento_identidad{$vSql}
+                        u.email, u.telefono, u.documento_identidad{$vSql}{$pSql}
                  FROM parqueaderos p
                  LEFT JOIN asignaciones_parqueadero ap ON ap.parqueadero_id = p.id AND ap.fecha_fin IS NULL
                  LEFT JOIN usuarios u ON u.id = ap.usuario_id
@@ -25,6 +27,9 @@ class ParqueaderoModel extends BaseModel {
             )->fetchAll();
             if (!$tieneVehiculo) {
                 foreach ($z['parqueaderos'] as &$p) { $p['tipo_vehiculo'] = 'ninguno'; }
+            }
+            if (!$tienePlaca) {
+                foreach ($z['parqueaderos'] as &$p) { $p['placa_vehiculo'] = null; }
             }
         }
         return $zonas;
@@ -165,9 +170,19 @@ class ParqueaderoModel extends BaseModel {
             ? "u.tipo_vehiculo IN ('carro','ambos')"
             : "u.tipo_vehiculo IN ('moto','ambos')";
 
+        $tieneVehiculo = $this->columnaExiste('usuarios', 'tipo_vehiculo');
+        $tienePlaca    = $this->columnaExiste('usuarios', 'placa_vehiculo');
+        $vSql = $tieneVehiculo ? ', u.tipo_vehiculo' : '';
+        $pSql = $tienePlaca    ? ', u.placa_vehiculo' : '';
+
         $eligibles = $this->query(
-            "SELECT u.id, u.nombre, u.apellido FROM usuarios u
+            "SELECT u.id, u.nombre, u.apellido{$vSql}{$pSql},
+                    a.numero AS apartamento, t.nombre AS torre
+             FROM usuarios u
              JOIN roles r ON r.id = u.rol_id AND r.nombre IN ('titular','residente')
+             LEFT JOIN historial_propiedad hp ON hp.usuario_id = u.id AND hp.fecha_fin IS NULL
+             LEFT JOIN apartamentos a ON a.id = hp.apartamento_id
+             LEFT JOIN torres t ON t.id = a.torre_id
              WHERE u.activo = 1 AND {$cond}
              AND NOT EXISTS (
                  SELECT 1 FROM asignaciones_parqueadero ap
@@ -202,8 +217,12 @@ class ParqueaderoModel extends BaseModel {
                 $spot = $libres[$i];
                 $this->asignar($spot['id'], $t['id'], $adminId, 'sorteo');
                 $asignados[] = [
-                    'titular' => $t['nombre'] . ' ' . $t['apellido'],
-                    'puesto'  => $spot['zona'] . ' #' . $spot['numero'],
+                    'titular'       => $t['nombre'] . ' ' . $t['apellido'],
+                    'puesto'        => $spot['zona'] . ' #' . $spot['numero'],
+                    'apartamento'   => $t['apartamento'] ?? null,
+                    'torre'         => $t['torre'] ?? null,
+                    'tipo_vehiculo' => $t['tipo_vehiculo'] ?? null,
+                    'placa'         => $t['placa_vehiculo'] ?? null,
                 ];
             } else {
                 $sinEspacio[] = $t['nombre'] . ' ' . $t['apellido'];

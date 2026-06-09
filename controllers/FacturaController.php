@@ -51,15 +51,17 @@ class FacturaController {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
 
         $facturaId = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
-        $monto     = (float) filter_input(INPUT_POST, 'monto', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
         $metodo    = filter_input(INPUT_POST, 'metodo', FILTER_SANITIZE_SPECIAL_CHARS);
 
         $factura = $this->facturas->getById($facturaId);
-        if (!$factura || $monto <= 0) {
+        if (!$factura || (float)$factura['total'] <= 0) {
             $_SESSION['error'] = 'Datos de pago inválidos.';
             header('Location: ' . $_SERVER['HTTP_REFERER']);
             exit;
         }
+
+        $descuento  = $this->facturas->calcularDescuentoPuntual($factura);
+        $montoPagar = max(0, (float)$factura['total'] - $descuento);
 
         $db = Database::getConnection();
         $db->beginTransaction();
@@ -69,7 +71,7 @@ class FacturaController {
             )->execute([
                 $facturaId,
                 $_SESSION['usuario_id'],
-                $monto,
+                $montoPagar,
                 $metodo,
                 filter_input(INPUT_POST, 'referencia', FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
             ]);
@@ -82,7 +84,7 @@ class FacturaController {
                 'facturas',
                 $facturaId,
                 (float) $factura['total'],
-                0
+                $montoPagar
             );
             $db->commit();
         } catch (Exception) {
@@ -243,7 +245,7 @@ class FacturaController {
         $clave = filter_input(INPUT_POST, 'clave', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
         $valor = filter_input(INPUT_POST, 'valor', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
 
-        $clavesPermitidas = ['cargo_administracion', 'tasa_interes_mora', 'tope_legal_mora', 'cargo_parqueadero_carro', 'cargo_parqueadero_moto', 'cargo_parqueadero_ambos', 'dias_pago'];
+        $clavesPermitidas = ['cargo_administracion', 'tasa_interes_mora', 'tope_legal_mora', 'cargo_parqueadero_carro', 'cargo_parqueadero_moto', 'cargo_parqueadero_ambos', 'dias_pago', 'dias_descuento_puntual', 'descuento_puntual'];
         if (!in_array($clave, $clavesPermitidas) || $valor === null || $valor === false || (float)$valor < 0) {
             $_SESSION['error'] = 'Parámetro inválido.';
             header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
@@ -257,6 +259,35 @@ class FacturaController {
         $msg = 'Parámetro actualizado.';
         if ($afectadas > 0) {
             $msg .= " Se recalculó el interés de {$afectadas} factura(s) en mora con la nueva tasa.";
+        }
+        $_SESSION['success'] = $msg;
+        header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+        exit;
+    }
+
+    public function actualizarConfigFinanciera(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+
+        $clavesPermitidas = ['cargo_administracion', 'tasa_interes_mora', 'tope_legal_mora',
+                             'cargo_parqueadero_carro', 'cargo_parqueadero_moto', 'cargo_parqueadero_ambos',
+                             'dias_pago', 'dias_descuento_puntual', 'descuento_puntual'];
+
+        $parametros = $_POST['parametros'] ?? [];
+        foreach ($parametros as $clave => $valor) {
+            $clave = htmlspecialchars(strip_tags((string)$clave));
+            if (!in_array($clave, $clavesPermitidas)) continue;
+            $valor = filter_var($valor, FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
+            if ($valor === false || (float)$valor < 0) continue;
+            $this->facturas->actualizarParametro($clave, (float)$valor);
+        }
+
+        $afectadas = $this->facturas->actualizarMora();
+        $this->auditoria->registrar($_SESSION['usuario_id'], 'actualizar_config_financiera', 'parametros', null);
+
+        $msg = 'Configuración financiera guardada.';
+        if ($afectadas > 0) {
+            $msg .= " Se recalculó la mora de {$afectadas} factura(s).";
         }
         $_SESSION['success'] = $msg;
         header('Location: ' . BASE_URL . 'views/administrador/facturas.php');

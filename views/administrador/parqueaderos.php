@@ -33,6 +33,7 @@ foreach ($zonas as $z) {
             'telefono'       => $p['telefono'] ?? '',
             'documento'      => $p['documento_identidad'] ?? '',
             'tipo_vehiculo'  => $p['tipo_vehiculo'] ?? 'ninguno',
+            'placa'          => $p['placa_vehiculo'] ?? null,
         ], $z['parqueaderos']),
     ];
 }
@@ -469,6 +470,10 @@ function seleccionarSpot(spot, el) {
         const initials = spot.nombre && spot.apellido
             ? (spot.nombre[0] + spot.apellido[0]).toUpperCase() : '?';
         const vInfo  = vehiculoInfo[spot.tipo_vehiculo] ?? null;
+        const placaBadge = spot.placa
+            ? `<span class="bg-slate-100 text-slate-600 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full">
+                   <i class="fa-solid fa-hashtag mr-0.5 text-[8px]"></i>${escHtml(spot.placa)}
+               </span>` : '';
         const vBadge = vInfo
             ? `<span class="${vInfo.clase} text-[10px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                    <i class="fa-solid ${vInfo.icon}"></i>${vInfo.texto}
@@ -499,6 +504,7 @@ function seleccionarSpot(spot, el) {
                 <!-- Badges -->
                 <div class="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2">
                     ${vBadge}
+                    ${placaBadge}
                     ${sorteoTag}
                     ${fechaAsig ? `<span class="text-[10px] text-slate-400"><i class="fa-solid fa-calendar mr-1"></i>Desde ${fechaAsig}</span>` : ''}
                 </div>

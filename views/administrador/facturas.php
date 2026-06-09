@@ -43,8 +43,10 @@ $topeLegal         = $fm->getParametro('tope_legal_mora');
 $tarifaCarro       = $fm->getParametro('cargo_parqueadero_carro');
 $tarifaMoto        = $fm->getParametro('cargo_parqueadero_moto');
 $tarifaAmbos       = $fm->getParametro('cargo_parqueadero_ambos');
-$cargoAdmin        = $fm->getParametro('cargo_administracion');
-$diasPago          = (int) ($fm->getParametro('dias_pago') ?: 30);
+$cargoAdmin          = $fm->getParametro('cargo_administracion');
+$diasPago            = (int) ($fm->getParametro('dias_pago') ?: 30);
+$diasDescuento       = (int) $fm->getParametro('dias_descuento_puntual');
+$montoDescuento      = $fm->getParametro('descuento_puntual');
 
 // Generación automática según día de cobro de cada titular
 try { $autoAdmin   = $fm->generarMesAutomatico();        } catch (PDOException) { $autoAdmin   = 0; }
@@ -167,27 +169,56 @@ $pageTitle = 'Facturas – Kabash Retail';
             </div>
             <i class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform group-open:rotate-180"></i>
         </summary>
+
+        <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
+        <input type="hidden" name="action" value="actualizar_config_financiera">
         <div class="px-5 pb-5 border-t border-slate-100 pt-4 space-y-5">
 
             <!-- Días para pagar -->
-            <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" class="pb-4 border-b border-slate-100">
-                <input type="hidden" name="action" value="actualizar_parametro">
-                <input type="hidden" name="clave"  value="dias_pago">
+            <div class="pb-4 border-b border-slate-100">
                 <label class="block text-xs font-medium text-slate-600 mb-1">
                     <i class="fa-solid fa-calendar-days text-primary mr-1"></i>Días para pagar la factura
                     <span class="text-slate-400 font-normal ml-1">— a partir de la fecha de generación</span>
                 </label>
                 <div class="flex gap-2 items-center">
-                    <input type="number" name="valor" value="<?= $diasPago ?>" min="1" max="365" required
+                    <input type="number" name="parametros[dias_pago]" value="<?= $diasPago ?>" min="1" max="365" required
                            class="w-32 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <span class="text-sm text-slate-400">días</span>
-                    <button type="submit"
-                            class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
-                        <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
-                    </button>
                 </div>
-                <p class="text-xs text-slate-400 mt-1">Actual: <strong><?= $diasPago ?> días</strong> — vence el <?= date('d/m/Y', strtotime("+{$diasPago} days")) ?></p>
-            </form>
+                <p class="text-xs text-slate-400 mt-1">Actual: <strong><?= $diasPago ?> días</strong></p>
+            </div>
+
+            <!-- Descuento por pago puntual -->
+            <div class="pb-4 border-b border-slate-100">
+                <label class="block text-xs font-medium text-slate-600 mb-2">
+                    <i class="fa-solid fa-tag text-green-500 mr-1"></i>Descuento por pago puntual
+                    <span class="text-slate-400 font-normal ml-1">— se aplica si el pago se realiza dentro del plazo indicado desde la generación de la factura</span>
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">Días de plazo para obtener el descuento</label>
+                        <div class="flex gap-2 items-center">
+                            <input type="number" name="parametros[dias_descuento_puntual]" value="<?= $diasDescuento ?>" min="0" max="60" required
+                                   class="w-24 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                            <span class="text-sm text-slate-400">días</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">Actual: <strong><?= $diasDescuento > 0 ? "{$diasDescuento} días" : 'Desactivado' ?></strong></p>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">Monto a descontar de la factura ($)</label>
+                        <input type="number" name="parametros[descuento_puntual]" value="<?= $montoDescuento ?>" min="0" step="0.01" required
+                               class="w-36 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        <p class="text-xs text-slate-400 mt-1">Actual: <strong><?= $montoDescuento > 0 ? '$'.number_format($montoDescuento, 0, ',', '.') : 'Sin descuento' ?></strong></p>
+                    </div>
+                </div>
+                <?php if ($diasDescuento > 0 && $montoDescuento > 0): ?>
+                <p class="text-xs text-green-600 mt-2 bg-green-50 px-3 py-1.5 rounded-lg">
+                    <i class="fa-solid fa-circle-check mr-1"></i>
+                    Activo: los titulares que paguen dentro de <strong><?= $diasDescuento ?> días</strong> desde la generación obtienen
+                    <strong>$<?= number_format($montoDescuento, 0, ',', '.') ?></strong> de descuento.
+                </p>
+                <?php endif; ?>
+            </div>
 
             <!-- Cargo de gestión fijo -->
             <div class="pb-4 border-b border-slate-100">
@@ -201,60 +232,36 @@ $pageTitle = 'Facturas – Kabash Retail';
             </div>
 
             <!-- Cuota de administración mensual -->
-            <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" class="pb-4 border-b border-slate-100">
-                <input type="hidden" name="action" value="actualizar_parametro">
-                <input type="hidden" name="clave"  value="cargo_administracion">
+            <div class="pb-4 border-b border-slate-100">
                 <label class="block text-xs font-medium text-slate-600 mb-1">
                     <i class="fa-solid fa-building text-primary mr-1"></i>Cuota de administración mensual ($)
                     <span class="text-slate-400 font-normal ml-1">— se aplica automáticamente según el día de cobro de cada titular</span>
                 </label>
-                <div class="flex gap-2">
-                    <input type="number" name="valor" value="<?= $cargoAdmin ?>" min="0" step="0.01" required
-                           class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <button type="submit"
-                            class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
-                        <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
-                    </button>
-                </div>
+                <input type="number" name="parametros[cargo_administracion]" value="<?= $cargoAdmin ?>" min="0" step="0.01" required
+                       class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($cargoAdmin, 0, ',', '.') ?>/mes</p>
-            </form>
+            </div>
 
             <!-- Mora -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
-                    <input type="hidden" name="action" value="actualizar_parametro">
-                    <input type="hidden" name="clave"  value="tasa_interes_mora">
+            <div class="pb-4 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">
                         Tasa de interés de mora mensual (decimal)
                         <span class="text-slate-400 font-normal ml-1">Ej: 0.02 = 2%</span>
                     </label>
-                    <div class="flex gap-2">
-                        <input type="number" name="valor" value="<?= $tasaInteresMora ?>" min="0" max="1" step="0.0001" required
-                               class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                        <button type="submit"
-                                class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
-                            <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
-                        </button>
-                    </div>
+                    <input type="number" name="parametros[tasa_interes_mora]" value="<?= $tasaInteresMora ?>" min="0" max="1" step="0.0001" required
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <p class="text-xs text-slate-400 mt-1">Actual: <?= number_format($tasaInteresMora * 100, 2) ?>% mensual</p>
-                </form>
-                <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
-                    <input type="hidden" name="action" value="actualizar_parametro">
-                    <input type="hidden" name="clave"  value="tope_legal_mora">
+                </div>
+                <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">
                         Tope legal diario de mora (decimal)
                         <span class="text-slate-400 font-normal ml-1">Ej: 0.015 = 1.5%</span>
                     </label>
-                    <div class="flex gap-2">
-                        <input type="number" name="valor" value="<?= $topeLegal ?>" min="0" max="1" step="0.0001" required
-                               class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                        <button type="submit"
-                                class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
-                            <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
-                        </button>
-                    </div>
+                    <input type="number" name="parametros[tope_legal_mora]" value="<?= $topeLegal ?>" min="0" max="1" step="0.0001" required
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <p class="text-xs text-slate-400 mt-1">Actual: <?= number_format($topeLegal * 100, 3) ?>% diario</p>
-                </form>
+                </div>
             </div>
 
             <!-- Tarifas de parqueadero -->
@@ -262,62 +269,45 @@ $pageTitle = 'Facturas – Kabash Retail';
                 <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-1.5">
                     <i class="fa-solid fa-square-parking text-primary"></i> Tarifas mensuales de parqueadero
                 </p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
-                        <input type="hidden" name="action" value="actualizar_parametro">
-                        <input type="hidden" name="clave"  value="cargo_parqueadero_carro">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">
                             <i class="fa-solid fa-car text-slate-400 mr-1"></i>Tarifa carro ($ / mes)
                         </label>
-                        <div class="flex gap-2">
-                            <input type="number" name="valor" value="<?= $tarifaCarro ?>" min="0" step="0.01" required
-                                   class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                            <button type="submit"
-                                    class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
-                                <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
-                            </button>
-                        </div>
+                        <input type="number" name="parametros[cargo_parqueadero_carro]" value="<?= $tarifaCarro ?>" min="0" step="0.01" required
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($tarifaCarro, 0, ',', '.') ?>/mes</p>
-                    </form>
-                    <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
-                        <input type="hidden" name="action" value="actualizar_parametro">
-                        <input type="hidden" name="clave"  value="cargo_parqueadero_moto">
+                    </div>
+                    <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">
                             <i class="fa-solid fa-motorcycle text-slate-400 mr-1"></i>Tarifa moto ($ / mes)
                         </label>
-                        <div class="flex gap-2">
-                            <input type="number" name="valor" value="<?= $tarifaMoto ?>" min="0" step="0.01" required
-                                   class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                            <button type="submit"
-                                    class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
-                                <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
-                            </button>
-                        </div>
+                        <input type="number" name="parametros[cargo_parqueadero_moto]" value="<?= $tarifaMoto ?>" min="0" step="0.01" required
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($tarifaMoto, 0, ',', '.') ?>/mes</p>
-                    </form>
+                    </div>
                 </div>
-                <div class="mt-4 pt-4 border-t border-slate-100">
-                    <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
-                        <input type="hidden" name="action" value="actualizar_parametro">
-                        <input type="hidden" name="clave"  value="cargo_parqueadero_ambos">
-                        <label class="block text-xs font-medium text-slate-600 mb-1">
-                            <i class="fa-solid fa-car text-slate-400 mr-0.5"></i><i class="fa-solid fa-motorcycle text-slate-400 mr-1"></i>Tarifa carro + moto ($ / mes)
-                            <span class="font-normal text-slate-400 ml-1">— se aplica cuando el titular tiene ambos parqueaderos</span>
-                        </label>
-                        <div class="flex gap-2">
-                            <input type="number" name="valor" value="<?= $tarifaAmbos ?>" min="0" step="0.01" required
-                                   class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                            <button type="submit"
-                                    class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
-                                <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
-                            </button>
-                        </div>
-                        <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($tarifaAmbos, 0, ',', '.') ?>/mes · Suma individual: $<?= number_format($tarifaCarro + $tarifaMoto, 0, ',', '.') ?>/mes</p>
-                    </form>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">
+                        <i class="fa-solid fa-car text-slate-400 mr-0.5"></i><i class="fa-solid fa-motorcycle text-slate-400 mr-1"></i>Tarifa carro + moto ($ / mes)
+                        <span class="font-normal text-slate-400 ml-1">— se aplica cuando el titular tiene ambos parqueaderos</span>
+                    </label>
+                    <input type="number" name="parametros[cargo_parqueadero_ambos]" value="<?= $tarifaAmbos ?>" min="0" step="0.01" required
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($tarifaAmbos, 0, ',', '.') ?>/mes · Suma individual: $<?= number_format($tarifaCarro + $tarifaMoto, 0, ',', '.') ?>/mes</p>
                 </div>
             </div>
 
+            <!-- Botón único -->
+            <div class="pt-2">
+                <button type="submit"
+                        class="w-full py-2.5 bg-primary hover:bg-blue-500 text-white font-semibold text-sm rounded-xl transition shadow-sm shadow-primary/20">
+                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Guardar configuración financiera
+                </button>
+            </div>
+
         </div>
+        </form>
     </details>
 
     <!-- Acciones globales -->

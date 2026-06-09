@@ -461,9 +461,10 @@ const aptoMapDash = <?= json_encode(
                 'email'         => $a['residente_email']       ?? '',
                 'telefono'      => $a['residente_telefono']    ?? '',
                 'documento'     => $a['residente_documento']   ?? '',
-                'dia_cobro'     => $a['residente_dia_cobro']   ?? null,
-                'tipo_vehiculo' => $a['residente_tipo_vehiculo'] ?? 'ninguno',
-                'usuario_id'    => $a['residente_id']          ?? null,
+                'dia_cobro'     => $a['residente_dia_cobro']      ?? null,
+                'tipo_vehiculo' => $a['residente_tipo_vehiculo']  ?? 'ninguno',
+                'placa'         => $a['residente_placa_vehiculo'] ?? null,
+                'usuario_id'    => $a['residente_id']             ?? null,
             ] : null,
             'spots'       => array_values($parqMap[$a['residente_id'] ?? 0] ?? []),
             'residentes'  => array_values($residentesMap[$a['apartamento_id']] ?? []),
@@ -534,6 +535,7 @@ function abrirDetalleApto(id) {
                 </div>
                 <div class="flex items-center gap-2 border-t border-slate-200 pt-2 flex-wrap">
                     <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wide">Vehículo:</span>${vBadge}
+                    ${t.placa ? `<span class="bg-slate-100 text-slate-600 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full"><i class="fa-solid fa-hashtag mr-0.5 text-[8px]"></i>${esc(t.placa)}</span>` : ''}
                     ${t.dia_cobro ? `<span class="ml-auto bg-primary/10 text-primary text-[10px] font-semibold px-2 py-0.5 rounded-full">Día ${t.dia_cobro}</span>` : ''}
                 </div>
             </div>`;
@@ -622,10 +624,11 @@ function abrirDetalleApto(id) {
             </div>`;
     }
 
-    // Deuda en mora destacada
+    // Deuda en mora destacada — limpiar banner anterior antes de insertar
+    facEl.parentElement.querySelectorAll('.da-deuda-banner').forEach(el => el.remove());
     if (d.deuda > 0) {
         facEl.insertAdjacentHTML('beforebegin', `
-            <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center justify-between -mt-2 mb-2">
+            <div class="da-deuda-banner bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center justify-between -mt-2 mb-2">
                 <p class="text-xs font-medium text-red-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Saldo pendiente</p>
                 <p class="text-base font-black text-red-700">${fmt(d.deuda)}</p>
             </div>`);

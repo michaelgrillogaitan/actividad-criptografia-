@@ -94,15 +94,16 @@ class UsuarioModel extends BaseModel {
         $valVehiculo  = ['ninguno','carro','moto','ambos'];
         $tipoVehiculo = in_array($data['tipo_vehiculo'] ?? '', $valVehiculo, true)
                         ? $data['tipo_vehiculo'] : 'ninguno';
+        $placa = !empty($data['placa_vehiculo']) ? strtoupper(trim($data['placa_vehiculo'])) : null;
         try {
             $this->query(
-                "INSERT INTO usuarios (rol_id, nombre, apellido, email, telefono, documento_identidad, password_hash, dia_cobro, tipo_vehiculo)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO usuarios (rol_id, nombre, apellido, email, telefono, documento_identidad, password_hash, dia_cobro, tipo_vehiculo, placa_vehiculo)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     $data['rol_id'], $data['nombre'], $data['apellido'], $data['email'],
                     $data['telefono'] ?? null, $data['documento_identidad'], $hash,
                     !empty($data['dia_cobro']) ? (int)$data['dia_cobro'] : null,
-                    $tipoVehiculo,
+                    $tipoVehiculo, $placa,
                 ]
             );
         } catch (PDOException) {
@@ -139,7 +140,7 @@ class UsuarioModel extends BaseModel {
 
     public function actualizar(int $id, array $data): void {
         // dia_cobro se omite automáticamente si la columna no existe (PDO ignorará el campo al fallar)
-        $campos = ['nombre', 'apellido', 'telefono', 'documento_identidad', 'rol_id', 'activo', 'dia_cobro', 'tipo_vehiculo'];
+        $campos = ['nombre', 'apellido', 'telefono', 'documento_identidad', 'rol_id', 'activo', 'dia_cobro', 'tipo_vehiculo', 'placa_vehiculo'];
         $sets   = [];
         $vals   = [];
         foreach ($campos as $c) {

@@ -130,7 +130,12 @@ $editUser = $editId ? $um->getById($editId) : null;
                             <p class="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
                                 <?php if (!empty($u['tipo_vehiculo']) && $u['tipo_vehiculo'] !== 'ninguno'): ?>
                                 <?php $vIcon = match($u['tipo_vehiculo']) { 'moto' => 'fa-motorcycle', 'ambos' => 'fa-car-side', default => 'fa-car' }; ?>
-                                <span><i class="fa-solid <?= $vIcon ?> text-indigo-500"></i> <?= match($u['tipo_vehiculo']) { 'carro' => 'Carro', 'moto' => 'Moto', 'ambos' => 'Carro+Moto', default => '' } ?></span>
+                                <span><i class="fa-solid <?= $vIcon ?> text-indigo-500"></i>
+                                    <?= match($u['tipo_vehiculo']) { 'carro' => 'Carro', 'moto' => 'Moto', 'ambos' => 'Carro+Moto', default => '' } ?>
+                                    <?php if (!empty($u['placa_vehiculo'])): ?>
+                                    <span class="font-mono text-slate-500">(<?= htmlspecialchars($u['placa_vehiculo']) ?>)</span>
+                                    <?php endif; ?>
+                                </span>
                                 <?php endif; ?>
                                 <?php if (!empty($u['dia_cobro'])): ?>
                                 <span><i class="fa-solid fa-calendar-day text-slate-400"></i> Día <?= (int)$u['dia_cobro'] ?></span>
@@ -236,6 +241,14 @@ function toggleModal(id) {
     document.getElementById(id).classList.toggle('hidden');
 }
 
+function togglePlaca(select) {
+    const form = select.closest('form');
+    const placaField = form.querySelector('.placa-field');
+    if (!placaField) return;
+    const tieneVehiculo = select.value !== 'ninguno';
+    placaField.style.display = tieneVehiculo ? '' : 'none';
+}
+
 function toggleVivienda(select) {
     const rolNombre = (roles.find(r => r.id == select.value)?.nombre ?? '').toLowerCase();
     const seccion   = select.closest('form').querySelector('.seccion-vivienda');
@@ -277,9 +290,11 @@ function abrirEditar(u) {
     m.querySelector('[name="torre_id"]').value               = '';
     m.querySelector('[name="apartamento_id"]').value         = '';
     const vehiculoSelect = m.querySelector('[name="tipo_vehiculo"]');
-    if (vehiculoSelect) vehiculoSelect.value = u.tipo_vehiculo ?? 'ninguno';
+    if (vehiculoSelect) { vehiculoSelect.value = u.tipo_vehiculo ?? 'ninguno'; togglePlaca(vehiculoSelect); }
     const diaInput = m.querySelector('[name="dia_cobro"]');
     if (diaInput) diaInput.value = u.dia_cobro ?? '';
+    const placaInput = m.querySelector('[name="placa_vehiculo"]');
+    if (placaInput) placaInput.value = u.placa_vehiculo ?? '';
     m.classList.remove('hidden');
 }
 
@@ -308,6 +323,7 @@ function filtrarUsuarios() {
 
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('form [name="rol_id"]').forEach(sel => toggleVivienda(sel));
+    document.querySelectorAll('form [name="tipo_vehiculo"]').forEach(sel => togglePlaca(sel));
     filtrarUsuarios();
 });
 

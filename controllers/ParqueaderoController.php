@@ -97,8 +97,35 @@ class ParqueaderoController {
         $_SESSION['sorteo_resultado'] = $res;
         $n = count($res['asignados']);
         $_SESSION['success'] = "Sorteo de " . ($tipo === 'carro' ? 'carros' : 'motos') . ": {$n} parqueadero(s) asignado(s).";
+
+        if ($n > 0) {
+            $this->publicarNoticiaSorteo($res, $tipo);
+        }
+
         header('Location: ' . BASE_URL . 'views/administrador/parqueaderos.php');
         exit;
+    }
+
+    private function publicarNoticiaSorteo(array $res, string $tipo): void {
+        require_once __DIR__ . '/../models/NoticiaModel.php';
+        $nm    = new NoticiaModel();
+        $etiq  = $tipo === 'carro' ? 'Carros' : 'Motos';
+        $vNomb = ['carro' => 'Carro', 'moto' => 'Moto', 'ambos' => 'Carro y Moto'];
+
+        $lineas = [];
+        foreach ($res['asignados'] as $a) {
+            $ubicacion = trim(($a['torre'] ?? '') . ' – Apto ' . ($a['apartamento'] ?? '—'), ' –');
+            $vehiculo  = $vNomb[$a['tipo_vehiculo'] ?? ''] ?? ucfirst((string)$a['tipo_vehiculo']);
+            $placa     = $a['placa'] ? " ({$a['placa']})" : '';
+            $lineas[]  = "• {$ubicacion} | {$a['titular']} | {$vehiculo}{$placa} → {$a['puesto']}";
+        }
+
+        $titulo    = "🎉 Resultado Sorteo de Parqueaderos — {$etiq}";
+        $contenido = "Se realizó el sorteo de parqueaderos para {$etiq}. "
+                   . "A continuación los titulares asignados:\n\n"
+                   . implode("\n", $lineas);
+
+        $nm->crear($_SESSION['usuario_id'], $titulo, $contenido);
     }
 
     public function actualizarVehiculo(): void {

@@ -111,6 +111,7 @@ class UsuarioController {
             'apartamento_id'      => (int) filter_input(INPUT_POST, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT),
             'tipo_vehiculo'       => filter_input(INPUT_POST, 'tipo_vehiculo',        FILTER_SANITIZE_SPECIAL_CHARS) ?? 'ninguno',
             'dia_cobro'           => filter_input(INPUT_POST, 'dia_cobro',            FILTER_SANITIZE_NUMBER_INT) ?: null,
+            'placa_vehiculo'      => strtoupper(trim(filter_input(INPUT_POST, 'placa_vehiculo', FILTER_SANITIZE_SPECIAL_CHARS) ?? '')),
         ];
     }
 }
