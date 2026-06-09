@@ -24,19 +24,26 @@ foreach ($resumen as $r) {
     $montos[$r['estado']] = $r['monto_total'];
 }
 
-$db     = Database::getConnection();
-$filtro = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
-$sql    = "SELECT f.*, cc.nombre AS concepto, u.nombre, u.apellido,
-                  t.nombre AS torre, a.numero AS apartamento
-           FROM facturas f
-           JOIN conceptos_cobro cc ON cc.id = f.concepto_id
-           JOIN usuarios u         ON u.id  = f.usuario_id
-           JOIN apartamentos a     ON a.id  = f.apartamento_id
-           JOIN torres t           ON t.id  = a.torre_id
-           WHERE f.status_archivado = 0" .
-           ($filtro ? " AND f.estado = " . $db->quote($filtro) : '') .
-           " ORDER BY f.creado_en DESC LIMIT 100";
-$facturas = $db->query($sql)->fetchAll();
+$db      = Database::getConnection();
+$filtro  = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
+$estados = ['pagado', 'pendiente', 'mora'];
+$sql     = "SELECT f.*, cc.nombre AS concepto, u.nombre, u.apellido,
+                   t.nombre AS torre, a.numero AS apartamento
+            FROM facturas f
+            JOIN conceptos_cobro cc ON cc.id = f.concepto_id
+            JOIN usuarios u         ON u.id  = f.usuario_id
+            JOIN apartamentos a     ON a.id  = f.apartamento_id
+            JOIN torres t           ON t.id  = a.torre_id
+            WHERE f.status_archivado = 0";
+$params  = [];
+if ($filtro && in_array($filtro, $estados, true)) {
+    $sql    .= " AND f.estado = ?";
+    $params[] = $filtro;
+}
+$sql     .= " ORDER BY f.creado_en DESC LIMIT 100";
+$stmt     = $db->prepare($sql);
+$stmt->execute($params);
+$facturas = $stmt->fetchAll();
 
 $tasaInteresMora   = $fm->getParametro('tasa_interes_mora');
 $topeLegal         = $fm->getParametro('tope_legal_mora');
@@ -146,6 +153,7 @@ $pageTitle = 'Facturas – Kabash Retail';
             </div>
             <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" class="flex gap-2 flex-wrap">
                 <input type="hidden" name="action" value="agregar_tipo_multa">
+                <?= Auth::campoCsrf() ?>
                 <input type="text" name="nombre_multa" required maxlength="80"
                        placeholder="Ej: Multa por mascota, Multa por ruido nocturno…"
                        class="flex-1 min-w-[200px] px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
@@ -172,6 +180,7 @@ $pageTitle = 'Facturas – Kabash Retail';
 
         <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
         <input type="hidden" name="action" value="actualizar_config_financiera">
+        <?= Auth::campoCsrf() ?>
         <div class="px-5 pb-5 border-t border-slate-100 pt-4 space-y-5">
 
             <!-- Días para pagar -->
@@ -394,6 +403,7 @@ $pageTitle = 'Facturas – Kabash Retail';
                                       onsubmit="return confirm('¿Eliminar esta factura? Esta acción no se puede deshacer.')">
                                     <input type="hidden" name="action"     value="eliminar">
                                     <input type="hidden" name="factura_id" value="<?= $f['id'] ?>">
+                                    <?= Auth::campoCsrf() ?>
                                     <button class="text-xs px-2.5 py-1 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 transition" title="Eliminar factura">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
@@ -402,6 +412,7 @@ $pageTitle = 'Facturas – Kabash Retail';
                                 <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
                                     <input type="hidden" name="action"     value="mora">
                                     <input type="hidden" name="factura_id" value="<?= $f['id'] ?>">
+                                    <?= Auth::campoCsrf() ?>
                                     <button class="text-xs px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition" title="Aplicar mora">
                                         Mora
                                     </button>
@@ -409,6 +420,7 @@ $pageTitle = 'Facturas – Kabash Retail';
                                 <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" onsubmit="return confirm('¿Marcar como pagado?')">
                                     <input type="hidden" name="action"     value="marcar_pagado">
                                     <input type="hidden" name="factura_id" value="<?= $f['id'] ?>">
+                                    <?= Auth::campoCsrf() ?>
                                     <button class="text-xs px-2.5 py-1 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 transition">
                                         Pagado
                                     </button>
@@ -436,6 +448,7 @@ $pageTitle = 'Facturas – Kabash Retail';
         <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" class="space-y-4">
             <input type="hidden" name="action" value="editar">
             <input type="hidden" name="id"     id="editFacturaId">
+            <?= Auth::campoCsrf() ?>
 
             <!-- Info del residente (solo lectura) -->
             <div class="bg-slate-50 rounded-xl px-4 py-3 text-sm text-slate-600">
@@ -526,6 +539,7 @@ $pageTitle = 'Facturas – Kabash Retail';
         </div>
         <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" class="space-y-4">
             <input type="hidden" name="action" value="crear">
+            <?= Auth::campoCsrf() ?>
 
             <!-- Concepto (primero para filtrar residentes) -->
             <div>
@@ -639,6 +653,7 @@ $pageTitle = 'Facturas – Kabash Retail';
         <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" class="space-y-4">
             <input type="hidden" name="action" value="editar_tipo_multa">
             <input type="hidden" name="concepto_id" id="editMultaId">
+            <?= Auth::campoCsrf() ?>
             <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Nombre *</label>
                 <input type="text" name="nombre_multa" id="editMultaNombre" required maxlength="80"

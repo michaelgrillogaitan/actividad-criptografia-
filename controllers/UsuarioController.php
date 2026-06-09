@@ -22,6 +22,7 @@ class UsuarioController {
     public function crear(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $data = $this->sanitizarInput();
         if (!$data['email'] || !$data['nombre'] || !$data['password'] || !$data['documento_identidad']) {
@@ -65,6 +66,7 @@ class UsuarioController {
     public function actualizar(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $id   = (int) filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
         $data = $this->sanitizarInput();
@@ -86,6 +88,8 @@ class UsuarioController {
 
     public function desactivar(): void {
         Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
         $id = (int) filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
         if ($id === $_SESSION['usuario_id']) {
             $_SESSION['error'] = 'No puedes desactivar tu propia cuenta.';

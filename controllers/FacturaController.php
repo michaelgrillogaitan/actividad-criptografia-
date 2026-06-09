@@ -49,6 +49,7 @@ class FacturaController {
     public function registrarPago(): void {
         Auth::requerir(['administrador', 'titular']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $facturaId = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
         $metodo    = filter_input(INPUT_POST, 'metodo', FILTER_SANITIZE_SPECIAL_CHARS);
@@ -56,7 +57,7 @@ class FacturaController {
         $factura = $this->facturas->getById($facturaId);
         if (!$factura || (float)$factura['total'] <= 0) {
             $_SESSION['error'] = 'Datos de pago inválidos.';
-            header('Location: ' . $_SERVER['HTTP_REFERER']);
+            header('Location: ' . BASE_URL . 'views/titular/estado_cuenta.php');
             exit;
         }
 
@@ -99,6 +100,7 @@ class FacturaController {
     public function editarFactura(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $id         = (int)   filter_input(INPUT_POST, 'id',          FILTER_SANITIZE_NUMBER_INT);
         $conceptoId = (int)   filter_input(INPUT_POST, 'concepto_id', FILTER_SANITIZE_NUMBER_INT);
@@ -143,6 +145,7 @@ class FacturaController {
     public function crearFactura(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $usuarioId  = (int)   filter_input(INPUT_POST, 'usuario_id',     FILTER_SANITIZE_NUMBER_INT);
         $apartId    = (int)   filter_input(INPUT_POST, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT);
@@ -178,6 +181,8 @@ class FacturaController {
 
     public function marcarPagado(): void {
         Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
         $facturaId = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
         $factura   = $this->facturas->getById($facturaId);
         if ($factura) {
@@ -192,6 +197,7 @@ class FacturaController {
     public function agregarConceptoMulta(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $nombre = trim(filter_input(INPUT_POST, 'nombre_multa', FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
         if (!$nombre) {
@@ -216,6 +222,7 @@ class FacturaController {
     public function editarConceptoMulta(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $id     = (int) filter_input(INPUT_POST, 'concepto_id', FILTER_SANITIZE_NUMBER_INT);
         $nombre = trim(filter_input(INPUT_POST, 'nombre_multa', FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
@@ -241,6 +248,7 @@ class FacturaController {
     public function actualizarParametro(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $clave = filter_input(INPUT_POST, 'clave', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
         $valor = filter_input(INPUT_POST, 'valor', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
@@ -268,6 +276,7 @@ class FacturaController {
     public function actualizarConfigFinanciera(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $clavesPermitidas = ['cargo_administracion', 'tasa_interes_mora', 'tope_legal_mora',
                              'cargo_parqueadero_carro', 'cargo_parqueadero_moto', 'cargo_parqueadero_ambos',
@@ -296,6 +305,8 @@ class FacturaController {
 
     public function eliminarFactura(): void {
         Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
         $id      = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
         $factura = $this->facturas->getById($id);
 

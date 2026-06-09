@@ -174,6 +174,14 @@ class TicketModel extends BaseModel {
         return $map;
     }
 
+    public function perteneceAUsuario(int $ticketId, int $usuarioId): bool {
+        $row = $this->query(
+            "SELECT id FROM tickets WHERE id = ? AND creado_por = ?",
+            [$ticketId, $usuarioId]
+        )->fetch();
+        return $row !== false;
+    }
+
     public function archivarAntiguas(): int {
         $stmt = $this->query(
             "UPDATE tickets SET status_archivado = 1

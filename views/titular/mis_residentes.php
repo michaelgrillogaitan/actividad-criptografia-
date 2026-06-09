@@ -101,6 +101,7 @@ $pageTitle = 'Mis Residentes – Kabash Retail';
                               onsubmit="return confirm('¿Eliminar a <?= htmlspecialchars(addslashes($r['nombre'])) ?> del registro?')">
                             <input type="hidden" name="action" value="eliminar_residente">
                             <input type="hidden" name="id"     value="<?= $r['id'] ?>">
+                            <?= Auth::campoCsrf() ?>
                             <button type="submit"
                                     class="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition"
                                     title="Eliminar">
@@ -128,6 +129,7 @@ $pageTitle = 'Mis Residentes – Kabash Retail';
             </div>
             <form method="POST" action="<?= BASE_URL ?>routes/titular.php" class="space-y-4">
                 <input type="hidden" name="action" value="agregar_residente">
+                <?= Auth::campoCsrf() ?>
 
                 <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">Nombre *</label>

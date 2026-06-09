@@ -115,6 +115,7 @@ $pageTitle = 'Mi Perfil – Kabash Retail';
 
             <form method="POST" class="space-y-4">
                 <input type="hidden" name="action" value="datos">
+                <?= Auth::campoCsrf() ?>
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
@@ -175,6 +176,7 @@ $pageTitle = 'Mi Perfil – Kabash Retail';
 
             <form method="POST" class="space-y-4">
                 <input type="hidden" name="action" value="password">
+                <?= Auth::campoCsrf() ?>
 
                 <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">Contraseña actual *</label>
@@ -236,6 +238,7 @@ $pageTitle = 'Mi Perfil – Kabash Retail';
         </div>
         <form method="POST" class="space-y-4">
             <input type="hidden" name="action" value="vehiculo">
+            <?= Auth::campoCsrf() ?>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="tipoVehiculoGrid">
                 <?php
                 $opciones = [

@@ -94,6 +94,7 @@ $pageTitle = 'Tickets – Kabash Retail';
             <!-- Agregar nueva categoría -->
             <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-2 flex-wrap pt-2 border-t border-slate-100">
                 <input type="hidden" name="action" value="agregar_categoria_ticket">
+                <?= Auth::campoCsrf() ?>
                 <select name="rol_categoria" required
                         class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="titular">Titular</option>
@@ -227,6 +228,7 @@ $pageTitle = 'Tickets – Kabash Retail';
                     <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-1.5 mb-2">
                         <input type="hidden" name="action"    value="actualizar_estado">
                         <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
+                        <?= Auth::campoCsrf() ?>
                         <select name="estado"
                                 class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none">
                             <?php foreach (['abierto','en_proceso','cerrado'] as $e): ?>
@@ -244,6 +246,7 @@ $pageTitle = 'Tickets – Kabash Retail';
                     <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="mb-2">
                         <input type="hidden" name="action"    value="reenviar_convivencia">
                         <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
+                        <?= Auth::campoCsrf() ?>
                         <?php if (!empty($t['reenviado_convivencia'])): ?>
                         <button type="submit"
                                 class="w-full py-1.5 rounded-lg text-xs font-medium bg-purple-100 text-purple-700 hover:bg-purple-200 transition flex items-center justify-center gap-1.5">
@@ -274,6 +277,7 @@ $pageTitle = 'Tickets – Kabash Retail';
                     <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-1.5">
                         <input type="hidden" name="action"    value="responder">
                         <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
+                        <?= Auth::campoCsrf() ?>
                         <input type="text" name="comentario" required maxlength="500"
                                placeholder="Escribir respuesta…"
                                class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-primary/40">

@@ -134,6 +134,7 @@ $pageTitle = 'Tickets – Convivencia';
                     <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-1.5 mb-2">
                         <input type="hidden" name="action"    value="actualizar_estado">
                         <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
+                        <?= Auth::campoCsrf() ?>
                         <select name="estado"
                                 class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none">
                             <?php foreach (['abierto','en_proceso','cerrado'] as $e): ?>
@@ -165,6 +166,7 @@ $pageTitle = 'Tickets – Convivencia';
                     <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-1.5">
                         <input type="hidden" name="action"    value="responder">
                         <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
+                        <?= Auth::campoCsrf() ?>
                         <input type="text" name="comentario" required maxlength="500"
                                placeholder="Escribir respuesta…"
                                class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-purple-300">

@@ -225,6 +225,7 @@ $pageTitle = 'Parqueaderos – Kabash Retail';
                   onsubmit="return confirm('¿Ejecutar nuevo sorteo de <?= $cfg['label'] ?>? Se liberarán TODAS las asignaciones actuales y se realizará un sorteo desde cero.')">
                 <input type="hidden" name="action" value="sortear">
                 <input type="hidden" name="tipo"   value="<?= $tipo ?>">
+                <?= Auth::campoCsrf() ?>
                 <button type="submit"
                         class="w-full py-2 rounded-xl bg-<?= $cfg['color'] ?>-500 hover:bg-<?= $cfg['color'] ?>-600 text-white text-sm font-semibold transition flex items-center justify-center gap-2">
                     <i class="fa-solid fa-dice"></i> Sortear <?= $cfg['label'] ?>
@@ -296,6 +297,7 @@ $pageTitle = 'Parqueaderos – Kabash Retail';
         </div>
         <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="space-y-4">
             <input type="hidden" name="action" value="crear_zona">
+            <?= Auth::campoCsrf() ?>
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la zona *</label>
                 <input type="text" name="nombre" required placeholder="Ej: Zona A, Sótano 1"
@@ -376,6 +378,7 @@ $pageTitle = 'Parqueaderos – Kabash Retail';
                 <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="flex gap-2">
                     <input type="hidden" name="action"  value="crear_parqueadero">
                     <input type="hidden" name="zona_id" id="agregarZonaId">
+                    <?= Auth::campoCsrf() ?>
                     <input type="text" name="numero" required placeholder="Número del nuevo parqueadero"
                            class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <button type="submit"
@@ -518,6 +521,7 @@ function seleccionarSpot(spot, el) {
                       onsubmit="return confirm('¿Liberar este parqueadero?')" class="pt-1">
                     <input type="hidden" name="action"         value="desasignar">
                     <input type="hidden" name="parqueadero_id" value="${spot.id}">
+                    <input type="hidden" name="_csrf"          value="${document.querySelector('meta[name=csrf-token]').content}">
                     <button class="w-full py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-xl text-xs font-medium transition">
                         <i class="fa-solid fa-user-xmark mr-1"></i> Liberar parqueadero
                     </button>
@@ -535,6 +539,7 @@ function seleccionarSpot(spot, el) {
             <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="flex gap-2">
                 <input type="hidden" name="action"         value="asignar">
                 <input type="hidden" name="parqueadero_id" value="${spot.id}">
+                <input type="hidden" name="_csrf"          value="${document.querySelector('meta[name=csrf-token]').content}">
                 <select name="usuario_id" required class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">— Selecciona titular —</option>
                     ${opts}

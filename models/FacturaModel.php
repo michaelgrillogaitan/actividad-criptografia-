@@ -221,15 +221,20 @@ class FacturaModel extends BaseModel {
     }
 
     public function generarParqueaderoAutomatico(): int {
-        $idCarro = $this->query(
+        $rowCarro = $this->query(
             "SELECT id FROM conceptos_cobro WHERE tipo = 'parqueadero' AND nombre LIKE '%Carro%' AND nombre NOT LIKE '%Moto%' AND activo = 1 LIMIT 1"
-        )->fetch()['id'] ?? null;
-        $idMoto  = $this->query(
+        )->fetch();
+        $idCarro = is_array($rowCarro) ? $rowCarro['id'] : null;
+
+        $rowMoto = $this->query(
             "SELECT id FROM conceptos_cobro WHERE tipo = 'parqueadero' AND nombre LIKE '%Moto%' AND nombre NOT LIKE '%Carro%' AND activo = 1 LIMIT 1"
-        )->fetch()['id'] ?? null;
-        $idAmbos = $this->query(
+        )->fetch();
+        $idMoto = is_array($rowMoto) ? $rowMoto['id'] : null;
+
+        $rowAmbos = $this->query(
             "SELECT id FROM conceptos_cobro WHERE tipo = 'parqueadero' AND nombre LIKE '%Carro%' AND nombre LIKE '%Moto%' AND activo = 1 LIMIT 1"
-        )->fetch()['id'] ?? null;
+        )->fetch();
+        $idAmbos = is_array($rowAmbos) ? $rowAmbos['id'] : null;
 
         if (!$idCarro || !$idMoto) return 0;
 
@@ -239,7 +244,8 @@ class FacturaModel extends BaseModel {
         $precioMoto  = $this->getParametro('cargo_parqueadero_moto');
         $precioAmbos = $this->getParametro('cargo_parqueadero_ambos');
         $diasPago    = max(1, (int) ($this->getParametro('dias_pago') ?: 30));
-        $limite      = date('Y-m-d', strtotime("+{$diasPago} days"));
+        $ts          = strtotime("+{$diasPago} days");
+        $limite      = $ts !== false ? date('Y-m-d', $ts) : date('Y-m-d', strtotime('+30 days'));
 
         $titulares = $this->query(
             "SELECT hp.usuario_id, hp.apartamento_id, hp.tipo_parqueadero

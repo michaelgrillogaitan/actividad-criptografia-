@@ -58,6 +58,7 @@ $ocultarFooter = true;
 
             <form method="POST" action="<?= BASE_URL ?>routes/auth.php" class="space-y-5">
                 <input type="hidden" name="action" value="login">
+                <?= Auth::campoCsrf() ?>
 
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">

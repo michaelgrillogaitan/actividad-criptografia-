@@ -188,6 +188,7 @@ $totalDeuda = array_sum(array_map(
         <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
             <input type="hidden" name="action"     value="pagar">
             <input type="hidden" name="factura_id" id="modalFacturaId">
+            <?= Auth::campoCsrf() ?>
 
             <div class="bg-slate-50 rounded-xl p-4 mb-5">
                 <p class="text-slate-500 text-sm">Concepto</p>

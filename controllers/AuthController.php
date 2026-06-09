@@ -10,8 +10,9 @@ class AuthController {
 
     public function login(): void {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            Auth::verificarCsrf();
             $email    = filter_input(INPUT_POST, 'email',    FILTER_SANITIZE_EMAIL);
-            $password = filter_input(INPUT_POST, 'password', FILTER_DEFAULT);
+            $password = filter_input(INPUT_POST, 'password', FILTER_UNSAFE_RAW);
 
             if (!$email || !$password) {
                 $this->renderLogin('Completa todos los campos.');

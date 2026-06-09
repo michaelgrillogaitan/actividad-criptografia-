@@ -14,6 +14,7 @@ class TicketController {
         $categorias = $this->tickets->getCategorias($_SESSION['usuario_rol'] ?? '');
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            Auth::verificarCsrf();
             $evidenciaUrl = $this->subirEvidencia();
 
             $data = [
@@ -48,6 +49,7 @@ class TicketController {
     public function actualizarEstado(): void {
         Auth::requerir(['administrador', 'convivencia']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
         $estado   = filter_input(INPUT_POST, 'estado', FILTER_SANITIZE_SPECIAL_CHARS);
@@ -67,6 +69,7 @@ class TicketController {
     public function agregarCategoriaTicket(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $nombre = trim(filter_input(INPUT_POST, 'nombre_categoria', FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
         $rol    = filter_input(INPUT_POST, 'rol_categoria', FILTER_SANITIZE_SPECIAL_CHARS);
@@ -86,6 +89,7 @@ class TicketController {
     public function reenviarConvivencia(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
         if ($ticketId) {
@@ -106,20 +110,31 @@ class TicketController {
     }
 
     public function responder(): void {
-        Auth::requerir(['administrador', 'convivencia']);
+        Auth::requerir(['administrador', 'convivencia', 'titular']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
 
         $ticketId   = (int) filter_input(INPUT_POST, 'ticket_id',  FILTER_SANITIZE_NUMBER_INT);
         $comentario = trim(filter_input(INPUT_POST, 'comentario',  FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
+        $rol        = $_SESSION['usuario_rol'];
+
+        if ($rol === 'titular' && !$this->tickets->perteneceAUsuario($ticketId, $_SESSION['usuario_id'])) {
+            header('Location: ' . BASE_URL . 'views/titular/mis_tickets.php');
+            exit;
+        }
 
         if ($ticketId && $comentario !== '') {
             $this->tickets->agregarComentario($ticketId, $_SESSION['usuario_id'], $comentario);
             $_SESSION['success'] = 'Respuesta enviada.';
         }
 
-        $destino = ($_SESSION['usuario_rol'] === 'convivencia')
-            ? BASE_URL . 'views/convivencia/tickets.php'
-            : BASE_URL . 'views/administrador/tickets.php';
+        if ($rol === 'titular') {
+            $destino = BASE_URL . 'views/titular/mis_tickets.php';
+        } elseif ($rol === 'convivencia') {
+            $destino = BASE_URL . 'views/convivencia/tickets.php';
+        } else {
+            $destino = BASE_URL . 'views/administrador/tickets.php';
+        }
         header('Location: ' . $destino);
         exit;
     }
@@ -128,11 +143,24 @@ class TicketController {
         if (!isset($_FILES['evidencia']) || $_FILES['evidencia']['error'] !== UPLOAD_ERR_OK) {
             return null;
         }
-        $file  = $_FILES['evidencia'];
-        $exts  = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
-        $ext   = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        $file = $_FILES['evidencia'];
 
-        if (!in_array($ext, $exts, true) || $file['size'] > 5 * 1024 * 1024) {
+        if ($file['size'] > 5 * 1024 * 1024) {
+            return null;
+        }
+
+        $mimePermitidos = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+        $extPermitidos  = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
+        $ext            = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+        if (!in_array($ext, $extPermitidos, true)) {
+            return null;
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime  = $finfo->file($file['tmp_name']);
+
+        if (!in_array($mime, $mimePermitidos, true)) {
             return null;
         }
 

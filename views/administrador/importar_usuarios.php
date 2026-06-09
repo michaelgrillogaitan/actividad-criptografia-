@@ -134,6 +134,7 @@ $pageTitle = 'Importar Usuarios – Kabash Retail';
             <form method="POST" action="<?= BASE_URL ?>routes/import.php" enctype="multipart/form-data" class="space-y-5"
                   id="formImport">
                 <input type="hidden" name="action" value="importar">
+                <?= Auth::campoCsrf() ?>
 
                 <!-- Zona de drop -->
                 <label for="archivoInput"

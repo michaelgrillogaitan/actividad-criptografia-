@@ -10,8 +10,10 @@ $filtros = [
     'estado'      => filter_input(INPUT_GET, 'estado',      FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'categoria_id'=> filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
 ];
-$categorias = $tm->getCategorias('titular');
-$tickets    = $tm->getByUsuario($_SESSION['usuario_id'], $filtros);
+$categorias  = $tm->getCategorias('titular');
+$tickets     = $tm->getByUsuario($_SESSION['usuario_id'], $filtros);
+$ticketIds   = array_column($tickets, 'id');
+$comentarios = $tm->getComentariosPorTickets($ticketIds);
 $pageTitle = 'Mis Tickets – Kabash Retail';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
@@ -128,6 +130,54 @@ $pageTitle = 'Mis Tickets – Kabash Retail';
                     <i class="fa-solid fa-user-shield"></i>
                     <?= htmlspecialchars($t['asignado_nombre']) ?>
                 </span>
+                <?php endif; ?>
+            </div>
+
+            <!-- Respuestas -->
+            <?php $coments = $comentarios[$t['id']] ?? []; ?>
+            <div class="border-t border-slate-100 pt-3">
+                <p class="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-comments"></i>
+                    Respuestas
+                    <?php if ($coments): ?>
+                    <span class="bg-primary text-white text-[10px] px-1.5 py-0.5 rounded-full"><?= count($coments) ?></span>
+                    <?php endif; ?>
+                </p>
+
+                <?php if (empty($coments)): ?>
+                <p class="text-xs text-slate-400 italic mb-3">Sin respuestas aún.</p>
+                <?php else: ?>
+                <div class="space-y-2 mb-3 max-h-40 overflow-y-auto pr-1">
+                    <?php foreach ($coments as $c): ?>
+                    <div class="bg-blue-50 rounded-xl px-3 py-2">
+                        <div class="flex justify-between items-center mb-0.5">
+                            <span class="text-xs font-semibold text-blue-700">
+                                <?= htmlspecialchars($c['nombre'] . ' ' . $c['apellido']) ?>
+                            </span>
+                            <span class="text-[10px] text-slate-400">
+                                <?= date('d/m/Y H:i', strtotime($c['creado_en'])) ?>
+                            </span>
+                        </div>
+                        <p class="text-sm text-slate-600"><?= nl2br(htmlspecialchars($c['comentario'])) ?></p>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+
+                <?php if ($t['estado'] !== 'cerrado'): ?>
+                <form method="POST" action="<?= BASE_URL ?>routes/tickets.php?action=responder" class="flex gap-2">
+                    <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
+                    <?= Auth::campoCsrf() ?>
+                    <input type="text" name="comentario" placeholder="Escribe tu respuesta..."
+                           class="flex-1 px-3 py-1.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40"
+                           required maxlength="500">
+                    <button type="submit"
+                            class="bg-primary hover:bg-blue-500 text-white px-3 py-1.5 rounded-xl text-sm transition">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </form>
+                <?php else: ?>
+                <p class="text-xs text-slate-400 italic">Este ticket está cerrado.</p>
                 <?php endif; ?>
             </div>
         </div>

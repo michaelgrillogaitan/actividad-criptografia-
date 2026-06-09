@@ -264,6 +264,7 @@ $pageTitle = 'Apartamentos – Kabash Retail';
         </div>
         <form method="POST" class="space-y-4">
             <input type="hidden" name="action" value="crear_torre">
+            <?= Auth::campoCsrf() ?>
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la torre *</label>
                 <input type="text" name="nombre" required placeholder="Ej: Torre A"
@@ -426,6 +427,7 @@ $pageTitle = 'Apartamentos – Kabash Retail';
         <form method="POST" class="space-y-4">
             <input type="hidden" name="action"   value="editar_torre">
             <input type="hidden" name="torre_id" id="editTorreId">
+            <?= Auth::campoCsrf() ?>
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la torre *</label>
                 <input type="text" name="nombre" id="editTorreNombre" required

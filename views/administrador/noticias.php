@@ -163,6 +163,7 @@ $pageTitle = 'Noticias – Kabash Retail';
                     <form method="POST">
                         <input type="hidden" name="action" value="toggle">
                         <input type="hidden" name="id"     value="<?= $n['id'] ?>">
+                        <?= Auth::campoCsrf() ?>
                         <button class="text-xs px-3 py-1.5 rounded-lg <?= $n['publicado'] ? 'bg-yellow-50 text-yellow-700 hover:bg-yellow-100' : 'bg-green-50 text-green-700 hover:bg-green-100' ?> transition">
                             <?= $n['publicado'] ? 'Ocultar' : 'Publicar' ?>
                         </button>
@@ -170,6 +171,7 @@ $pageTitle = 'Noticias – Kabash Retail';
                     <form method="POST" onsubmit="return confirm('¿Eliminar este comunicado?')">
                         <input type="hidden" name="action" value="eliminar">
                         <input type="hidden" name="id"     value="<?= $n['id'] ?>">
+                        <?= Auth::campoCsrf() ?>
                         <button class="text-xs px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition">
                             Eliminar
                         </button>
@@ -215,6 +217,7 @@ $pageTitle = 'Noticias – Kabash Retail';
         </div>
         <form method="POST" enctype="multipart/form-data" class="space-y-4">
             <input type="hidden" name="action" value="crear">
+            <?= Auth::campoCsrf() ?>
 
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1.5">Título *</label>

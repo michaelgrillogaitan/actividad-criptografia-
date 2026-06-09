@@ -33,6 +33,7 @@ $pageTitle  = 'Nuevo Ticket – Kabash Retail';
           enctype="multipart/form-data"
           class="space-y-5 bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
         <input type="hidden" name="action" value="crear">
+        <?= Auth::campoCsrf() ?>
 
         <!-- Categoría -->
         <div>

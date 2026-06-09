@@ -20,9 +20,11 @@ define('UPLOAD_DIR',  __DIR__ . '/../uploads/'); // destino de archivos subidos
 define('SESSION_LIFETIME', 3600); // 1 hora
 
 // ─── PHP: reporte de errores ──────────────────────────────────────
-ini_set('display_errors', 1);  // Cambiar a 0 en producción
-ini_set('log_errors',     1);
+$_isLocalDev = in_array($_SERVER['SERVER_NAME'] ?? '', ['localhost', '127.0.0.1'], true);
+ini_set('display_errors', $_isLocalDev ? '1' : '0');
+ini_set('log_errors',     '1');
 error_reporting(E_ALL);
+unset($_isLocalDev);
 
 // ─── Cookies de sesión seguras ────────────────────────────────────
 session_set_cookie_params([
