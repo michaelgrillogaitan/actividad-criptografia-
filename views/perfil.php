@@ -39,8 +39,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
     } elseif ($action === 'vehiculo') {
-        $tipo = filter_input(INPUT_POST, 'tipo_vehiculo', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'ninguno';
-        (new ParqueaderoModel())->actualizarTipoVehiculo($userId, $tipo);
+        $tipo  = filter_input(INPUT_POST, 'tipo_vehiculo', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'ninguno';
+        $placa = filter_input(INPUT_POST, 'placa_vehiculo', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
+        $pm    = new ParqueaderoModel();
+        $pm->actualizarTipoVehiculo($userId, $tipo);
+        $pm->actualizarPlacaVehiculo($userId, $placa ?: null);
         $_SESSION['success'] = 'Información de vehículo actualizada.';
         header('Location: ' . BASE_URL . 'views/perfil.php');
         exit;
@@ -233,7 +236,7 @@ $pageTitle = 'Mi Perfil – Kabash Retail';
         </div>
         <form method="POST" class="space-y-4">
             <input type="hidden" name="action" value="vehiculo">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="tipoVehiculoGrid">
                 <?php
                 $opciones = [
                     'ninguno' => ['label' => 'Sin vehículo', 'icon' => 'fa-ban',        'color' => 'slate'],
@@ -246,11 +249,21 @@ $pageTitle = 'Mi Perfil – Kabash Retail';
                 ?>
                 <label class="flex flex-col items-center gap-2 border-2 rounded-xl px-3 py-4 cursor-pointer transition
                               <?= $activo ? "border-{$op['color']}-500 bg-{$op['color']}-50" : 'border-slate-200 hover:border-slate-300' ?>">
-                    <input type="radio" name="tipo_vehiculo" value="<?= $val ?>" <?= $activo ? 'checked' : '' ?> class="hidden">
+                    <input type="radio" name="tipo_vehiculo" value="<?= $val ?>" <?= $activo ? 'checked' : '' ?>
+                           onchange="togglePlacaPerfil(this.value)" class="hidden">
                     <i class="fa-solid <?= $op['icon'] ?> text-xl <?= $activo ? "text-{$op['color']}-500" : 'text-slate-300' ?>"></i>
                     <span class="text-xs font-medium text-center <?= $activo ? "text-{$op['color']}-700" : 'text-slate-500' ?>"><?= $op['label'] ?></span>
                 </label>
                 <?php endforeach; ?>
+            </div>
+            <!-- Campo placa -->
+            <div id="placaPerfilField" class="<?= $tipoVehiculo === 'ninguno' ? 'hidden' : '' ?>">
+                <label class="block text-sm font-medium text-slate-700 mb-1.5">Placa del vehículo</label>
+                <input type="text" name="placa_vehiculo" id="placaPerfilInput"
+                       value="<?= htmlspecialchars($usuario['placa_vehiculo'] ?? '') ?>"
+                       maxlength="10" placeholder="Ej: ABC123"
+                       style="text-transform:uppercase"
+                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 uppercase">
             </div>
             <button type="submit"
                     class="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-semibold text-sm transition">
@@ -263,6 +276,12 @@ $pageTitle = 'Mi Perfil – Kabash Retail';
 </main>
 
 <script>
+function togglePlacaPerfil(tipo) {
+    const field = document.getElementById('placaPerfilField');
+    field.classList.toggle('hidden', tipo === 'ninguno');
+    if (tipo === 'ninguno') document.getElementById('placaPerfilInput').value = '';
+}
+
 function togglePw(inputId, btn) {
     const input = document.getElementById(inputId);
     const icon  = btn.querySelector('i');

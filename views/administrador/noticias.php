@@ -32,6 +32,24 @@ class NoticiaAdminModel extends BaseModel {
 
 $nm = new NoticiaAdminModel();
 
+function renderContenidoNoticia(string $texto): string {
+    $lines  = explode("\n", $texto);
+    $html   = '';
+    $inList = false;
+    foreach ($lines as $line) {
+        $t = trim($line);
+        if (str_starts_with($t, '•')) {
+            if (!$inList) { $html .= '<ul class="list-disc list-inside space-y-1 mt-1">'; $inList = true; }
+            $html .= '<li class="text-slate-500 text-sm">' . htmlspecialchars(ltrim(substr($t, mb_strlen('•')))) . '</li>';
+        } else {
+            if ($inList) { $html .= '</ul>'; $inList = false; }
+            if ($t !== '') $html .= '<p class="text-slate-500 text-sm">' . htmlspecialchars($t) . '</p>';
+        }
+    }
+    if ($inList) $html .= '</ul>';
+    return $html;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
 
@@ -115,51 +133,74 @@ $pageTitle = 'Noticias – Kabash Retail';
     </div>
     <?php endif; ?>
 
-    <div class="space-y-4">
-        <?php foreach ($noticias as $n): ?>
+    <?php if (empty($noticias)): ?>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">
+        <i class="fa-solid fa-newspaper text-slate-200 text-6xl mb-4"></i>
+        <p class="text-slate-500">Sin comunicados publicados.</p>
+    </div>
+    <?php else: ?>
+    <div class="space-y-3">
+        <?php foreach ($noticias as $i => $n): ?>
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-            <?php if ($n['imagen_url']): ?>
-            <img src="<?= BASE_URL ?>uploads/<?= htmlspecialchars($n['imagen_url']) ?>"
-                 alt="Imagen del comunicado"
-                 class="w-full h-56 object-cover">
-            <?php endif; ?>
-            <div class="p-5 flex items-start justify-between gap-4">
-                <div class="flex-1">
-                    <div class="flex items-center gap-2 mb-1">
-                        <span class="<?= $n['publicado'] ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500' ?> text-xs font-medium px-2 py-0.5 rounded-full">
-                            <?= $n['publicado'] ? 'Publicado' : 'Borrador' ?>
-                        </span>
-                        <span class="text-xs text-slate-400"><?= date('d/m/Y H:i', strtotime($n['creado_en'])) ?></span>
+            <!-- Cabecera clicable -->
+            <div class="flex items-center gap-3 px-5 py-4">
+                <button type="button"
+                        onclick="toggleNoticia(<?= $i ?>)"
+                        class="flex-1 text-left flex items-center gap-3 min-w-0 hover:opacity-80 transition">
+                    <i id="ico-<?= $i ?>" class="fa-solid fa-chevron-down text-slate-400 text-xs shrink-0 transition-transform duration-200"></i>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="<?= $n['publicado'] ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500' ?> text-xs font-medium px-2 py-0.5 rounded-full shrink-0">
+                                <?= $n['publicado'] ? 'Publicado' : 'Borrador' ?>
+                            </span>
+                            <span class="font-semibold text-dark text-sm truncate"><?= htmlspecialchars($n['titulo']) ?></span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars($n['autor']) ?> · <?= date('d/m/Y H:i', strtotime($n['creado_en'])) ?></p>
                     </div>
-                    <h3 class="font-bold text-dark text-lg"><?= htmlspecialchars($n['titulo']) ?></h3>
-                    <p class="text-slate-500 text-sm mt-1 line-clamp-3"><?= htmlspecialchars($n['contenido']) ?></p>
-                </div>
-                <div class="flex flex-col gap-2 shrink-0">
+                </button>
+                <!-- Acciones siempre visibles -->
+                <div class="flex items-center gap-2 shrink-0">
                     <form method="POST">
                         <input type="hidden" name="action" value="toggle">
                         <input type="hidden" name="id"     value="<?= $n['id'] ?>">
-                        <button class="text-xs px-3 py-1.5 rounded-lg <?= $n['publicado'] ? 'bg-yellow-50 text-yellow-700 hover:bg-yellow-100' : 'bg-green-50 text-green-700 hover:bg-green-100' ?> transition w-full">
+                        <button class="text-xs px-3 py-1.5 rounded-lg <?= $n['publicado'] ? 'bg-yellow-50 text-yellow-700 hover:bg-yellow-100' : 'bg-green-50 text-green-700 hover:bg-green-100' ?> transition">
                             <?= $n['publicado'] ? 'Ocultar' : 'Publicar' ?>
                         </button>
                     </form>
                     <form method="POST" onsubmit="return confirm('¿Eliminar este comunicado?')">
                         <input type="hidden" name="action" value="eliminar">
                         <input type="hidden" name="id"     value="<?= $n['id'] ?>">
-                        <button class="text-xs px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition w-full">
+                        <button class="text-xs px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition">
                             Eliminar
                         </button>
                     </form>
                 </div>
             </div>
+            <!-- Cuerpo desplegable -->
+            <div id="body-<?= $i ?>" class="hidden border-t border-slate-100">
+                <?php if ($n['imagen_url']): ?>
+                <img src="<?= BASE_URL ?>uploads/<?= htmlspecialchars($n['imagen_url']) ?>"
+                     alt="Imagen del comunicado"
+                     class="w-full max-h-56 object-cover">
+                <?php endif; ?>
+                <div class="px-6 py-4 space-y-1">
+                    <?= renderContenidoNoticia($n['contenido']) ?>
+                </div>
+            </div>
         </div>
         <?php endforeach; ?>
-        <?php if (empty($noticias)): ?>
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">
-            <i class="fa-solid fa-newspaper text-slate-200 text-6xl mb-4"></i>
-            <p class="text-slate-500">Sin comunicados publicados.</p>
-        </div>
-        <?php endif; ?>
     </div>
+    <?php endif; ?>
+
+    <script>
+    function toggleNoticia(i) {
+        const body = document.getElementById('body-' + i);
+        const ico  = document.getElementById('ico-' + i);
+        const open = !body.classList.contains('hidden');
+        body.classList.toggle('hidden', open);
+        ico.style.transform = open ? '' : 'rotate(180deg)';
+    }
+    </script>
 </main>
 
 <!-- Modal nueva noticia -->

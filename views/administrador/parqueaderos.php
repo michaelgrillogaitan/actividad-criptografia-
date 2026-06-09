@@ -222,7 +222,7 @@ $pageTitle = 'Parqueaderos – Kabash Retail';
             </button>
             <?php else: ?>
             <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php"
-                  onsubmit="return confirm('¿Ejecutar sorteo de <?= $cfg['label'] ?>? Se asignarán los puestos libres aleatoriamente entre titulares elegibles.')">
+                  onsubmit="return confirm('¿Ejecutar nuevo sorteo de <?= $cfg['label'] ?>? Se liberarán TODAS las asignaciones actuales y se realizará un sorteo desde cero.')">
                 <input type="hidden" name="action" value="sortear">
                 <input type="hidden" name="tipo"   value="<?= $tipo ?>">
                 <button type="submit"
@@ -508,6 +508,11 @@ function seleccionarSpot(spot, el) {
                     ${sorteoTag}
                     ${fechaAsig ? `<span class="text-[10px] text-slate-400"><i class="fa-solid fa-calendar mr-1"></i>Desde ${fechaAsig}</span>` : ''}
                 </div>
+                ${spot.tipo_vehiculo !== 'ninguno' && !spot.placa ? `
+                <div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xs"></i>
+                    <p class="text-xs text-amber-700 font-medium">Sin placa registrada</p>
+                </div>` : ''}
                 <!-- Desasignar -->
                 <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php"
                       onsubmit="return confirm('¿Liberar este parqueadero?')" class="pt-1">

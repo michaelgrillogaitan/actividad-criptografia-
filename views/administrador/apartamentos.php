@@ -10,13 +10,15 @@ class ApartamentoModel extends BaseModel {
         $torres          = $this->query("SELECT * FROM torres ORDER BY nombre")->fetchAll();
         $tieneParqueadero = $this->columnaExiste('historial_propiedad', 'tipo_parqueadero');
         $tieneVehiculo    = $this->columnaExiste('usuarios', 'tipo_vehiculo');
+        $tienePlaca       = $this->columnaExiste('usuarios', 'placa_vehiculo');
         $vehiculoSql      = $tieneVehiculo ? ', u.tipo_vehiculo' : '';
+        $placaSql         = $tienePlaca    ? ', u.placa_vehiculo' : '';
         foreach ($torres as &$t) {
             if ($tieneParqueadero) {
                 $t['apartamentos'] = $this->query(
                     "SELECT a.*,
                             hp.usuario_id, hp.tipo_parqueadero,
-                            u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad{$vehiculoSql}
+                            u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad{$vehiculoSql}{$placaSql}
                      FROM apartamentos a
                      LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
                      LEFT JOIN usuarios u ON u.id = hp.usuario_id
@@ -26,7 +28,7 @@ class ApartamentoModel extends BaseModel {
                 )->fetchAll();
             } else {
                 $aptos = $this->query(
-                    "SELECT a.*, hp.usuario_id, u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad{$vehiculoSql}
+                    "SELECT a.*, hp.usuario_id, u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad{$vehiculoSql}{$placaSql}
                      FROM apartamentos a
                      LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
                      LEFT JOIN usuarios u ON u.id = hp.usuario_id
@@ -39,6 +41,9 @@ class ApartamentoModel extends BaseModel {
             }
             if (!$tieneVehiculo) {
                 foreach ($t['apartamentos'] as &$a) { $a['tipo_vehiculo'] = 'ninguno'; }
+            }
+            if (!$tienePlaca) {
+                foreach ($t['apartamentos'] as &$a) { $a['placa_vehiculo'] = null; }
             }
         }
         return $torres;
@@ -181,6 +186,7 @@ foreach ($torres as $torre) {
                 'telefono'     => $a['telefono']           ?? '',
                 'documento'    => $a['documento_identidad'] ?? '',
                 'tipo_vehiculo'=> $a['tipo_vehiculo']      ?? 'ninguno',
+                'placa'        => $a['placa_vehiculo']     ?? null,
             ] : null,
             'parqueadero'      => $a['tipo_parqueadero']   ?? 'ninguno',
             'spots_asignados'  => array_values($parqueaderosMap[$titId] ?? []),
@@ -508,10 +514,16 @@ function abrirDetalle(id) {
                         </div>
                     </div>
                 </div>
-                <div class="flex items-center gap-1 border-t border-slate-200 pt-2 mt-1">
+                <div class="flex items-center gap-1 border-t border-slate-200 pt-2 mt-1 flex-wrap">
                     <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wide">Vehículo:</span>
                     ${vBadge}
+                    ${d.titular.placa ? `<span class="bg-slate-100 text-slate-600 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full"><i class="fa-solid fa-hashtag mr-0.5 text-[8px]"></i>${escHtml(d.titular.placa)}</span>` : ''}
                 </div>
+                ${d.titular.tipo_vehiculo !== 'ninguno' && !d.titular.placa ? `
+                <div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xs"></i>
+                    <p class="text-xs text-amber-700 font-medium">Sin placa registrada</p>
+                </div>` : ''}
             </div>`;
     } else {
         titBloque.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado</p>`;

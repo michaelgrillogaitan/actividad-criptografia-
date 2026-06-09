@@ -166,6 +166,17 @@ class ParqueaderoModel extends BaseModel {
         if (!$this->tablaExiste('zonas_parqueadero') || !$this->columnaExiste('usuarios', 'tipo_vehiculo')) {
             return ['asignados' => [], 'sin_espacio' => [], 'tipo' => $tipo];
         }
+
+        // Liberar todas las asignaciones activas del tipo para empezar desde cero
+        $this->query(
+            "UPDATE asignaciones_parqueadero ap
+             JOIN parqueaderos p ON p.id = ap.parqueadero_id
+             JOIN zonas_parqueadero z ON z.id = p.zona_id
+             SET ap.fecha_fin = CURDATE()
+             WHERE ap.fecha_fin IS NULL AND z.tipo = ?",
+            [$tipo]
+        );
+
         $cond = $tipo === 'carro'
             ? "u.tipo_vehiculo IN ('carro','ambos')"
             : "u.tipo_vehiculo IN ('moto','ambos')";
@@ -185,16 +196,10 @@ class ParqueaderoModel extends BaseModel {
              LEFT JOIN torres t ON t.id = a.torre_id
              WHERE u.activo = 1 AND {$cond}
              AND NOT EXISTS (
-                 SELECT 1 FROM asignaciones_parqueadero ap
-                 JOIN parqueaderos p ON p.id = ap.parqueadero_id
-                 JOIN zonas_parqueadero z ON z.id = p.zona_id
-                 WHERE ap.usuario_id = u.id AND ap.fecha_fin IS NULL AND z.tipo = ?
-             )
-             AND NOT EXISTS (
                  SELECT 1 FROM facturas f
                  WHERE f.usuario_id = u.id AND f.estado = 'mora' AND f.status_archivado = 0
              )",
-            [$tipo]
+            []
         )->fetchAll();
 
         $libres = $this->query(
@@ -288,6 +293,13 @@ class ParqueaderoModel extends BaseModel {
         if (!in_array($tipo, $validos, true)) $tipo = 'ninguno';
         if ($this->columnaExiste('usuarios', 'tipo_vehiculo')) {
             $this->query("UPDATE usuarios SET tipo_vehiculo = ? WHERE id = ?", [$tipo, $usuarioId]);
+        }
+    }
+
+    public function actualizarPlacaVehiculo(int $usuarioId, ?string $placa): void {
+        if ($this->columnaExiste('usuarios', 'placa_vehiculo')) {
+            $valor = $placa ? strtoupper(trim($placa)) : null;
+            $this->query("UPDATE usuarios SET placa_vehiculo = ? WHERE id = ?", [$valor, $usuarioId]);
         }
     }
 }

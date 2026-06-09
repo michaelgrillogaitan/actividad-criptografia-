@@ -538,6 +538,11 @@ function abrirDetalleApto(id) {
                     ${t.placa ? `<span class="bg-slate-100 text-slate-600 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full"><i class="fa-solid fa-hashtag mr-0.5 text-[8px]"></i>${esc(t.placa)}</span>` : ''}
                     ${t.dia_cobro ? `<span class="ml-auto bg-primary/10 text-primary text-[10px] font-semibold px-2 py-0.5 rounded-full">Día ${t.dia_cobro}</span>` : ''}
                 </div>
+                ${t.tipo_vehiculo !== 'ninguno' && !t.placa ? `
+                <div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xs"></i>
+                    <p class="text-xs text-amber-700 font-medium">Sin placa registrada</p>
+                </div>` : ''}
             </div>`;
     } else {
         titEl.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado</p>`;

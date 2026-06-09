@@ -19,6 +19,10 @@ $pendientes= count(array_filter($facturas, fn($f) => $f['estado'] === 'pendiente
 $mora      = count(array_filter($facturas, fn($f) => $f['estado'] === 'mora'));
 $totalDeuda= array_sum(array_map(fn($f) => $f['estado'] !== 'pagado' ? $f['total'] : 0, $facturas));
 
+$usuarioActual   = $um->getById($_SESSION['usuario_id']);
+$sinPlaca        = ($usuarioActual['tipo_vehiculo'] ?? 'ninguno') !== 'ninguno'
+                   && empty($usuarioActual['placa_vehiculo']);
+
 $pageTitle = 'Mi Dashboard – Kabash Retail';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
@@ -48,6 +52,25 @@ $pageTitle = 'Mi Dashboard – Kabash Retail';
         <a href="mis_residentes.php"
            class="flex-shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold px-4 py-2 rounded-xl transition whitespace-nowrap">
             Registrar ahora
+        </a>
+    </div>
+    <?php endif; ?>
+
+    <!-- Advertencia: vehículo sin placa registrada -->
+    <?php if ($sinPlaca): ?>
+    <div class="bg-amber-50 border border-amber-300 rounded-2xl px-5 py-4 mb-6 flex items-start gap-4">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="fa-solid fa-triangle-exclamation text-amber-500 text-lg"></i>
+        </div>
+        <div class="flex-1">
+            <p class="font-bold text-amber-800 text-sm mb-0.5">Tienes un vehículo sin placa registrada</p>
+            <p class="text-xs text-amber-700 leading-relaxed">
+                Registra la placa de tu vehículo para que la administración pueda identificarlo en el parqueadero y los accesos del conjunto.
+            </p>
+        </div>
+        <a href="<?= BASE_URL ?>views/perfil.php"
+           class="flex-shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold px-4 py-2 rounded-xl transition whitespace-nowrap">
+            Registrar placa
         </a>
     </div>
     <?php endif; ?>
