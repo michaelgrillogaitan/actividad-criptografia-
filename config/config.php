@@ -16,6 +16,9 @@ define('BASE_URL',    'http://localhost/Kabash%20Retail_1/');
 define('ROOT_DIR',    __DIR__ . '/..');          // raíz del proyecto
 define('UPLOAD_DIR',  __DIR__ . '/../uploads/'); // destino de archivos subidos
 
+// ─── Clase Auth ───────────────────────────────────────────────────
+require_once __DIR__ . '/auth.php';
+
 // ─── Sesión ───────────────────────────────────────────────────────
 define('SESSION_LIFETIME', 3600); // 1 hora
 
