@@ -2,6 +2,7 @@
 -- KABASH RETAIL · Script de instalación completo
 -- Importar en phpMyAdmin sobre base de datos vacía o existente
 -- Motor: MySQL 5.7+ / MariaDB 10.3+
+-- Versión: 7 · incluye módulo Encuestas Masivas
 -- =============================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -19,6 +20,9 @@ USE kabash_retail;
 -- -------------------------------------------------------------
 -- LIMPIEZA (orden inverso por FK)
 -- -------------------------------------------------------------
+DROP TABLE IF EXISTS votos_encuesta;
+DROP TABLE IF EXISTS opciones_encuesta;
+DROP TABLE IF EXISTS encuestas;
 DROP TABLE IF EXISTS logs_auditoria;
 DROP TABLE IF EXISTS comentarios_ticket;
 DROP TABLE IF EXISTS tickets;
@@ -374,7 +378,44 @@ CREATE TABLE logs_auditoria (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -------------------------------------------------------------
--- 9. PROCEDIMIENTOS ALMACENADOS
+-- 9. ENCUESTAS MASIVAS
+-- -------------------------------------------------------------
+CREATE TABLE encuestas (
+    id           INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+    codigo       VARCHAR(20)   UNIQUE,
+    titulo       VARCHAR(255)  NOT NULL,
+    pregunta     TEXT          NOT NULL,
+    tipo         ENUM('opcion_multiple','si_no','calificacion') NOT NULL DEFAULT 'opcion_multiple',
+    estado       ENUM('activa','cerrada','programada')           NOT NULL DEFAULT 'activa',
+    destinatario ENUM('todo','torre')                            NOT NULL DEFAULT 'todo',
+    torre_id     INT UNSIGNED  NULL COMMENT 'NULL = todo el conjunto',
+    fecha_inicio DATE          NULL,
+    fecha_cierre DATE          NOT NULL,
+    creado_en    TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (torre_id) REFERENCES torres(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE opciones_encuesta (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    encuesta_id INT UNSIGNED NOT NULL,
+    texto       VARCHAR(255) NOT NULL,
+    FOREIGN KEY (encuesta_id) REFERENCES encuestas(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE votos_encuesta (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    encuesta_id INT UNSIGNED NOT NULL,
+    opcion_id   INT UNSIGNED NULL COMMENT 'NULL = texto libre o calificación',
+    usuario_id  INT UNSIGNED NOT NULL,
+    votado_en   TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY voto_unico (encuesta_id, usuario_id),
+    FOREIGN KEY (encuesta_id) REFERENCES encuestas(id) ON DELETE CASCADE,
+    FOREIGN KEY (opcion_id)   REFERENCES opciones_encuesta(id) ON DELETE SET NULL,
+    FOREIGN KEY (usuario_id)  REFERENCES usuarios(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -------------------------------------------------------------
+-- 10. PROCEDIMIENTOS ALMACENADOS
 -- -------------------------------------------------------------
 DELIMITER $$
 
@@ -410,7 +451,7 @@ END$$
 DELIMITER ;
 
 -- -------------------------------------------------------------
--- 10. USUARIO ADMINISTRADOR INICIAL
+-- 11. USUARIO ADMINISTRADOR INICIAL
 -- Correo:   admin@kabash.com
 -- Password: Admin@2025
 -- -------------------------------------------------------------

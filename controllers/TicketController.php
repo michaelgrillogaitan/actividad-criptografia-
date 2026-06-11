@@ -27,7 +27,7 @@ class TicketController {
             ];
 
             $this->tickets->crear($data);
-            $_SESSION['success'] = 'Ticket creado exitosamente.';
+            $_SESSION['success'] = 'Solicitud creada exitosamente.';
             header('Location: ' . BASE_URL . 'views/celador/mis_tickets.php');
             exit;
         }

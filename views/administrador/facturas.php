@@ -71,7 +71,7 @@ if (($autoAdmin + $autoParqueo) > 0 && empty($_SESSION['success'])) {
     $facturas = $db->query($sql)->fetchAll();
 }
 
-$pageTitle = 'Facturas – Kabash Retail';
+$pageTitle = 'Cartera y Financiero – Kabash Retail';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
 <?php include __DIR__ . '/../layouts/sidebar.php'; ?>
@@ -79,7 +79,7 @@ $pageTitle = 'Facturas – Kabash Retail';
 <main class="p-4 sm:p-6 min-h-screen">
     <div class="flex items-center justify-between mb-6">
         <div>
-            <h1 class="text-2xl font-bold text-dark">Facturas</h1>
+            <h1 class="text-2xl font-bold text-dark">Cartera y Financiero</h1>
             <p class="text-slate-500">Monitor global de cobros y morosidad.</p>
         </div>
         <button onclick="toggleModal('modalCrearFactura')"

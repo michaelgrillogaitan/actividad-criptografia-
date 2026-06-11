@@ -14,7 +14,7 @@ $categorias  = $tm->getCategorias('titular');
 $tickets     = $tm->getByUsuario($_SESSION['usuario_id'], $filtros);
 $ticketIds   = array_column($tickets, 'id');
 $comentarios = $tm->getComentariosPorTickets($ticketIds);
-$pageTitle = 'Mis Tickets – Kabash Retail';
+$pageTitle = 'Mis Solicitudes – Kabash Retail';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
 <?php include __DIR__ . '/../layouts/sidebar.php'; ?>
@@ -22,12 +22,12 @@ $pageTitle = 'Mis Tickets – Kabash Retail';
 <main class="p-6 min-h-screen">
     <div class="flex items-center justify-between mb-6">
         <div>
-            <h1 class="text-2xl font-bold text-dark">Mis Tickets</h1>
+            <h1 class="text-2xl font-bold text-dark">Mis Solicitudes</h1>
             <p class="text-slate-500">Seguimiento de tus reportes e incidencias.</p>
         </div>
         <a href="<?= BASE_URL ?>views/celador/crear_ticket.php"
            class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
-            <i class="fa-solid fa-plus"></i> Nuevo ticket
+            <i class="fa-solid fa-plus"></i> Nueva solicitud
         </a>
     </div>
 
@@ -74,7 +74,7 @@ $pageTitle = 'Mis Tickets – Kabash Retail';
     <?php if (empty($tickets)): ?>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">
         <i class="fa-solid fa-ticket text-slate-200 text-6xl mb-4"></i>
-        <p class="text-slate-500 font-medium">No tienes tickets registrados</p>
+        <p class="text-slate-500 font-medium">No tienes solicitudes registradas</p>
         <p class="text-slate-400 text-sm mb-5">Reporta una incidencia usando el botón de arriba.</p>
     </div>
     <?php else: ?>

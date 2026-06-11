@@ -157,7 +157,7 @@ $pageTitle = 'Panel Administrador – Kabash Retail';
                     <i class="fa-solid fa-ticket text-warning"></i>
                 </div>
                 <div>
-                    <p class="font-bold text-dark">Tickets abiertos</p>
+                    <p class="font-bold text-dark">Solicitudes abiertas</p>
                     <p class="text-xs text-slate-400">Reportes pendientes</p>
                 </div>
             </div>
@@ -253,7 +253,7 @@ $pageTitle = 'Panel Administrador – Kabash Retail';
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-5">
             <h3 class="font-bold text-dark text-lg">
-                <i class="fa-solid fa-ticket text-warning mr-2"></i>Tickets abiertos
+                <i class="fa-solid fa-ticket text-warning mr-2"></i>Solicitudes abiertas
                 <span class="ml-2 bg-warning/15 text-warning text-sm font-bold px-2.5 py-1 rounded-full"><?= count($tickets) ?></span>
             </h3>
             <button onclick="toggleModal('modalTickets')" class="text-slate-400 hover:text-slate-600">
@@ -279,12 +279,12 @@ $pageTitle = 'Panel Administrador – Kabash Retail';
             <?php if (empty($tickets)): ?>
             <div class="text-center py-8">
                 <i class="fa-solid fa-circle-check text-success text-3xl mb-2"></i>
-                <p class="text-slate-400 text-sm">Sin tickets abiertos</p>
+                <p class="text-slate-400 text-sm">Sin solicitudes abiertas</p>
             </div>
             <?php endif; ?>
         </div>
         <a href="tickets.php" class="mt-5 block text-center text-sm text-primary hover:underline border-t border-slate-100 pt-4">
-            Ver todos los tickets →
+            Ver todas las solicitudes →
         </a>
     </div>
 </div>

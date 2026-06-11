@@ -154,7 +154,7 @@ $pageTitle = 'Mi Dashboard – Kabash Retail';
         <!-- Últimos tickets -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="font-bold text-dark">Mis tickets</h2>
+                <h2 class="font-bold text-dark">Mis solicitudes</h2>
                 <a href="mis_tickets.php" class="text-primary text-sm hover:underline">Ver todos</a>
             </div>
             <div class="space-y-3">
@@ -178,7 +178,7 @@ $pageTitle = 'Mi Dashboard – Kabash Retail';
                 </div>
                 <?php endforeach; ?>
                 <?php if (empty($tickets)): ?>
-                <p class="text-slate-400 text-sm text-center py-4">No hay tickets registrados.</p>
+                <p class="text-slate-400 text-sm text-center py-4">No hay solicitudes registradas.</p>
                 <?php endif; ?>
             </div>
         </div>

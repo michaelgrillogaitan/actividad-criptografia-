@@ -8,7 +8,7 @@ $menus = [
     'titular' => [
         ['icon' => 'fa-gauge',        'label' => 'Dashboard',       'href' => $base . 'titular/dashboard.php'],
         ['icon' => 'fa-file-invoice', 'label' => 'Estado de Cuenta','href' => $base . 'titular/estado_cuenta.php'],
-        ['icon' => 'fa-ticket',       'label' => 'Mis Tickets',     'href' => $base . 'titular/mis_tickets.php'],
+        ['icon' => 'fa-ticket',       'label' => 'Mis Solicitudes', 'href' => $base . 'titular/mis_tickets.php'],
         ['icon' => 'fa-newspaper',    'label' => 'Noticias',        'href' => $base . 'titular/noticias.php'],
         ['icon' => 'fa-users',        'label' => 'Mis Residentes',  'href' => $base . 'titular/mis_residentes.php'],
     ],
@@ -17,8 +17,9 @@ $menus = [
         ['icon' => 'fa-users',              'label' => 'Usuarios',     'href' => $base . 'administrador/usuarios.php'],
         ['icon' => 'fa-building',           'label' => 'Apartamentos', 'href' => $base . 'administrador/apartamentos.php'],
         ['icon' => 'fa-square-parking',     'label' => 'Parqueaderos', 'href' => $base . 'administrador/parqueaderos.php'],
-        ['icon' => 'fa-file-invoice-dollar','label' => 'Facturas',     'href' => $base . 'administrador/facturas.php'],
-        ['icon' => 'fa-ticket',             'label' => 'Tickets',      'href' => $base . 'administrador/tickets.php'],
+        ['icon' => 'fa-file-invoice-dollar','label' => 'Cartera y Financiero', 'href' => $base . 'administrador/facturas.php'],
+        ['icon' => 'fa-ticket',             'label' => 'Solicitudes',         'href' => $base . 'administrador/tickets.php'],
+        ['icon' => 'fa-poll',               'label' => 'Encuestas',    'href' => $base . 'administrador/encuestas.php'],
         ['icon' => 'fa-newspaper',          'label' => 'Noticias',     'href' => $base . 'administrador/noticias.php'],
         ['icon' => 'fa-scroll',             'label' => 'Auditoría',    'href' => $base . 'administrador/auditoria.php'],
     ],
@@ -29,11 +30,11 @@ $menus = [
     ],
     'celador' => [
         ['icon' => 'fa-gauge',       'label' => 'Dashboard',   'href' => $base . 'celador/dashboard.php'],
-        ['icon' => 'fa-circle-plus', 'label' => 'Nuevo Ticket','href' => $base . 'celador/crear_ticket.php'],
-        ['icon' => 'fa-list-check',  'label' => 'Mis Tickets', 'href' => $base . 'celador/mis_tickets.php'],
+        ['icon' => 'fa-circle-plus', 'label' => 'Nueva Solicitud',  'href' => $base . 'celador/crear_ticket.php'],
+        ['icon' => 'fa-list-check',  'label' => 'Mis Solicitudes', 'href' => $base . 'celador/mis_tickets.php'],
     ],
     'convivencia' => [
-        ['icon' => 'fa-handshake',  'label' => 'Tickets asignados', 'href' => $base . 'convivencia/tickets.php'],
+        ['icon' => 'fa-handshake',  'label' => 'Solicitudes asignadas', 'href' => $base . 'convivencia/tickets.php'],
     ],
 ];
 

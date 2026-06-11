@@ -7,7 +7,7 @@ Auth::requerir(['celador', 'titular']);
 
 $tm         = new TicketModel();
 $categorias = $tm->getCategorias($_SESSION['usuario_rol'] ?? '');
-$pageTitle  = 'Nuevo Ticket – Kabash Retail';
+$pageTitle  = 'Nueva Solicitud – Kabash Retail';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
 <?php include __DIR__ . '/../layouts/sidebar.php'; ?>

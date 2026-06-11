@@ -14,15 +14,15 @@ $filtros = [
 $categorias     = $tm->getCategorias();
 $tickets        = $tm->getConvivencia($filtros);
 $comentariosMap = $tm->getComentariosPorTickets(array_column($tickets, 'id'));
-$pageTitle = 'Tickets – Convivencia';
+$pageTitle = 'Solicitudes – Convivencia';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
 <?php include __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
     <div class="mb-6">
-        <h1 class="text-2xl font-bold text-dark">Tickets asignados a Convivencia</h1>
-        <p class="text-slate-500">Tickets reenviados por el administrador para gestión de convivencia.</p>
+        <h1 class="text-2xl font-bold text-dark">Solicitudes asignadas a Convivencia</h1>
+        <p class="text-slate-500">Solicitudes reenviadas por el administrador para gestión de convivencia.</p>
     </div>
 
     <!-- Filtros -->
@@ -64,7 +64,7 @@ $pageTitle = 'Tickets – Convivencia';
         <a href="tickets.php" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
             Limpiar
         </a>
-        <span class="ml-auto text-sm text-slate-400"><?= count($tickets) ?> ticket(s)</span>
+        <span class="ml-auto text-sm text-slate-400"><?= count($tickets) ?> solicitud(es)</span>
     </form>
 
     <!-- Alertas -->
@@ -180,7 +180,7 @@ $pageTitle = 'Tickets – Convivencia';
 
                 <?php if (empty($grupo)): ?>
                 <div class="text-center py-6 text-slate-400 text-sm">
-                    <i class="fa-solid fa-inbox text-2xl mb-1 block"></i>Sin tickets
+                    <i class="fa-solid fa-inbox text-2xl mb-1 block"></i>Sin solicitudes
                 </div>
                 <?php endif; ?>
             </div>
