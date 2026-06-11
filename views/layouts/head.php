@@ -29,12 +29,16 @@
         .semaforo-rojo    { background-color: #ef4444; }
         .sidebar-link {
             display: flex; align-items: center; gap: 0.75rem;
-            padding: 0.75rem 1rem; border-radius: 0.75rem;
-            color: #ffffff; transition: all 0.2s;
-            text-decoration: none;
+            padding: 0.6rem 0.875rem; border-radius: 0.625rem;
+            color: #64748b; transition: all 0.18s;
+            text-decoration: none; font-size: 0.875rem;
+            border-left: 3px solid transparent;
         }
-        .sidebar-link:hover { background-color: rgba(255,255,255,0.1); color: #ffffff; }
-        .sidebar-link.active { background-color: rgba(56,182,255,0.2); color: #38b6ff; }
+        .sidebar-link:hover { background-color: rgba(255,255,255,0.55); color: #1e293b; }
+        .sidebar-link.active {
+            background-color: rgba(255,255,255,0.75); color: #38b6ff;
+            border-left-color: #38b6ff; font-weight: 600;
+        }
         main { padding-bottom: 1rem; }
     </style>
 </head>

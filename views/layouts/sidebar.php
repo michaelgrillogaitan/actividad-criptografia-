@@ -2,109 +2,141 @@
 $rol    = $_SESSION['usuario_rol']    ?? '';
 $nombre = $_SESSION['usuario_nombre'] ?? 'Usuario';
 
-// Rutas absolutas para que funcionen desde cualquier subdirectorio
 $base  = BASE_URL . 'views/';
 $menus = [
     'titular' => [
-        ['icon' => 'fa-gauge',        'label' => 'Dashboard',       'href' => $base . 'titular/dashboard.php'],
-        ['icon' => 'fa-file-invoice', 'label' => 'Estado de Cuenta','href' => $base . 'titular/estado_cuenta.php'],
-        ['icon' => 'fa-ticket',       'label' => 'Mis Solicitudes', 'href' => $base . 'titular/mis_tickets.php'],
-        ['icon' => 'fa-newspaper',    'label' => 'Noticias',        'href' => $base . 'titular/noticias.php'],
-        ['icon' => 'fa-users',        'label' => 'Mis Residentes',  'href' => $base . 'titular/mis_residentes.php'],
+        ['icon' => 'fa-house',          'label' => 'Inicio',          'href' => $base . 'titular/dashboard.php'],
+        ['icon' => 'fa-file-invoice',   'label' => 'Estado de Cuenta','href' => $base . 'titular/estado_cuenta.php'],
+        ['icon' => 'fa-ticket',         'label' => 'Mis Solicitudes', 'href' => $base . 'titular/mis_tickets.php'],
+        ['icon' => 'fa-newspaper',      'label' => 'Noticias',        'href' => $base . 'titular/noticias.php'],
+        ['icon' => 'fa-users',          'label' => 'Mis Residentes',  'href' => $base . 'titular/mis_residentes.php'],
     ],
     'administrador' => [
-        ['icon' => 'fa-gauge',              'label' => 'Dashboard',    'href' => $base . 'administrador/dashboard.php'],
-        ['icon' => 'fa-users',              'label' => 'Usuarios',     'href' => $base . 'administrador/usuarios.php'],
-        ['icon' => 'fa-building',           'label' => 'Apartamentos', 'href' => $base . 'administrador/apartamentos.php'],
-        ['icon' => 'fa-square-parking',     'label' => 'Parqueaderos', 'href' => $base . 'administrador/parqueaderos.php'],
-        ['icon' => 'fa-file-invoice-dollar','label' => 'Cartera y Financiero', 'href' => $base . 'administrador/facturas.php'],
-        ['icon' => 'fa-ticket',             'label' => 'Solicitudes',         'href' => $base . 'administrador/tickets.php'],
-        ['icon' => 'fa-poll',               'label' => 'Encuestas',    'href' => $base . 'administrador/encuestas.php'],
-        ['icon' => 'fa-newspaper',          'label' => 'Noticias',     'href' => $base . 'administrador/noticias.php'],
-        ['icon' => 'fa-scroll',             'label' => 'Auditoría',    'href' => $base . 'administrador/auditoria.php'],
+        ['icon' => 'fa-house',                'label' => 'Inicio',             'href' => $base . 'administrador/dashboard.php'],
+        ['icon' => 'fa-users',                'label' => 'Residentes',          'href' => $base . 'administrador/usuarios.php'],
+        ['icon' => 'fa-building',             'label' => 'Apartamentos',        'href' => $base . 'administrador/apartamentos.php'],
+        ['icon' => 'fa-square-parking',       'label' => 'Parqueaderos',        'href' => $base . 'administrador/parqueaderos.php'],
+        ['icon' => 'fa-file-invoice-dollar',  'label' => 'Cartera y Financiero',             'href' => $base . 'administrador/facturas.php'],
+        ['icon' => 'fa-ticket',               'label' => 'Solicitudes',         'href' => $base . 'administrador/tickets.php'],
+        ['icon' => 'fa-square-poll-vertical', 'label' => 'Encuestas',           'href' => $base . 'administrador/encuestas.php'],
+        ['icon' => 'fa-newspaper',            'label' => 'Noticias',            'href' => $base . 'administrador/noticias.php'],
+        ['icon' => 'fa-scroll',               'label' => 'Auditoría',           'href' => $base . 'administrador/auditoria.php'],
     ],
     'contador' => [
-        ['icon' => 'fa-gauge',       'label' => 'Dashboard', 'href' => $base . 'contador/dashboard.php'],
-        ['icon' => 'fa-chart-bar',   'label' => 'Reportes',  'href' => $base . 'contador/reporte.php'],
-        ['icon' => 'fa-file-export', 'label' => 'Exportar',  'href' => $base . 'contador/exportar.php'],
+        ['icon' => 'fa-house',       'label' => 'Inicio',   'href' => $base . 'contador/dashboard.php'],
+        ['icon' => 'fa-chart-bar',   'label' => 'Reportes', 'href' => $base . 'contador/reporte.php'],
+        ['icon' => 'fa-file-export', 'label' => 'Exportar', 'href' => $base . 'contador/exportar.php'],
     ],
     'celador' => [
-        ['icon' => 'fa-gauge',       'label' => 'Dashboard',   'href' => $base . 'celador/dashboard.php'],
-        ['icon' => 'fa-circle-plus', 'label' => 'Nueva Solicitud',  'href' => $base . 'celador/crear_ticket.php'],
+        ['icon' => 'fa-house',       'label' => 'Inicio',          'href' => $base . 'celador/dashboard.php'],
+        ['icon' => 'fa-circle-plus', 'label' => 'Nueva Solicitud', 'href' => $base . 'celador/crear_ticket.php'],
         ['icon' => 'fa-list-check',  'label' => 'Mis Solicitudes', 'href' => $base . 'celador/mis_tickets.php'],
     ],
     'convivencia' => [
-        ['icon' => 'fa-handshake',  'label' => 'Solicitudes asignadas', 'href' => $base . 'convivencia/tickets.php'],
+        ['icon' => 'fa-handshake', 'label' => 'Solicitudes asignadas', 'href' => $base . 'convivencia/tickets.php'],
     ],
 ];
 
 $links = $menus[$rol] ?? [];
 ?>
-<!-- ── Barra superior (solo móvil) ───────────────────────────── -->
-<div class="md:hidden fixed top-0 left-0 right-0 h-14 bg-dark z-50 flex items-center px-4 gap-3 shadow-lg">
+
+<!-- ── Barra superior móvil ──────────────────────────────── -->
+<div class="md:hidden fixed top-0 left-0 right-0 h-14 border-b border-slate-200 z-50 flex items-center px-4 gap-3 shadow-sm" style="background-color:#E3F0FC">
     <button id="hamburgerBtn"
-            class="text-white p-2 rounded-lg hover:bg-white/10 transition"
+            class="text-slate-600 p-2 rounded-lg hover:bg-slate-100 transition"
             aria-label="Abrir menú">
         <i class="fa-solid fa-bars text-lg"></i>
     </button>
     <div class="flex items-center gap-2">
-        <div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-            <i class="fa-solid fa-building text-white text-xs"></i>
-        </div>
-        <p class="text-white font-bold text-sm">Kabash Retail</p>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="30" height="30">
+            <rect width="32" height="32" rx="8" fill="#dbeafe"/>
+            <rect x="5" y="10" width="14" height="16" rx="1" fill="#1d4ed8"/>
+            <rect x="7" y="6"  width="10" height="6"  rx="1" fill="#1d4ed8"/>
+            <rect x="7"  y="13" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
+            <rect x="12" y="13" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
+            <rect x="7"  y="18" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
+            <rect x="12" y="18" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
+            <path d="M17 17 C18 10 28 9 27 17 C24 23 17 17 17 17Z" fill="#22c55e"/>
+        </svg>
+        <p class="text-dark font-bold text-sm">Kabash Retail</p>
     </div>
 </div>
 
-<!-- ── Overlay (cierra sidebar al tocar fuera) ───────────────── -->
+<!-- ── Overlay móvil ─────────────────────────────────────── -->
 <div id="sidebarOverlay"
-     class="fixed inset-0 bg-black/50 z-30 hidden"
+     class="fixed inset-0 bg-black/40 z-30 hidden"
      aria-hidden="true"></div>
 
+<!-- ── Sidebar ───────────────────────────────────────────── -->
 <aside id="sidebar"
-       class="fixed top-0 left-0 h-full w-64 bg-dark flex flex-col z-40 shadow-2xl
-              -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out">
+       class="fixed top-0 left-0 h-full w-64 border-r border-slate-200 flex flex-col z-40 shadow-sm
+              -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out"
+       style="background-color:#E3F0FC">
+
     <!-- Logo -->
-    <div class="flex items-center gap-3 px-6 py-6 border-b border-white/10">
-        <div class="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
-            <i class="fa-solid fa-building text-white text-sm"></i>
-        </div>
-        <div>
-            <p class="text-white font-bold text-sm leading-none">Kabash Retail</p>
-            <p class="text-slate-400 text-xs capitalize"><?= htmlspecialchars($rol) ?></p>
-        </div>
+    <div class="flex flex-col items-center pt-7 pb-5 px-5 border-b border-blue-200/60">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" class="mb-3">
+            <!-- Fondo redondeado celeste -->
+            <rect width="64" height="64" rx="16" fill="#dbeafe"/>
+            <!-- Cuerpo del edificio -->
+            <rect x="10" y="20" width="27" height="32" rx="2" fill="#1d4ed8"/>
+            <!-- Parte superior (piso extra) -->
+            <rect x="14" y="13" width="19" height="9" rx="1.5" fill="#1d4ed8"/>
+            <!-- Ventanas fila 1 -->
+            <rect x="14" y="24" width="7" height="6" rx="1" fill="white" fill-opacity="0.85"/>
+            <rect x="23" y="24" width="7" height="6" rx="1" fill="white" fill-opacity="0.85"/>
+            <!-- Ventanas fila 2 -->
+            <rect x="14" y="33" width="7" height="6" rx="1" fill="white" fill-opacity="0.85"/>
+            <rect x="23" y="33" width="7" height="6" rx="1" fill="white" fill-opacity="0.85"/>
+            <!-- Puerta -->
+            <rect x="18" y="42" width="9" height="10" rx="1" fill="white" fill-opacity="0.55"/>
+            <!-- Hoja verde -->
+            <path d="M33 34 C35 22 54 20 52 36 C47 46 33 34 33 34Z" fill="#22c55e"/>
+            <!-- Nervio de la hoja -->
+            <line x1="33" y1="34" x2="52" y2="36" stroke="#15803d" stroke-width="1.2" stroke-opacity="0.45"/>
+        </svg>
+        <p class="text-dark font-bold text-sm leading-none">Kabash Retail</p>
+        <p class="text-slate-400 text-xs mt-0.5 capitalize"><?= htmlspecialchars($rol) ?></p>
     </div>
 
     <!-- Navegación -->
-    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        <?php foreach ($links as $link): ?>
-            <?php $esActivo = str_ends_with($link['href'], basename($_SERVER['PHP_SELF'])); ?>
-            <a href="<?= htmlspecialchars($link['href']) ?>"
-               class="sidebar-link <?= $esActivo ? 'active' : '' ?>">
-                <i class="fa-solid <?= $link['icon'] ?> w-5 text-center"></i>
-                <span class="text-sm"><?= $link['label'] ?></span>
-            </a>
+    <nav class="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
+        <?php foreach ($links as $link):
+            $esActivo = str_ends_with($link['href'], basename($_SERVER['PHP_SELF']));
+        ?>
+        <a href="<?= htmlspecialchars($link['href']) ?>"
+           class="sidebar-link <?= $esActivo ? 'active' : '' ?>">
+            <i class="fa-solid <?= $link['icon'] ?> w-4 text-center text-[15px]"></i>
+            <span><?= $link['label'] ?></span>
+        </a>
         <?php endforeach; ?>
     </nav>
 
     <!-- Usuario + logout -->
-    <div class="px-4 py-4 border-t border-white/10">
-        <div class="flex items-center gap-3 mb-3">
-            <div class="w-8 h-8 rounded-full bg-primary/30 flex items-center justify-center">
+    <div class="px-4 py-4 border-t border-blue-200/60">
+        <div class="flex items-center gap-3 bg-white/60 rounded-xl px-3 py-2.5 mb-3">
+            <div class="w-8 h-8 rounded-full bg-primary/15 flex items-center justify-center flex-shrink-0">
                 <i class="fa-solid fa-user text-primary text-xs"></i>
             </div>
-            <p class="text-white text-sm font-medium truncate"><?= htmlspecialchars($nombre) ?></p>
+            <div class="min-w-0">
+                <p class="text-dark text-xs font-semibold truncate"><?= htmlspecialchars($nombre) ?></p>
+                <p class="text-slate-400 text-[11px] capitalize"><?= htmlspecialchars($rol) ?></p>
+            </div>
         </div>
-        <a href="<?= BASE_URL ?>views/perfil.php"
-           class="flex items-center gap-2 text-slate-400 hover:text-white text-sm transition-colors mb-2">
-            <i class="fa-solid fa-user-pen"></i> Mi Perfil
-        </a>
-        <a href="<?= BASE_URL ?>routes/logout.php"
-           class="flex items-center gap-2 text-slate-400 hover:text-red-400 text-sm transition-colors">
-            <i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión
-        </a>
+        <div class="flex gap-2">
+            <a href="<?= BASE_URL ?>views/perfil.php"
+               class="flex-1 flex items-center justify-center gap-1.5 text-slate-500 hover:text-dark hover:bg-slate-100 text-xs font-medium py-2 rounded-lg transition">
+                <i class="fa-solid fa-user-pen text-[11px]"></i> Perfil
+            </a>
+            <a href="<?= BASE_URL ?>routes/logout.php"
+               class="flex-1 flex items-center justify-center gap-1.5 text-slate-500 hover:text-danger hover:bg-red-50 text-xs font-medium py-2 rounded-lg transition">
+                <i class="fa-solid fa-right-from-bracket text-[11px]"></i> Salir
+            </a>
+        </div>
     </div>
 </aside>
-<div class="md:ml-64 pt-14 md:pt-0"><!-- Contenido principal desplazado -->
+
+<div class="md:ml-64 pt-14 md:pt-0"><!-- Contenido principal -->
 <script>
 (function () {
     var btn     = document.getElementById('hamburgerBtn');
