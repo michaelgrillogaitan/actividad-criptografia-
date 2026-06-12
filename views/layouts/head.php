@@ -19,7 +19,7 @@
     })();
     </script>
 
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com"></script><!-- NOSONAR: Play CDN dinámico, SRI no aplicable -->
     <script>
         tailwind.config = {
             darkMode: 'class',

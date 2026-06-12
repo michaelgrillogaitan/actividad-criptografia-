@@ -10,7 +10,7 @@ $ocultarFooter = true;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= Auth::generarCsrf() ?>">
     <title><?= htmlspecialchars($pageTitle) ?></title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com"></script><!-- NOSONAR: Play CDN dinámico, SRI no aplicable -->
     <script>
         tailwind.config = {
             theme: {
