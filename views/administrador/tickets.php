@@ -451,75 +451,6 @@ const BASE_URL  = '<?= addslashes(BASE_URL) ?>';
 const CSRF_NAME = '_csrf';
 const CSRF      = '<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>';
 
-// ── Pagination ─────────────────────────────────────────────────
-const allRows = Array.from(document.querySelectorAll('.ticket-row'));
-let   curPage = 1;
-
-function getPerPage() { return parseInt(document.getElementById('perPageSelect').value, 10); }
-
-function renderPage(page) {
-    const pp    = getPerPage();
-    const total = allRows.length;
-    const pages = Math.max(1, Math.ceil(total / pp));
-    curPage = Math.max(1, Math.min(page, pages));
-
-    const start = (curPage - 1) * pp;
-    const end   = Math.min(start + pp, total);
-
-    allRows.forEach((r, i) => { r.style.display = i >= start && i < end ? '' : 'none'; });
-
-    document.getElementById('showingCount').textContent = end - start;
-    document.getElementById('pageInfo').textContent     = `${start + 1}–${end}`;
-
-    buildNav(curPage, pages);
-}
-
-function buildNav(cur, total) {
-    const nav = document.getElementById('paginationNav');
-    nav.innerHTML = '';
-
-    const mkBtn = (label, target) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.innerHTML = label;
-        const isActive  = target === cur;
-        const disabled  = target === null;
-        b.className = [
-            'min-w-[32px] h-8 rounded-lg text-xs font-medium px-2 transition',
-            isActive  ? 'bg-primary text-white shadow-sm' :
-            disabled  ? 'text-slate-300 cursor-not-allowed' :
-                        'border border-slate-200 text-slate-600 hover:bg-slate-50'
-        ].join(' ');
-        if (!disabled && !isActive) b.onclick = () => renderPage(target);
-        return b;
-    };
-
-    nav.appendChild(mkBtn('‹', cur > 1 ? cur - 1 : null));
-
-    let pages = [];
-    if (total <= 7) {
-        for (let i = 1; i <= total; i++) pages.push(i);
-    } else {
-        pages = [1, 2, 3];
-        if (cur > 4) pages.push('…');
-        if (cur > 3 && cur < total - 2) pages.push(cur);
-        if (cur < total - 3) pages.push('…');
-        pages.push(total);
-    }
-    pages.forEach(p => {
-        if (p === '…') {
-            const s = document.createElement('span');
-            s.textContent = '...';
-            s.className = 'text-slate-400 text-xs px-1';
-            nav.appendChild(s);
-        } else {
-            nav.appendChild(mkBtn(p, p));
-        }
-    });
-
-    nav.appendChild(mkBtn('›', cur < total ? cur + 1 : null));
-}
-
 // ── Month picker ───────────────────────────────────────────────
 function cambiarMes(val) {
     if (!val) return;
@@ -718,7 +649,10 @@ function abrirDetalle(t, rowEl) {
 }
 
 // ── Init ───────────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => renderPage(1));
+document.addEventListener('DOMContentLoaded', () => {
+    allRows = Array.from(document.querySelectorAll('.ticket-row'));
+    renderPage(1);
+});
 </script>
 
 </div></body></html>
