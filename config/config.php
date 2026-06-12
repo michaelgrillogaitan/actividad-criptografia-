@@ -123,7 +123,7 @@ if (empty($_SESSION['_migrated_v4'])) {
              WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t'"
         )->fetchColumn();
 
-        if (!$__tbl('espacios_reserva'))
+        if (!$__tbl('espacios_reserva')) {
             $__pdo->exec("CREATE TABLE espacios_reserva (
                 id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 nombre      VARCHAR(100) NOT NULL,
@@ -131,8 +131,9 @@ if (empty($_SESSION['_migrated_v4'])) {
                 activo      TINYINT(1)   NOT NULL DEFAULT 1,
                 creado_en   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB");
+        }
 
-        if (!$__tbl('reservas'))
+        if (!$__tbl('reservas')) {
             $__pdo->exec("CREATE TABLE reservas (
                 id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 espacio_id    INT UNSIGNED NOT NULL,
@@ -145,6 +146,7 @@ if (empty($_SESSION['_migrated_v4'])) {
                 FOREIGN KEY (espacio_id) REFERENCES espacios_reserva(id) ON DELETE CASCADE,
                 FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
             ) ENGINE=InnoDB");
+        }
 
         unset($__pdo, $__tbl);
     } catch (Throwable $e) {
