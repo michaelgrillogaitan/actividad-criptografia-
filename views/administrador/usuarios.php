@@ -237,10 +237,6 @@ $editUser = $editId ? $um->getById($editId) : null;
 const roles       = <?= json_encode($roles) ?>;
 const apartamentos = <?= json_encode($apartamentos) ?>;
 
-function toggleModal(id) {
-    document.getElementById(id).classList.toggle('hidden');
-}
-
 function togglePlaca(select) {
     const form = select.closest('form');
     const placaField = form.querySelector('.placa-field');

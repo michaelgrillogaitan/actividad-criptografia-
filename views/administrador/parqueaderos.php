@@ -401,10 +401,6 @@ const titularesPorTipo = {
 let zonaActual = null;
 let spotSeleccionado = null;
 
-function toggleModal(id) {
-    document.getElementById(id).classList.toggle('hidden');
-}
-
 function cerrarModalZona() {
     document.getElementById('modalZona').classList.add('hidden');
     zonaActual = null;
@@ -550,10 +546,6 @@ function seleccionarSpot(spot, el) {
                 </button>
             </form>`;
     }
-}
-
-function escHtml(str) {
-    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
 function prevZona(input) {

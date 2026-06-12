@@ -469,11 +469,7 @@ class FacturaModel extends BaseModel {
         } catch (PDOException) { return null; }
     }
 
-    public function getTorres(): array {
-        try {
-            return $this->query("SELECT id, nombre FROM torres ORDER BY nombre")->fetchAll();
-        } catch (PDOException) { return []; }
-    }
+
 
     public function getApartamentosPorTorre(int $torreId): array {
         return $this->query(

@@ -21,12 +21,7 @@ $pageTitle  = 'Nueva Solicitud – Kabash Retail';
         <p class="text-slate-500 text-sm">Documenta el problema con el mayor detalle posible.</p>
     </div>
 
-    <?php if (!empty($_SESSION['error'])): ?>
-    <div class="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 mb-5 flex items-center gap-2">
-        <i class="fa-solid fa-circle-exclamation"></i>
-        <?= htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?>
-    </div>
-    <?php endif; ?>
+    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
 
     <form method="POST"
           action="<?= BASE_URL ?>routes/tickets.php"

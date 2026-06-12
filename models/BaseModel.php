@@ -26,6 +26,10 @@ abstract class BaseModel {
         return $cacheT[$tabla];
     }
 
+    public function getTorres(): array {
+        return $this->query("SELECT id, nombre FROM torres ORDER BY nombre")->fetchAll();
+    }
+
     public function columnaExiste(string $tabla, string $columna): bool {
         static $cache = [];
         $key = "$tabla.$columna";

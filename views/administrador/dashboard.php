@@ -493,13 +493,6 @@ const estadoBadge = {
     mora:     'bg-red-100 text-red-700',
 };
 
-function esc(s) {
-    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-function fmt(n) {
-    return '$' + parseFloat(n||0).toLocaleString('es-CO', {maximumFractionDigits:0});
-}
-
 function abrirDetalleApto(id) {
     const d = aptoMapDash[id];
     if (!d) return;
@@ -642,9 +635,6 @@ function abrirDetalleApto(id) {
     document.getElementById('modalDetalleApto').classList.remove('hidden');
 }
 
-function toggleModal(id) {
-    document.getElementById(id).classList.toggle('hidden');
-}
 ['modalMapaTorres','modalTickets','modalMorosidad'].forEach(id => {
     document.getElementById(id).addEventListener('click', e => {
         if (e.target === document.getElementById(id)) toggleModal(id);

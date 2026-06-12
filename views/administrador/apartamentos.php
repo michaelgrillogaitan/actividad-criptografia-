@@ -210,7 +210,7 @@ $pageTitle = 'Apartamentos – Kabash Retail';
             <h1 class="text-2xl font-bold text-dark">Torres y Apartamentos</h1>
             <p class="text-slate-500">Mapa físico del conjunto residencial.</p>
         </div>
-        <button onclick="toggleModal('modalTorre')"
+        <button onclick="toggleModal('modalTorre'); actualizarPreviewTorre()"
                 class="border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
             <i class="fa-solid fa-building-circle-arrow-right"></i> Nueva torre
         </button>
@@ -478,10 +478,6 @@ const estadoBadge = {
     mora:     'bg-red-100 text-red-700',
 };
 
-function fmt(n) {
-    return '$' + parseFloat(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
-}
-
 function abrirDetalle(id) {
     const d = aptoData[id];
     if (!d) return;
@@ -655,14 +651,6 @@ function actualizarPreviewEditarTorre() {
     preview.innerHTML = html;
 }
 
-function escHtml(str) {
-    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-function toggleModal(id) {
-    document.getElementById(id).classList.toggle('hidden');
-    if (id === 'modalTorre') actualizarPreviewTorre();
-}
 
 function actualizarPreviewTorre() {
     const pisos   = parseInt(document.getElementById('torre-pisos').value) || 0;
@@ -683,9 +671,8 @@ function actualizarPreviewTorre() {
 
 document.addEventListener('DOMContentLoaded', actualizarPreviewTorre);
 
-// Cierra modales al pulsar el backdrop
+// Cierra modalDetalle al pulsar fuera del contenido
 document.addEventListener('click', e => {
-    if (e.target.classList.contains('modal-backdrop')) toggleModal(e.target.id);
     if (e.target.id === 'modalDetalle') e.target.classList.add('hidden');
 });
 </script>

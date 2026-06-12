@@ -119,15 +119,7 @@ $pageTitle = 'Cartera y Finanzas – Kabash Retail';
         </button>
     </div>
 
-    <!-- Alertas -->
-    <?php foreach (['success' => 'green', 'error' => 'red'] as $key => $color): ?>
-    <?php if (!empty($_SESSION[$key])): ?>
-    <div class="bg-<?= $color ?>-50 border border-<?= $color ?>-200 text-<?= $color ?>-700 rounded-xl px-4 py-3 mb-5 flex items-center gap-2">
-        <i class="fa-solid fa-<?= $color === 'green' ? 'circle-check' : 'circle-exclamation' ?>"></i>
-        <?= htmlspecialchars($_SESSION[$key]); unset($_SESSION[$key]); ?>
-    </div>
-    <?php endif; ?>
-    <?php endforeach; ?>
+    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- ═══ KPI CARDS ═══ -->
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
@@ -986,9 +978,6 @@ $pageTitle = 'Cartera y Finanzas – Kabash Retail';
 const BASE_URL = '<?= addslashes(BASE_URL) ?>';
 
 // Modales
-function toggleModal(id) {
-    document.getElementById(id).classList.toggle('hidden');
-}
 ['modalCrearFactura','modalEditarFactura','modalEditarMulta','modalConfigFinanciera'].forEach(id => {
     document.getElementById(id).addEventListener('click', e => { if (e.target === document.getElementById(id)) toggleModal(id); });
 });

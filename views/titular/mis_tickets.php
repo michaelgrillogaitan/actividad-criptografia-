@@ -31,12 +31,7 @@ $pageTitle = 'Mis Solicitudes – Kabash Retail';
         </a>
     </div>
 
-    <?php if (!empty($_SESSION['success'])): ?>
-    <div class="bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 mb-5 flex items-center gap-2">
-        <i class="fa-solid fa-circle-check"></i>
-        <?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?>
-    </div>
-    <?php endif; ?>
+    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- Filtros -->
     <form method="GET" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-5 flex flex-wrap gap-3 items-end">

@@ -171,11 +171,7 @@ class EncuestaModel extends BaseModel {
         $this->query("UPDATE encuestas SET estado='cerrada' WHERE id=?", [$id]);
     }
 
-    public function getTorres(): array {
-        try {
-            return $this->query("SELECT id, nombre FROM torres ORDER BY nombre")->fetchAll();
-        } catch (PDOException) { return []; }
-    }
+
 
     public function getActivasParaTitular(int $usuarioId): array {
         return $this->query(

@@ -24,12 +24,7 @@ $pageTitle = 'Mis Reportes – Kabash Retail';
         </a>
     </div>
 
-    <?php if (!empty($_SESSION['success'])): ?>
-    <div class="bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 mb-4 flex items-center gap-2">
-        <i class="fa-solid fa-circle-check"></i>
-        <?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?>
-    </div>
-    <?php endif; ?>
+    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
 
     <?php if (empty($tickets)): ?>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">

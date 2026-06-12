@@ -46,10 +46,6 @@ class UsuarioModel extends BaseModel {
         return $rows;
     }
 
-    public function getTorres(): array {
-        return $this->query("SELECT id, nombre FROM torres ORDER BY nombre")->fetchAll();
-    }
-
     public function getApartamentos(): array {
         return $this->query(
             "SELECT a.id, a.torre_id, a.numero, t.nombre AS torre

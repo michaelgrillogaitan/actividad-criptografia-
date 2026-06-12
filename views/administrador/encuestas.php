@@ -64,21 +64,7 @@ $pageTitle = 'Encuestas Masivas – Kabash Retail';
 
 <main class="p-6 min-h-screen">
 
-    <!-- ── Alertas ── -->
-    <?php if (!empty($_SESSION['success'])): ?>
-    <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm flex items-center gap-2">
-        <i class="fa-solid fa-circle-check text-emerald-500"></i>
-        <?= htmlspecialchars($_SESSION['success']) ?>
-        <?php unset($_SESSION['success']); ?>
-    </div>
-    <?php endif; ?>
-    <?php if (!empty($_SESSION['error'])): ?>
-    <div class="mb-4 bg-red-50 border border-red-200 text-red-800 rounded-xl px-4 py-3 text-sm flex items-center gap-2">
-        <i class="fa-solid fa-triangle-exclamation text-red-500"></i>
-        <?= htmlspecialchars($_SESSION['error']) ?>
-        <?php unset($_SESSION['error']); ?>
-    </div>
-    <?php endif; ?>
+    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- ── Encabezado ── -->
     <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
