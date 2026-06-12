@@ -37,13 +37,16 @@ class ApartamentoModel extends BaseModel {
                     [$t['id']]
                 )->fetchAll();
                 foreach ($aptos as &$a) { $a['tipo_parqueadero'] = 'ninguno'; }
+                unset($a);
                 $t['apartamentos'] = $aptos;
             }
             if (!$tieneVehiculo) {
                 foreach ($t['apartamentos'] as &$a) { $a['tipo_vehiculo'] = 'ninguno'; }
+                unset($a);
             }
             if (!$tienePlaca) {
                 foreach ($t['apartamentos'] as &$a) { $a['placa_vehiculo'] = null; }
+                unset($a);
             }
         }
         return $torres;
@@ -266,17 +269,17 @@ $pageTitle = 'Apartamentos – Kabash Retail';
             <input type="hidden" name="action" value="crear_torre">
             <?= Auth::campoCsrf() ?>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la torre *</label>
-                <input type="text" name="nombre" required placeholder="Ej: Torre A"
+                <label for="torre-nombre" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la torre *</label>
+                <input type="text" name="nombre" id="torre-nombre" required placeholder="Ej: Torre A"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Número de pisos</label>
+                <label for="torre-pisos" class="block text-sm font-medium text-slate-700 mb-1.5">Número de pisos</label>
                 <input type="number" name="pisos" id="torre-pisos" min="1" max="50" value="5" oninput="actualizarPreviewTorre()"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Apartamentos por piso</label>
+                <label for="torre-aptos-piso" class="block text-sm font-medium text-slate-700 mb-1.5">Apartamentos por piso</label>
                 <input type="number" name="aptos_por_piso" id="torre-aptos-piso" min="0" max="20" value="4" oninput="actualizarPreviewTorre()"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <p class="text-xs text-slate-400 mt-1">Pon 0 si prefieres crear los apartamentos manualmente.</p>
@@ -331,7 +334,9 @@ $pageTitle = 'Apartamentos – Kabash Retail';
                     : 'bg-slate-50 border-slate-200 hover:bg-slate-100';
             ?>
             <div class="<?= $bg ?> border rounded-xl p-3 text-center cursor-pointer transition group"
-                 onclick="abrirDetalle(<?= $a['id'] ?>)">
+                 role="button" tabindex="0"
+                 onclick="abrirDetalle(<?= $a['id'] ?>)"
+                 onkeydown="if(event.key==='Enter'||event.key===' ')abrirDetalle(<?= $a['id'] ?>)">
                 <p class="font-bold text-dark text-sm leading-tight"><?= htmlspecialchars($a['numero']) ?></p>
                 <?php if ($tieneResidente): ?>
                 <p class="text-primary text-[10px] truncate mt-0.5" title="<?= htmlspecialchars($a['nombre'] . ' ' . $a['apellido']) ?>">
@@ -429,17 +434,17 @@ $pageTitle = 'Apartamentos – Kabash Retail';
             <input type="hidden" name="torre_id" id="editTorreId">
             <?= Auth::campoCsrf() ?>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la torre *</label>
+                <label for="editTorreNombre" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la torre *</label>
                 <input type="text" name="nombre" id="editTorreNombre" required
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Número de pisos</label>
+                <label for="editTorrePisos" class="block text-sm font-medium text-slate-700 mb-1.5">Número de pisos</label>
                 <input type="number" name="pisos" id="editTorrePisos" min="1" max="50" oninput="actualizarPreviewEditarTorre()"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Apartamentos por piso</label>
+                <label for="editTorreAptosPiso" class="block text-sm font-medium text-slate-700 mb-1.5">Apartamentos por piso</label>
                 <input type="number" name="aptos_por_piso" id="editTorreAptosPiso" min="0" max="20" value="0" oninput="actualizarPreviewEditarTorre()"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <p class="text-xs text-slate-400 mt-1">Solo se crearán los apartamentos que no existan aún. Pon 0 para no agregar ninguno.</p>
