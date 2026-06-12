@@ -375,6 +375,146 @@ class FacturaModel extends BaseModel {
         );
     }
 
+    public function getEstadisticasCartera(): array {
+        $total = (int)$this->query("SELECT COUNT(*) FROM apartamentos WHERE activo = 1")->fetchColumn();
+
+        // Apartamentos con al menos una factura en mora real
+        $enMora = (int)$this->query(
+            "SELECT COUNT(DISTINCT apartamento_id) FROM facturas
+             WHERE estado = 'mora' AND status_archivado = 0"
+        )->fetchColumn();
+
+        // Apartamentos con pendiente pero sin mora
+        $pendiente = (int)$this->query(
+            "SELECT COUNT(DISTINCT apartamento_id) FROM facturas f
+             WHERE estado = 'pendiente' AND status_archivado = 0
+               AND apartamento_id NOT IN (
+                   SELECT DISTINCT apartamento_id FROM facturas
+                   WHERE estado = 'mora' AND status_archivado = 0
+               )"
+        )->fetchColumn();
+
+        $conDeuda = min($enMora + $pendiente, $total);
+        return [
+            'total'      => $total,
+            'al_dia'     => max(0, $total - $conDeuda),
+            'en_mora'    => $enMora,
+            'pendiente'  => $pendiente,
+        ];
+    }
+
+    public function getRecaudadoMes(): float {
+        try {
+            return (float)$this->query(
+                "SELECT COALESCE(SUM(monto_pagado), 0) FROM pagos
+                 WHERE DATE_FORMAT(fecha_pago, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')"
+            )->fetchColumn();
+        } catch (PDOException) { return 0.0; }
+    }
+
+    public function getMoraTotal(): float {
+        return (float)$this->query(
+            "SELECT COALESCE(SUM(mora_acumulada), 0) FROM facturas
+             WHERE estado = 'mora' AND status_archivado = 0"
+        )->fetchColumn();
+    }
+
+    public function getMoraPromedio(): float {
+        return (float)$this->query(
+            "SELECT COALESCE(AVG(deuda), 0) FROM (
+                SELECT SUM(total) AS deuda FROM facturas
+                WHERE estado IN ('pendiente','mora') AND status_archivado = 0
+                GROUP BY apartamento_id
+             ) t"
+        )->fetchColumn();
+    }
+
+    public function getMayorDeuda(): ?array {
+        $r = $this->query(
+            "SELECT t.nombre AS torre, a.numero AS apto, SUM(f.total) AS deuda_total
+             FROM facturas f
+             JOIN apartamentos a ON a.id = f.apartamento_id
+             JOIN torres t ON t.id = a.torre_id
+             WHERE f.estado IN ('pendiente','mora') AND f.status_archivado = 0
+             GROUP BY f.apartamento_id, t.nombre, a.numero
+             ORDER BY deuda_total DESC LIMIT 1"
+        )->fetch();
+        return $r ?: null;
+    }
+
+    public function getTorreConMayorMora(): ?array {
+        $r = $this->query(
+            "SELECT t.nombre AS torre, COUNT(DISTINCT f.apartamento_id) AS cant_aptos
+             FROM facturas f
+             JOIN apartamentos a ON a.id = f.apartamento_id
+             JOIN torres t ON t.id = a.torre_id
+             WHERE f.estado = 'mora' AND f.status_archivado = 0
+             GROUP BY t.id, t.nombre
+             ORDER BY cant_aptos DESC LIMIT 1"
+        )->fetch();
+        return $r ?: null;
+    }
+
+    public function getUltimoPago(): ?array {
+        try {
+            $r = $this->query(
+                "SELECT p.fecha_pago, t.nombre AS torre, a.numero AS apto
+                 FROM pagos p
+                 JOIN facturas f ON f.id = p.factura_id
+                 JOIN apartamentos a ON a.id = f.apartamento_id
+                 JOIN torres t ON t.id = a.torre_id
+                 ORDER BY p.fecha_pago DESC LIMIT 1"
+            )->fetch();
+            return $r ?: null;
+        } catch (PDOException) { return null; }
+    }
+
+    public function getTorres(): array {
+        try {
+            return $this->query("SELECT id, nombre FROM torres ORDER BY nombre")->fetchAll();
+        } catch (PDOException) { return []; }
+    }
+
+    public function getApartamentosPorTorre(int $torreId): array {
+        return $this->query(
+            "SELECT a.id, a.numero FROM apartamentos a
+             WHERE a.torre_id = ? AND a.activo = 1
+             ORDER BY CAST(a.numero AS UNSIGNED), a.numero",
+            [$torreId]
+        )->fetchAll();
+    }
+
+    public function getResidentesPorAlcance(string $alcance, int $torreId = 0, int $aptoId = 0): array {
+        if ($alcance === 'todos') {
+            return $this->query(
+                "SELECT hp.usuario_id, hp.apartamento_id
+                 FROM historial_propiedad hp
+                 JOIN usuarios u ON u.id = hp.usuario_id AND u.activo = 1
+                 WHERE hp.fecha_fin IS NULL"
+            )->fetchAll();
+        }
+        if ($alcance === 'torre' && $torreId > 0) {
+            return $this->query(
+                "SELECT hp.usuario_id, hp.apartamento_id
+                 FROM historial_propiedad hp
+                 JOIN apartamentos a ON a.id = hp.apartamento_id AND a.torre_id = ?
+                 JOIN usuarios u ON u.id = hp.usuario_id AND u.activo = 1
+                 WHERE hp.fecha_fin IS NULL",
+                [$torreId]
+            )->fetchAll();
+        }
+        if ($alcance === 'apto' && $aptoId > 0) {
+            return $this->query(
+                "SELECT hp.usuario_id, hp.apartamento_id
+                 FROM historial_propiedad hp
+                 JOIN usuarios u ON u.id = hp.usuario_id AND u.activo = 1
+                 WHERE hp.fecha_fin IS NULL AND hp.apartamento_id = ?",
+                [$aptoId]
+            )->fetchAll();
+        }
+        return [];
+    }
+
     // Estadísticas para el contador
     public function getReporteFinanciero(string $desde, string $hasta): array {
         $sql = "SELECT cc.tipo, cc.nombre AS concepto,
@@ -388,5 +528,78 @@ class FacturaModel extends BaseModel {
                 GROUP BY cc.id
                 ORDER BY total_general DESC";
         return $this->query($sql, [$desde, $hasta])->fetchAll();
+    }
+
+    public function getReporteResumenPeriodo(string $desde, string $hasta): array {
+        $r = $this->query(
+            "SELECT
+                 COUNT(*)                                     AS total_facturas,
+                 SUM(f.total)                                 AS total_facturado,
+                 SUM(CASE WHEN f.estado='pagado'   THEN f.total ELSE 0 END) AS total_cobrado,
+                 SUM(CASE WHEN f.estado!='pagado'  THEN f.total ELSE 0 END) AS por_cobrar,
+                 SUM(f.mora_acumulada)                        AS mora_total,
+                 COUNT(CASE WHEN f.estado='pagado'   THEN 1 END) AS cant_pagadas,
+                 COUNT(CASE WHEN f.estado='pendiente'THEN 1 END) AS cant_pendientes,
+                 COUNT(CASE WHEN f.estado='mora'     THEN 1 END) AS cant_mora
+             FROM facturas f
+             WHERE f.periodo BETWEEN ? AND ? AND f.status_archivado = 0",
+            [$desde, $hasta]
+        )->fetch();
+        return $r ?: [];
+    }
+
+    public function getReportePorTorre(string $desde, string $hasta): array {
+        return $this->query(
+            "SELECT t.nombre AS torre,
+                    COUNT(DISTINCT a.id)                                      AS aptos,
+                    COUNT(f.id)                                                AS facturas,
+                    SUM(f.total)                                               AS total_facturado,
+                    SUM(CASE WHEN f.estado='pagado'   THEN f.total ELSE 0 END) AS cobrado,
+                    SUM(CASE WHEN f.estado!='pagado'  THEN f.total ELSE 0 END) AS por_cobrar,
+                    SUM(f.mora_acumulada)                                       AS mora
+             FROM torres t
+             JOIN apartamentos a  ON a.torre_id = t.id AND a.activo = 1
+             LEFT JOIN facturas f ON f.apartamento_id = a.id
+                                  AND f.periodo BETWEEN ? AND ?
+                                  AND f.status_archivado = 0
+             GROUP BY t.id
+             ORDER BY t.nombre",
+            [$desde, $hasta]
+        )->fetchAll();
+    }
+
+    public function getReporteMensual(int $anio): array {
+        return $this->query(
+            "SELECT DATE_FORMAT(f.periodo, '%Y-%m') AS mes,
+                    SUM(f.total)                     AS total,
+                    SUM(CASE WHEN f.estado='pagado'  THEN f.total ELSE 0 END) AS cobrado,
+                    SUM(f.mora_acumulada)             AS mora
+             FROM facturas f
+             WHERE YEAR(f.periodo) = ? AND f.status_archivado = 0
+             GROUP BY mes
+             ORDER BY mes",
+            [$anio]
+        )->fetchAll();
+    }
+
+    public function getFacturasDetallePeriodo(string $desde, string $hasta, string $estado = ''): array {
+        $sql = "SELECT f.id, f.periodo, f.fecha_limite, f.estado,
+                       f.monto_base, f.cargo_gestion, f.mora_acumulada, f.total,
+                       cc.nombre AS concepto, cc.tipo,
+                       u.nombre, u.apellido,
+                       t.nombre AS torre, a.numero AS apartamento
+                FROM facturas f
+                JOIN conceptos_cobro cc ON cc.id = f.concepto_id
+                JOIN usuarios u         ON u.id  = f.usuario_id
+                JOIN apartamentos a     ON a.id  = f.apartamento_id
+                JOIN torres t           ON t.id  = a.torre_id
+                WHERE f.periodo BETWEEN ? AND ? AND f.status_archivado = 0";
+        $params = [$desde, $hasta];
+        if ($estado && in_array($estado, ['pagado','pendiente','mora'], true)) {
+            $sql    .= " AND f.estado = ?";
+            $params[] = $estado;
+        }
+        $sql .= " ORDER BY f.periodo DESC, t.nombre, a.numero LIMIT 200";
+        return $this->query($sql, $params)->fetchAll();
     }
 }

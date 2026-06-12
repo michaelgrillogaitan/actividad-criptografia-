@@ -223,6 +223,101 @@ $pageTitle = 'Mi Perfil – Kabash Retail';
 
     </div>
 
+    <!-- ── Apariencia / Tema ───────────────────────────────────────────── -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mt-6">
+        <div class="flex items-center gap-3 mb-5">
+            <div class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center">
+                <i class="fa-solid fa-palette text-slate-500"></i>
+            </div>
+            <div>
+                <h2 class="font-semibold text-dark text-sm">Apariencia</h2>
+                <p class="text-xs text-slate-400">Elige el tema visual de la plataforma</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="temaGrid">
+
+            <!-- Claro -->
+            <button type="button" onclick="elegirTema('claro')" id="tema-claro"
+                    class="tema-btn flex flex-col items-center gap-3 border-2 rounded-2xl p-5 cursor-pointer transition text-left">
+                <!-- Preview -->
+                <div class="w-full rounded-xl overflow-hidden border border-slate-200" style="height:80px;background:#f8fafc">
+                    <div class="flex h-full">
+                        <div class="w-1/4 h-full" style="background:#E3F0FC"></div>
+                        <div class="flex-1 p-2 space-y-1.5">
+                            <div class="h-2.5 rounded-full" style="background:#38b6ff;width:60%"></div>
+                            <div class="h-2 rounded-full bg-slate-200 w-full"></div>
+                            <div class="h-2 rounded-full bg-slate-200" style="width:80%"></div>
+                            <div class="mt-2 h-6 rounded-lg" style="background:#38b6ff;width:50%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center w-full">
+                    <p class="text-sm font-bold text-dark">Claro</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Tema de día, fondo blanco</p>
+                </div>
+            </button>
+
+            <!-- Oscuro -->
+            <button type="button" onclick="elegirTema('oscuro')" id="tema-oscuro"
+                    class="tema-btn flex flex-col items-center gap-3 border-2 rounded-2xl p-5 cursor-pointer transition text-left">
+                <!-- Preview -->
+                <div class="w-full rounded-xl overflow-hidden border border-slate-700" style="height:80px;background:#0f172a">
+                    <div class="flex h-full">
+                        <div class="w-1/4 h-full" style="background:#111c2d"></div>
+                        <div class="flex-1 p-2 space-y-1.5">
+                            <div class="h-2.5 rounded-full" style="background:#38b6ff;width:60%"></div>
+                            <div class="h-2 rounded-full" style="background:#1e293b;width:100%"></div>
+                            <div class="h-2 rounded-full" style="background:#1e293b;width:80%"></div>
+                            <div class="mt-2 h-6 rounded-lg" style="background:#38b6ff;width:50%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center w-full">
+                    <p class="text-sm font-bold text-dark">Oscuro</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Tema nocturno, reduce fatiga visual</p>
+                </div>
+            </button>
+
+            <!-- Horario -->
+            <button type="button" onclick="elegirTema('horario')" id="tema-horario"
+                    class="tema-btn flex flex-col items-center gap-3 border-2 rounded-2xl p-5 cursor-pointer transition text-left">
+                <!-- Preview combinado -->
+                <div class="w-full rounded-xl overflow-hidden border border-slate-200" style="height:80px">
+                    <div class="flex h-full">
+                        <!-- Mitad día -->
+                        <div class="flex-1 flex" style="background:#f8fafc">
+                            <div class="w-1/3 h-full" style="background:#E3F0FC"></div>
+                            <div class="flex-1 p-1.5 space-y-1">
+                                <div class="h-2 rounded-full" style="background:#38b6ff;width:70%"></div>
+                                <div class="h-1.5 rounded-full bg-slate-200 w-full"></div>
+                                <div class="h-4 rounded-lg mt-1" style="background:#38b6ff;width:60%"></div>
+                            </div>
+                        </div>
+                        <!-- Divisor -->
+                        <div class="w-px" style="background:linear-gradient(to bottom,#94a3b8,#1e293b)"></div>
+                        <!-- Mitad noche -->
+                        <div class="flex-1 flex" style="background:#0f172a">
+                            <div class="w-1/3 h-full" style="background:#111c2d"></div>
+                            <div class="flex-1 p-1.5 space-y-1">
+                                <div class="h-2 rounded-full" style="background:#38b6ff;width:70%"></div>
+                                <div class="h-1.5 rounded-full" style="background:#1e293b;width:100%"></div>
+                                <div class="h-4 rounded-lg mt-1" style="background:#38b6ff;width:60%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center w-full">
+                    <p class="text-sm font-bold text-dark">Automático</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Claro 6am–6pm · Oscuro 6pm–6am</p>
+                </div>
+            </button>
+        </div>
+
+        <!-- Indicador del tema activo -->
+        <p class="text-xs text-slate-400 mt-4 text-center" id="temaIndicador"></p>
+    </div>
+
     <?php if (($_SESSION['usuario_rol'] ?? '') === 'titular'): ?>
     <?php $tipoVehiculo = $usuario['tipo_vehiculo'] ?? 'ninguno'; ?>
     <!-- Vehículo (solo titulares) -->
@@ -279,6 +374,50 @@ $pageTitle = 'Mi Perfil – Kabash Retail';
 </main>
 
 <script>
+// ── Selector de tema ────────────────────────────────────────────────────
+var TEMAS = {
+    claro:   { label: 'Tema Claro activo', border: 'border-primary', text: 'text-primary', bg: 'bg-primary/5' },
+    oscuro:  { label: 'Tema Oscuro activo', border: 'border-slate-600', text: 'text-slate-300', bg: 'bg-slate-800/10' },
+    horario: { label: 'Automático activo — cambia a las 6:00 am / 6:00 pm', border: 'border-indigo-400', text: 'text-indigo-500', bg: 'bg-indigo-50/40' },
+};
+
+function marcarTema(tema) {
+    document.querySelectorAll('.tema-btn').forEach(function(btn) {
+        btn.classList.remove('border-primary','border-slate-600','border-indigo-400',
+                            'bg-primary\/5','bg-slate-800\/10','bg-indigo-50\/40');
+        btn.classList.add('border-slate-200');
+    });
+    var btn = document.getElementById('tema-' + tema);
+    if (!btn) return;
+    btn.classList.remove('border-slate-200');
+    var cfg = TEMAS[tema];
+    btn.classList.add(cfg.border, cfg.bg);
+    var ind = document.getElementById('temaIndicador');
+    if (ind) ind.textContent = '✓ ' + cfg.label;
+}
+
+function elegirTema(tema) {
+    window.KabashTema.aplicar(tema);
+    marcarTema(tema);
+    // Si cambia de horario a otro, limpia el intervalo
+    if (tema !== 'horario' && window._temaInterval) {
+        clearInterval(window._temaInterval);
+        window._temaInterval = null;
+    }
+    if (tema === 'horario') {
+        if (window._temaInterval) clearInterval(window._temaInterval);
+        window._temaInterval = setInterval(function() {
+            window.KabashTema.aplicar('horario');
+        }, 60000);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    var tema = localStorage.getItem('kabash_tema') || 'claro';
+    marcarTema(tema);
+});
+
+// ── Vehículo ────────────────────────────────────────────────────────────
 function togglePlacaPerfil(tipo) {
     const field = document.getElementById('placaPerfilField');
     field.classList.toggle('hidden', tipo === 'ninguno');

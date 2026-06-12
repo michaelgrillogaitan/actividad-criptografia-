@@ -17,6 +17,7 @@ match ($action) {
     'actualizar_config_financiera' => $ctrl->actualizarConfigFinanciera(),
     'eliminar'            => $ctrl->eliminarFactura(),
     'crear'         => $ctrl->crearFactura(),
+    'crear_cobro'   => $ctrl->crearCobro(),
     'estado'        => $ctrl->estadoCuenta(),
     'reporte'       => $ctrl->reporte(),
     default         => header('Location: ' . BASE_URL),

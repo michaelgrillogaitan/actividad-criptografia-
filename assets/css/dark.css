@@ -1,0 +1,204 @@
+/* ═══════════════════════════════════════════════════════════
+   KABASH RETAIL – Tema Oscuro
+   Se activa con clase `dark` en <html>
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Variables ── */
+html.dark {
+    --bg-page:     #0f172a;
+    --bg-card:     #1e293b;
+    --bg-card-2:   #253044;
+    --bg-input:    #1a2840;
+    --bg-hover:    #243050;
+    --border:      #2d3f58;
+    --text-1:      #f1f5f9;
+    --text-2:      #94a3b8;
+    --text-3:      #64748b;
+    --sidebar-bg:  #111c2d;
+    --sidebar-link-hover: rgba(255,255,255,0.07);
+    --sidebar-link-active: rgba(56,182,255,0.15);
+}
+
+/* ── Base ── */
+html.dark body {
+    background-color: var(--bg-page) !important;
+    color: var(--text-1) !important;
+}
+
+/* ── Backgrounds comunes ── */
+html.dark .bg-white,
+html.dark [class*="bg-white"] {
+    background-color: var(--bg-card) !important;
+}
+html.dark .bg-slate-50,
+html.dark [class*="bg-slate-50"] {
+    background-color: var(--bg-page) !important;
+}
+html.dark .bg-slate-100,
+html.dark [class*="bg-slate-100"] {
+    background-color: var(--bg-card-2) !important;
+}
+html.dark .bg-slate-200,
+html.dark [class*="bg-slate-200"] {
+    background-color: #2d3f58 !important;
+}
+
+/* ── Sidebar ── */
+html.dark aside#sidebar {
+    background-color: var(--sidebar-bg) !important;
+    border-color: #1d2e45 !important;
+}
+html.dark .sidebar-link {
+    color: #94a3b8 !important;
+}
+html.dark .sidebar-link:hover {
+    background-color: var(--sidebar-link-hover) !important;
+    color: #f1f5f9 !important;
+}
+html.dark .sidebar-link.active {
+    background-color: var(--sidebar-link-active) !important;
+    color: #38b6ff !important;
+    border-left-color: #38b6ff !important;
+}
+/* Barra móvil */
+html.dark [style*="background-color:#E3F0FC"] {
+    background-color: var(--sidebar-bg) !important;
+}
+/* Usuario en sidebar */
+html.dark aside .bg-white\/60 {
+    background-color: rgba(255,255,255,0.06) !important;
+}
+
+/* ── Bordes ── */
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark [class*="border-slate-100"],
+html.dark [class*="border-slate-200"] {
+    border-color: var(--border) !important;
+}
+html.dark .border-blue-200\/60 {
+    border-color: rgba(30,50,80,0.8) !important;
+}
+
+/* ── Texto ── */
+html.dark .text-dark,
+html.dark .text-slate-800,
+html.dark .text-slate-900 {
+    color: var(--text-1) !important;
+}
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+    color: #cbd5e1 !important;
+}
+html.dark .text-slate-500 {
+    color: #94a3b8 !important;
+}
+html.dark .text-slate-400 {
+    color: #64748b !important;
+}
+html.dark .text-slate-300 {
+    color: #475569 !important;
+}
+
+/* ── Inputs y selects ── */
+html.dark input[type="text"],
+html.dark input[type="email"],
+html.dark input[type="password"],
+html.dark input[type="number"],
+html.dark input[type="date"],
+html.dark input[type="month"],
+html.dark input[type="tel"],
+html.dark input[type="time"],
+html.dark select,
+html.dark textarea {
+    background-color: var(--bg-input) !important;
+    border-color: var(--border) !important;
+    color: var(--text-1) !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+    color: #475569 !important;
+}
+html.dark select option {
+    background-color: #1e293b;
+    color: #f1f5f9;
+}
+
+/* ── Tablas ── */
+html.dark table thead,
+html.dark thead {
+    background-color: var(--bg-card-2) !important;
+}
+html.dark tbody tr:hover,
+html.dark .hover\:bg-slate-50:hover {
+    background-color: var(--bg-hover) !important;
+}
+html.dark .divide-slate-50 > :not(:first-child),
+html.dark .divide-y > :not(:first-child) {
+    border-color: #1d2e45 !important;
+}
+html.dark tfoot tr {
+    background-color: var(--bg-card-2) !important;
+    border-color: var(--border) !important;
+}
+
+/* ── Sombras ── */
+html.dark .shadow-sm,
+html.dark .shadow {
+    box-shadow: 0 1px 3px rgba(0,0,0,0.4) !important;
+}
+html.dark .shadow-lg,
+html.dark .shadow-2xl {
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5) !important;
+}
+
+/* ── Cards de colores (KPIs, gradients) ── */
+/* Gradients primarios se mantienen igual */
+/* Cards neutras */
+html.dark .bg-blue-50   { background-color: rgba(56,182,255,0.1) !important; }
+html.dark .bg-green-50  { background-color: rgba(59,193,85,0.1)  !important; }
+html.dark .bg-red-50    { background-color: rgba(239,68,68,0.1)  !important; }
+html.dark .bg-yellow-50 { background-color: rgba(245,158,11,0.1) !important; }
+html.dark .bg-indigo-50 { background-color: rgba(99,102,241,0.1) !important; }
+html.dark .bg-orange-50 { background-color: rgba(249,115,22,0.1) !important; }
+html.dark .bg-warning\/10 { background-color: rgba(245,158,11,0.1) !important; }
+html.dark .bg-primary\/10 { background-color: rgba(56,182,255,0.1) !important; }
+html.dark .bg-success\/10 { background-color: rgba(59,193,85,0.1)  !important; }
+html.dark .bg-danger\/10  { background-color: rgba(239,68,68,0.1)  !important; }
+
+/* ── Tags/badges ── */
+html.dark .bg-green-100  { background-color: rgba(59,193,85,0.15)  !important; }
+html.dark .bg-red-100    { background-color: rgba(239,68,68,0.15)  !important; }
+html.dark .bg-yellow-100 { background-color: rgba(245,158,11,0.15) !important; }
+
+/* ── Modales ── */
+html.dark [id^="modal"] .bg-white {
+    background-color: var(--bg-card) !important;
+}
+
+/* ── Details/summary ── */
+html.dark details summary:hover {
+    background-color: var(--bg-hover) !important;
+}
+
+/* ── Scrollbar ── */
+html.dark ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+html.dark ::-webkit-scrollbar-track {
+    background: var(--bg-page);
+}
+html.dark ::-webkit-scrollbar-thumb {
+    background: #2d3f58;
+    border-radius: 3px;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #38b6ff;
+}
+
+/* ── Transición suave al cambiar tema ── */
+html.dark *,
+html.transitioning * {
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.15s ease !important;
+}

@@ -328,6 +328,67 @@ class FacturaController {
     }
 
 
+    public function crearCobro(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        Auth::verificarCsrf();
+
+        $conceptoId  = (int)(filter_input(INPUT_POST, 'concepto_id',    FILTER_SANITIZE_NUMBER_INT) ?? 0);
+        $alcance     = filter_input(INPUT_POST, 'alcance',              FILTER_SANITIZE_SPECIAL_CHARS) ?? 'apto';
+        $torreId     = (int)(filter_input(INPUT_POST, 'torre_id',       FILTER_SANITIZE_NUMBER_INT) ?? 0);
+        $aptoId      = (int)(filter_input(INPUT_POST, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT) ?? 0);
+        $usuarioId   = (int)(filter_input(INPUT_POST, 'usuario_id',     FILTER_SANITIZE_NUMBER_INT) ?? 0);
+        $monto       = (float)(filter_input(INPUT_POST, 'monto_base',   FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION) ?? 0);
+        $fechaLimite = filter_input(INPUT_POST, 'fecha_limite',         FILTER_SANITIZE_SPECIAL_CHARS) ?? date('Y-m-t');
+        $periodo     = date('Y-m-01');
+
+        if (!$conceptoId || $monto <= 0 || !$fechaLimite) {
+            $_SESSION['error'] = 'Completa los campos obligatorios del cobro.';
+            header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+            exit;
+        }
+
+        if (!in_array($alcance, ['todos','torre','apto'], true)) $alcance = 'apto';
+
+        if ($alcance === 'apto') {
+            if (!$usuarioId || !$aptoId) {
+                $_SESSION['error'] = 'Selecciona un residente y apartamento.';
+                header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+                exit;
+            }
+            $residentes = [['usuario_id' => $usuarioId, 'apartamento_id' => $aptoId]];
+        } else {
+            $residentes = $this->facturas->getResidentesPorAlcance($alcance, $torreId, $aptoId);
+        }
+
+        if (empty($residentes)) {
+            $_SESSION['error'] = 'No se encontraron residentes para el alcance seleccionado.';
+            header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+            exit;
+        }
+
+        $count = 0;
+        foreach ($residentes as $res) {
+            try {
+                $nId = $this->facturas->crear([
+                    'usuario_id'     => $res['usuario_id'],
+                    'apartamento_id' => $res['apartamento_id'],
+                    'concepto_id'    => $conceptoId,
+                    'periodo'        => $periodo,
+                    'monto_base'     => $monto,
+                    'cargo_gestion'  => 1000,
+                    'fecha_limite'   => $fechaLimite,
+                ]);
+                $this->auditoria->registrar($_SESSION['usuario_id'], 'crear_cobro', 'facturas', $nId, null, $monto);
+                $count++;
+            } catch (PDOException) {}
+        }
+
+        $_SESSION['success'] = "Cobro creado para {$count} residente(s) correctamente.";
+        header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+        exit;
+    }
+
     // Reporte para el contador
     public function reporte(): void {
         Auth::requerir('contador');

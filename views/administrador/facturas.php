@@ -7,84 +7,115 @@ require_once __DIR__ . '/../../models/AuditoriaModel.php';
 
 Auth::requerir('administrador');
 
-$fm      = new FacturaModel();
+$fm        = new FacturaModel();
 $fm->actualizarMora();
-$um      = new UsuarioModel();
+$um        = new UsuarioModel();
 $auditoria = new AuditoriaModel();
+
+// Stats cartera
+$cartera     = $fm->getEstadisticasCartera();
+$recaudado   = $fm->getRecaudadoMes();
+$moraTotal   = $fm->getMoraTotal();
+$moraPromedio= $fm->getMoraPromedio();
+$mayorDeuda  = $fm->getMayorDeuda();
+$torreMora   = $fm->getTorreConMayorMora();
+$ultimoPago  = $fm->getUltimoPago();
+$torres      = $fm->getTorres();
+
+// Semáforo de facturas
 $resumen = $fm->getResumenGlobal();
-
-$residentes  = $um->getResidentes();
-$apartamentos = $um->getApartamentos();
-$conceptos   = $fm->getConceptosFacturables();
-
-$stats  = ['pagado' => 0, 'pendiente' => 0, 'mora' => 0];
-$montos = ['pagado' => 0, 'pendiente' => 0, 'mora' => 0];
+$stats   = ['pagado' => 0, 'pendiente' => 0, 'mora' => 0];
+$montos  = ['pagado' => 0, 'pendiente' => 0, 'mora' => 0];
 foreach ($resumen as $r) {
     $stats[$r['estado']]  = $r['total'];
     $montos[$r['estado']] = $r['monto_total'];
 }
 
-$db      = Database::getConnection();
-$filtro  = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
-$estados = ['pagado', 'pendiente', 'mora'];
-$sql     = "SELECT f.*, cc.nombre AS concepto, u.nombre, u.apellido,
-                   t.nombre AS torre, a.numero AS apartamento
-            FROM facturas f
-            JOIN conceptos_cobro cc ON cc.id = f.concepto_id
-            JOIN usuarios u         ON u.id  = f.usuario_id
-            JOIN apartamentos a     ON a.id  = f.apartamento_id
-            JOIN torres t           ON t.id  = a.torre_id
-            WHERE f.status_archivado = 0";
-$params  = [];
-if ($filtro && in_array($filtro, $estados, true)) {
-    $sql    .= " AND f.estado = ?";
-    $params[] = $filtro;
-}
-$sql     .= " ORDER BY f.creado_en DESC LIMIT 100";
-$stmt     = $db->prepare($sql);
-$stmt->execute($params);
-$facturas = $stmt->fetchAll();
+// Parámetros financieros
+$cargoAdmin      = $fm->getParametro('cargo_administracion');
+$tarifaCarro     = $fm->getParametro('cargo_parqueadero_carro');
+$tarifaMoto      = $fm->getParametro('cargo_parqueadero_moto');
+$tarifaAmbos     = $fm->getParametro('cargo_parqueadero_ambos');
+$tasaInteresMora = $fm->getParametro('tasa_interes_mora');
+$topeLegal       = $fm->getParametro('tope_legal_mora');
+$diasPago        = (int)($fm->getParametro('dias_pago') ?: 30);
+$diasDescuento   = (int)$fm->getParametro('dias_descuento_puntual');
+$montoDescuento  = $fm->getParametro('descuento_puntual');
 
-$tasaInteresMora   = $fm->getParametro('tasa_interes_mora');
-$topeLegal         = $fm->getParametro('tope_legal_mora');
-$tarifaCarro       = $fm->getParametro('cargo_parqueadero_carro');
-$tarifaMoto        = $fm->getParametro('cargo_parqueadero_moto');
-$tarifaAmbos       = $fm->getParametro('cargo_parqueadero_ambos');
-$cargoAdmin          = $fm->getParametro('cargo_administracion');
-$diasPago            = (int) ($fm->getParametro('dias_pago') ?: 30);
-$diasDescuento       = (int) $fm->getParametro('dias_descuento_puntual');
-$montoDescuento      = $fm->getParametro('descuento_puntual');
-
-// Generación automática según día de cobro de cada titular
+// Generación automática
 try { $autoAdmin   = $fm->generarMesAutomatico();        } catch (PDOException) { $autoAdmin   = 0; }
 try { $autoParqueo = $fm->generarParqueaderoAutomatico(); } catch (PDOException) { $autoParqueo = 0; }
-if ($autoAdmin   > 0) $auditoria->registrar(null, 'cobro_automatico_administracion', 'facturas', null, null, (float)$autoAdmin);
-if ($autoParqueo > 0) $auditoria->registrar(null, 'cobro_automatico_parqueadero',    'facturas', null, null, (float)$autoParqueo);
-if (($autoAdmin + $autoParqueo) > 0 && empty($_SESSION['success'])) {
+if ($autoAdmin + $autoParqueo > 0 && empty($_SESSION['success'])) {
     $partes = [];
     if ($autoAdmin   > 0) $partes[] = "{$autoAdmin} factura(s) de administración";
     if ($autoParqueo > 0) $partes[] = "{$autoParqueo} cobro(s) de parqueadero";
     $_SESSION['success'] = 'Generación automática (' . date('d/m/Y') . '): ' . implode(' y ', $partes) . '.';
-    $resumen = $fm->getResumenGlobal();
-    foreach (['pagado','pendiente','mora'] as $e) { $stats[$e] = 0; $montos[$e] = 0; }
-    foreach ($resumen as $r) { $stats[$r['estado']] = $r['total']; $montos[$r['estado']] = $r['monto_total']; }
-    $facturas = $db->query($sql)->fetchAll();
+    $cartera   = $fm->getEstadisticasCartera();
+    $recaudado = $fm->getRecaudadoMes();
+    $moraTotal = $fm->getMoraTotal();
 }
 
-$pageTitle = 'Cartera y Financiero – Kabash Retail';
+// Datos para formularios
+$residentes   = $um->getResidentes();
+$apartamentos = $um->getApartamentos();
+$conceptos    = $fm->getConceptosFacturables();
+$tiposMulta   = array_values(array_filter($conceptos, fn($c) => $c['tipo'] === 'multa'));
+$todosConceptos = array_merge(
+    $conceptos,
+    $fm->getConceptosFacturables() // ya incluye multas y parqueadero
+);
+
+// Tabla de facturas
+$db     = Database::getConnection();
+$filtro = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
+$sql    = "SELECT f.*, cc.nombre AS concepto, u.nombre, u.apellido,
+                  t.nombre AS torre, a.numero AS apartamento
+           FROM facturas f
+           JOIN conceptos_cobro cc ON cc.id = f.concepto_id
+           JOIN usuarios u         ON u.id  = f.usuario_id
+           JOIN apartamentos a     ON a.id  = f.apartamento_id
+           JOIN torres t           ON t.id  = a.torre_id
+           WHERE f.status_archivado = 0";
+$params = [];
+if ($filtro && in_array($filtro, ['pagado','pendiente','mora'], true)) {
+    $sql    .= " AND f.estado = ?";
+    $params[] = $filtro;
+}
+$sql    .= " ORDER BY f.creado_en DESC LIMIT 100";
+$stmt    = $db->prepare($sql);
+$stmt->execute($params);
+$facturas = $stmt->fetchAll();
+
+// SVG donut (3 segmentos: al día, pendiente, mora)
+$circum       = round(2 * M_PI * 54, 2);
+$alDiaPct     = $cartera['total'] > 0 ? $cartera['al_dia']    / $cartera['total'] : 0;
+$pendientePct = $cartera['total'] > 0 ? $cartera['pendiente'] / $cartera['total'] : 0;
+$enMoraPct    = $cartera['total'] > 0 ? $cartera['en_mora']   / $cartera['total'] : 0;
+$alDiaLen     = round($alDiaPct     * $circum, 2);
+$pendienteLen = round($pendientePct * $circum, 2);
+$enMoraLen    = round($enMoraPct    * $circum, 2);
+$alDiaDeg     = round($alDiaPct     * 360, 2);
+$pendienteDeg = round($pendientePct * 360, 2);
+
+$csrfToken = Auth::generarCsrf();
+$tipoLabel = ['administracion' => 'Administración', 'multa' => 'Multa', 'parqueadero' => 'Parqueadero'];
+
+$pageTitle = 'Cartera y Finanzas – Kabash Retail';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
 <?php include __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-4 sm:p-6 min-h-screen">
-    <div class="flex items-center justify-between mb-6">
+
+    <!-- ═══ HEADER ═══ -->
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
-            <h1 class="text-2xl font-bold text-dark">Cartera y Financiero</h1>
-            <p class="text-slate-500">Monitor global de cobros y morosidad.</p>
+            <h1 class="text-2xl font-bold text-dark">Cartera y Finanzas</h1>
+            <p class="text-slate-500 text-sm mt-0.5">Control de recaudos, morosidad y reportes financieros del conjunto residencial</p>
         </div>
-        <button onclick="toggleModal('modalCrearFactura')"
-                class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
-            <i class="fa-solid fa-file-circle-plus"></i> Nueva factura
+        <button onclick="toggleModal('modalConfigFinanciera')"
+                class="bg-primary hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition shadow-lg shadow-primary/30 flex items-center gap-2">
+            <i class="fa-solid fa-sliders"></i> Configuración financiera
         </button>
     </div>
 
@@ -98,42 +129,426 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
     <?php endif; ?>
     <?php endforeach; ?>
 
-    <!-- KPIs semáforo -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <?php
-        $kpis = [
-            'pagado'    => ['label' => 'Pagados',    'icon' => 'fa-circle-check',         'bg' => 'bg-success/10', 'text' => 'text-success'],
-            'pendiente' => ['label' => 'Pendientes', 'icon' => 'fa-clock',                'bg' => 'bg-warning/10', 'text' => 'text-warning'],
-            'mora'      => ['label' => 'En mora',    'icon' => 'fa-triangle-exclamation', 'bg' => 'bg-danger/10',  'text' => 'text-danger'],
-        ];
-        foreach ($kpis as $est => $k):
-        ?>
-        <a href="?estado=<?= $est ?>"
-           class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 hover:shadow-md transition flex items-center gap-4">
-            <div class="w-12 h-12 rounded-xl <?= $k['bg'] ?> flex items-center justify-center">
-                <i class="fa-solid <?= $k['icon'] ?> <?= $k['text'] ?> text-xl"></i>
+    <!-- ═══ KPI CARDS ═══ -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+        <!-- Al día -->
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+            <div class="flex items-start justify-between mb-3">
+                <p class="text-sm text-slate-500 font-medium">Apartamentos al día</p>
+                <div class="w-9 h-9 bg-green-50 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-circle-check text-green-500"></i>
+                </div>
             </div>
-            <div>
-                <p class="text-2xl font-black text-dark"><?= $stats[$est] ?></p>
-                <p class="text-sm text-slate-500"><?= $k['label'] ?></p>
-                <p class="text-xs font-medium <?= $k['text'] ?>">$<?= number_format($montos[$est], 0, ',', '.') ?></p>
+            <p class="text-3xl font-black text-green-600 leading-none mb-1"><?= $cartera['al_dia'] ?></p>
+            <p class="text-xs text-slate-400">de <?= $cartera['total'] ?> apartamentos</p>
+        </div>
+        <!-- En mora -->
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+            <div class="flex items-start justify-between mb-3">
+                <p class="text-sm text-slate-500 font-medium">Apartamentos en mora</p>
+                <div class="w-9 h-9 bg-red-50 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-triangle-exclamation text-red-500"></i>
+                </div>
             </div>
-        </a>
-        <?php endforeach; ?>
+            <p class="text-3xl font-black text-red-600 leading-none mb-1"><?= $cartera['en_mora'] ?></p>
+            <p class="text-xs text-slate-400">
+                <?= $cartera['total'] > 0 ? round($cartera['en_mora'] / $cartera['total'] * 100, 1) : 0 ?>% del conjunto
+            </p>
+        </div>
+        <!-- Pendientes -->
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+            <div class="flex items-start justify-between mb-3">
+                <p class="text-sm text-slate-500 font-medium">Apartamentos pendientes</p>
+                <div class="w-9 h-9 bg-yellow-50 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-clock text-warning"></i>
+                </div>
+            </div>
+            <p class="text-3xl font-black text-warning leading-none mb-1"><?= $cartera['pendiente'] ?></p>
+            <p class="text-xs text-slate-400">
+                <?= $cartera['total'] > 0 ? round($cartera['pendiente'] / $cartera['total'] * 100, 1) : 0 ?>% del conjunto
+            </p>
+        </div>
+        <!-- Recaudado -->
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+            <div class="flex items-start justify-between mb-3">
+                <p class="text-sm text-slate-500 font-medium">Recaudado en el mes</p>
+                <div class="w-9 h-9 bg-blue-50 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-dollar-sign text-primary"></i>
+                </div>
+            </div>
+            <p class="text-2xl font-black text-dark leading-none mb-1">$<?= number_format($recaudado, 0, ',', '.') ?></p>
+            <p class="text-xs text-slate-400"><?= date('F Y') ?></p>
+        </div>
+        <!-- Mora total -->
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+            <div class="flex items-start justify-between mb-3">
+                <p class="text-sm text-slate-500 font-medium">Mora total actual</p>
+                <div class="w-9 h-9 bg-red-50 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-triangle-exclamation text-red-500"></i>
+                </div>
+            </div>
+            <p class="text-2xl font-black text-red-600 leading-none mb-1">$<?= number_format($moraTotal, 0, ',', '.') ?></p>
+            <p class="text-xs text-slate-400">acumulada</p>
+        </div>
     </div>
 
-    <!-- Panel de tipos de multa -->
+    <!-- ═══ ESTADO DE CARTERA + RESUMEN MOROSIDAD ═══ -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+
+        <!-- Donut chart -->
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+            <p class="font-bold text-dark mb-5">Estado actual de cartera</p>
+            <div class="flex items-center gap-8">
+                <!-- SVG donut -->
+                <div class="flex-shrink-0">
+                    <svg width="140" height="140" viewBox="0 0 140 140">
+                        <circle cx="70" cy="70" r="54" fill="none" stroke="#f1f5f9" stroke-width="16"/>
+                        <?php if ($alDiaLen > 0): ?>
+                        <circle cx="70" cy="70" r="54" fill="none" stroke="#22c55e" stroke-width="16"
+                                stroke-dasharray="<?= $alDiaLen ?> 999"
+                                stroke-linecap="butt"
+                                transform="rotate(-90 70 70)"/>
+                        <?php endif; ?>
+                        <?php if ($pendienteLen > 0): ?>
+                        <circle cx="70" cy="70" r="54" fill="none" stroke="#f59e0b" stroke-width="16"
+                                stroke-dasharray="<?= $pendienteLen ?> 999"
+                                stroke-linecap="butt"
+                                transform="rotate(<?= round($alDiaDeg - 90, 2) ?> 70 70)"/>
+                        <?php endif; ?>
+                        <?php if ($enMoraLen > 0): ?>
+                        <circle cx="70" cy="70" r="54" fill="none" stroke="#ef4444" stroke-width="16"
+                                stroke-dasharray="<?= $enMoraLen ?> 999"
+                                stroke-linecap="butt"
+                                transform="rotate(<?= round($alDiaDeg + $pendienteDeg - 90, 2) ?> 70 70)"/>
+                        <?php endif; ?>
+                        <text x="70" y="64" text-anchor="middle" fill="#1e293b"
+                              font-size="22" font-weight="bold" font-family="sans-serif"><?= $cartera['total'] ?></text>
+                        <text x="70" y="80" text-anchor="middle" fill="#94a3b8"
+                              font-size="10" font-family="sans-serif">apartamentos</text>
+                    </svg>
+                </div>
+                <!-- Leyenda -->
+                <div class="space-y-3 flex-1">
+                    <div>
+                        <div class="flex items-center gap-2 mb-0.5">
+                            <div class="w-3 h-3 rounded-full bg-green-500 flex-shrink-0"></div>
+                            <span class="text-sm font-semibold text-dark">Al día</span>
+                        </div>
+                        <p class="text-xs text-slate-400 ml-5">
+                            <?= $cartera['al_dia'] ?> apartamentos
+                            (<?= $cartera['total'] > 0 ? round($alDiaPct * 100, 1) : 0 ?>%)
+                        </p>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 mb-0.5">
+                            <div class="w-3 h-3 rounded-full bg-yellow-400 flex-shrink-0"></div>
+                            <span class="text-sm font-semibold text-dark">Pendientes</span>
+                        </div>
+                        <p class="text-xs text-slate-400 ml-5">
+                            <?= $cartera['pendiente'] ?> apartamentos
+                            (<?= $cartera['total'] > 0 ? round($pendientePct * 100, 1) : 0 ?>%)
+                        </p>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 mb-0.5">
+                            <div class="w-3 h-3 rounded-full bg-red-500 flex-shrink-0"></div>
+                            <span class="text-sm font-semibold text-dark">En mora</span>
+                        </div>
+                        <p class="text-xs text-slate-400 ml-5">
+                            <?= $cartera['en_mora'] ?> apartamentos
+                            (<?= $cartera['total'] > 0 ? round($enMoraPct * 100, 1) : 0 ?>%)
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Resumen morosidad -->
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+            <p class="font-bold text-dark mb-5">Resumen de morosidad</p>
+            <div class="space-y-3.5">
+                <?php
+                $filas = [
+                    ['icon'=>'fa-users','label'=>'Apartamentos en mora','value'=> $cartera['en_mora']],
+                    ['icon'=>'fa-clock','label'=>'Apartamentos pendientes','value'=> $cartera['pendiente']],
+                    ['icon'=>'fa-circle-dollar-to-slot','label'=>'Mora promedio','value'=> '$'.number_format($moraPromedio,0,',','.')],
+                    ['icon'=>'fa-arrow-trend-up','label'=>'Mayor deuda',
+                     'value'=> $mayorDeuda
+                         ? '$'.number_format($mayorDeuda['deuda_total'],0,',','.').' ('.$mayorDeuda['torre'].' '.$mayorDeuda['apto'].')'
+                         : '—'],
+                    ['icon'=>'fa-building','label'=>'Torre con mayor mora',
+                     'value'=> $torreMora
+                         ? $torreMora['torre'].' ('.$torreMora['cant_aptos'].' apartamentos)'
+                         : '—'],
+                    ['icon'=>'fa-calendar-check','label'=>'Último pago registrado',
+                     'value'=> $ultimoPago
+                         ? date('d/m/Y', strtotime($ultimoPago['fecha_pago'])).' ('.$ultimoPago['torre'].' '.$ultimoPago['apto'].')'
+                         : '—'],
+                ];
+                foreach ($filas as $f): ?>
+                <div class="flex items-start justify-between gap-3 py-2 border-b border-slate-50 last:border-0">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-7 h-7 rounded-lg bg-slate-50 flex items-center justify-center flex-shrink-0">
+                            <i class="fa-solid <?= $f['icon'] ?> text-slate-400 text-xs"></i>
+                        </div>
+                        <span class="text-sm text-slate-500 truncate"><?= $f['label'] ?></span>
+                    </div>
+                    <span class="text-sm font-semibold text-dark text-right flex-shrink-0"><?= $f['value'] ?></span>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ VALORES ACTUALES DE COBRO ═══ -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mb-6">
+        <p class="font-bold text-dark mb-4">Valores actuales de cobro</p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <?php
+            $cobros = [
+                ['label'=>'Administración',  'value'=>$cargoAdmin,  'icon'=>'fa-building'],
+                ['label'=>'Parqueadero Carro','value'=>$tarifaCarro,'icon'=>'fa-car'],
+                ['label'=>'Parqueadero Moto', 'value'=>$tarifaMoto, 'icon'=>'fa-motorcycle'],
+                ['label'=>'Parqueadero Mixto','value'=>$tarifaAmbos,'icon'=>'fa-square-parking'],
+            ];
+            foreach ($cobros as $c): ?>
+            <div class="bg-slate-50 rounded-xl p-4 text-center border border-slate-100">
+                <i class="fa-solid <?= $c['icon'] ?> text-slate-400 text-sm mb-2 block"></i>
+                <p class="text-xs text-slate-500 mb-1.5"><?= $c['label'] ?></p>
+                <p class="text-lg font-black text-dark">$<?= number_format($c['value'], 0, ',', '.') ?></p>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+
+    <!-- ═══ AGREGAR NUEVO COBRO ═══ -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mb-6">
+        <p class="font-bold text-dark mb-4">Agregar nuevo cobro</p>
+        <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" id="formNuevoCobro">
+            <input type="hidden" name="action" value="crear_cobro">
+            <?= Auth::campoCsrf() ?>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+                <!-- Tipo de cobro -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Tipo de cobro</label>
+                    <select name="concepto_id" required
+                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        <option value="">— Selecciona —</option>
+                        <?php foreach ($conceptos as $c): ?>
+                        <option value="<?= $c['id'] ?>"
+                                data-valor="<?= $c['valor_defecto'] !== null ? (float)$c['valor_defecto'] : '' ?>">
+                            <?= htmlspecialchars($c['nombre']) ?>
+                        </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <!-- Aplicar a -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Aplicar a</label>
+                    <select name="alcance" id="selectAlcance" required
+                            onchange="cambiarAlcance(this.value)"
+                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        <option value="todos">Todos los apartamentos</option>
+                        <option value="torre">Por torre</option>
+                        <option value="apto">Apartamento individual</option>
+                    </select>
+                    <!-- Torre selector -->
+                    <div id="selectorTorre" class="hidden mt-2">
+                        <select name="torre_id" id="torreIdCobro"
+                                onchange="cargarAptosCobro(this.value)"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none">
+                            <option value="">— Torre —</option>
+                            <?php foreach ($torres as $t): ?>
+                            <option value="<?= $t['id'] ?>"><?= htmlspecialchars($t['nombre']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <!-- Apartamento selector -->
+                    <div id="selectorApto" class="hidden mt-2 space-y-2">
+                        <select name="torre_id" id="torreIdApto"
+                                onchange="cargarResidentesCobro(this.value)"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none">
+                            <option value="">— Torre —</option>
+                            <?php foreach ($torres as $t): ?>
+                            <option value="<?= $t['id'] ?>"><?= htmlspecialchars($t['nombre']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <select name="usuario_id" id="residenteCobro"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none">
+                            <option value="">— Residente —</option>
+                            <?php foreach ($residentes as $res): ?>
+                            <option value="<?= $res['id'] ?>"
+                                    data-apto="<?= $res['apartamento_id'] ?? '' ?>"
+                                    data-torre="<?= $res['torre_nombre'] ?? '' ?>"
+                                    class="residente-opt">
+                                <?= htmlspecialchars($res['nombre'].' '.$res['apellido']) ?>
+                                <?= $res['torre_nombre'] ? ' ('.$res['torre_nombre'].' '.$res['numero_apto'].')' : '' ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <input type="hidden" name="apartamento_id" id="aptoCobro">
+                    </div>
+                </div>
+                <!-- Valor -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Valor del cobro</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">$</span>
+                        <input type="number" name="monto_base" id="montoCobro" required min="1" step="0.01"
+                               placeholder="0"
+                               class="w-full pl-7 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    </div>
+                </div>
+                <!-- Fecha límite -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Fecha límite</label>
+                    <input type="date" name="fecha_limite" required value="<?= date('Y-m-t') ?>"
+                           class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                </div>
+                <!-- Botón -->
+                <div>
+                    <button type="submit"
+                            class="w-full py-2.5 bg-primary hover:bg-blue-500 text-white font-semibold text-sm rounded-xl transition shadow-sm shadow-primary/20">
+                        <i class="fa-solid fa-circle-plus mr-1.5"></i> Crear cobro
+                    </button>
+                    <button type="button" onclick="toggleModal('modalCrearFactura')"
+                            class="w-full mt-1.5 py-2 border border-slate-200 text-slate-500 text-xs rounded-xl hover:bg-slate-50 transition">
+                        Factura individual (modal)
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- ═══ REPORTES FINANCIEROS ═══ -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mb-6">
+        <p class="font-bold text-dark mb-5">Reportes financieros</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+            <!-- Col 1: Pagos recibidos por periodo -->
+            <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Pagos recibidos por periodo</p>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Fecha inicial</label>
+                        <input type="date" id="rptDesde" value="<?= date('Y-m-01') ?>"
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Fecha final</label>
+                        <input type="date" id="rptHasta" value="<?= date('Y-m-d') ?>"
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Estado del pago</label>
+                        <select id="rptEstado"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                            <option value="">Todos</option>
+                            <option value="pagado">Pagados</option>
+                            <option value="pendiente">Pendientes</option>
+                            <option value="mora">En mora</option>
+                        </select>
+                    </div>
+                    <button onclick="descargarReportePeriodo()"
+                            class="w-full flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-medium transition">
+                        <i class="fa-solid fa-download text-primary"></i> Descargar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Col 2: Por alcance -->
+            <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Pagos recibidos por alcance</p>
+                <div class="space-y-2 mb-4">
+                    <?php
+                    $alcances = [
+                        'todos' => 'Todos los apartamentos',
+                        'torre' => 'Por torre',
+                        'apto'  => 'Apartamento individual',
+                    ];
+                    foreach ($alcances as $val => $lbl): ?>
+                    <label class="flex items-center gap-2.5 cursor-pointer group">
+                        <div class="relative">
+                            <input type="radio" name="rptAlcance" value="<?= $val ?>"
+                                   <?= $val === 'todos' ? 'checked' : '' ?>
+                                   class="sr-only peer">
+                            <div class="w-4 h-4 rounded-full border-2 border-slate-300 peer-checked:border-primary peer-checked:bg-primary transition flex items-center justify-center">
+                                <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
+                            </div>
+                        </div>
+                        <span class="text-sm text-slate-600"><?= $lbl ?></span>
+                    </label>
+                    <?php endforeach; ?>
+                </div>
+                <a href="<?= BASE_URL ?>views/contador/reporte.php"
+                   class="w-full flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i class="fa-solid fa-chart-bar text-primary"></i> Generar reporte
+                </a>
+            </div>
+
+            <!-- Col 3: Estado por apartamento -->
+            <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Estado de cartera por apartamento</p>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Torre</label>
+                        <select id="rptTorre" onchange="cargarAptosReporte(this.value)"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                            <option value="">Seleccione torre</option>
+                            <?php foreach ($torres as $t): ?>
+                            <option value="<?= $t['id'] ?>"><?= htmlspecialchars($t['nombre']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Apartamento</label>
+                        <select id="rptApto"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                            <option value="">Seleccione apto</option>
+                        </select>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="flex items-center justify-between">
+                            <span class="text-xs text-slate-600">Incluir historial de pagos</span>
+                            <div class="relative">
+                                <input type="checkbox" id="chkHistorial" checked class="sr-only peer">
+                                <div class="w-9 h-5 bg-slate-200 peer-checked:bg-primary rounded-full transition cursor-pointer"
+                                     onclick="document.getElementById('chkHistorial').click()"></div>
+                                <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-4 transition pointer-events-none"></div>
+                            </div>
+                        </label>
+                        <label class="flex items-center justify-between">
+                            <span class="text-xs text-slate-600">Incluir cobros pendientes</span>
+                            <div class="relative">
+                                <input type="checkbox" id="chkPendientes" checked class="sr-only peer">
+                                <div class="w-9 h-5 bg-slate-200 peer-checked:bg-primary rounded-full transition cursor-pointer"
+                                     onclick="document.getElementById('chkPendientes').click()"></div>
+                                <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-4 transition pointer-events-none"></div>
+                            </div>
+                        </label>
+                    </div>
+                    <a href="<?= BASE_URL ?>views/contador/exportar.php?format=csv&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
+                       id="btnDescargaEstado"
+                       class="w-full flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-medium transition">
+                        <i class="fa-solid fa-download text-primary"></i> Descargar estado
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ TIPOS DE MULTA ═══ -->
     <details class="bg-white rounded-2xl shadow-sm border border-slate-100 mb-5 group">
         <summary class="px-5 py-3.5 flex items-center justify-between cursor-pointer list-none select-none">
             <div class="flex items-center gap-2 text-sm font-medium text-slate-700">
                 <i class="fa-solid fa-gavel text-warning"></i> Tipos de multa
-                <span class="text-xs font-normal text-slate-400">(<?= count(array_filter($conceptos, fn($c) => $c['tipo'] === 'multa')) ?> registrados)</span>
+                <span class="text-xs font-normal text-slate-400">(<?= count($tiposMulta) ?> registrados)</span>
             </div>
             <i class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform group-open:rotate-180"></i>
         </summary>
         <div class="px-5 pb-5 border-t border-slate-100 pt-4">
             <div class="flex flex-wrap gap-2 mb-4">
-                <?php foreach ($conceptos as $c): if ($c['tipo'] !== 'multa') continue; ?>
+                <?php foreach ($tiposMulta as $c): ?>
                 <span class="bg-warning/10 text-warning text-xs font-medium px-3 py-1.5 rounded-full flex items-center gap-1.5">
                     <i class="fa-solid fa-gavel text-[10px]"></i>
                     <?= htmlspecialchars($c['nombre']) ?>
@@ -147,7 +562,7 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
                     </button>
                 </span>
                 <?php endforeach; ?>
-                <?php if (empty(array_filter($conceptos, fn($c) => $c['tipo'] === 'multa'))): ?>
+                <?php if (empty($tiposMulta)): ?>
                 <p class="text-xs text-slate-400">Sin tipos de multa registrados.</p>
                 <?php endif; ?>
             </div>
@@ -155,7 +570,7 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
                 <input type="hidden" name="action" value="agregar_tipo_multa">
                 <?= Auth::campoCsrf() ?>
                 <input type="text" name="nombre_multa" required maxlength="80"
-                       placeholder="Ej: Multa por mascota, Multa por ruido nocturno…"
+                       placeholder="Nombre del tipo de multa…"
                        class="flex-1 min-w-[200px] px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
                 <input type="number" name="valor_multa" min="1" step="0.01"
                        placeholder="Valor ($)"
@@ -168,243 +583,89 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
         </div>
     </details>
 
-    <!-- Configuración financiera -->
-    <details class="bg-white rounded-2xl shadow-sm border border-slate-100 mb-5 group">
-        <summary class="px-5 py-3.5 flex items-center justify-between cursor-pointer list-none select-none">
-            <div class="flex items-center gap-2 text-sm font-medium text-slate-700">
-                <i class="fa-solid fa-sliders text-primary"></i> Configuración financiera
-                <span class="text-xs font-normal text-slate-400">Mora, tope legal y parqueadero</span>
+    <!-- ═══ TABLA DE FACTURAS ═══ -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
+            <div>
+                <h2 class="font-bold text-dark">Facturas activas</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Últimas 100 · sin archivar</p>
             </div>
-            <i class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform group-open:rotate-180"></i>
-        </summary>
-
-        <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
-        <input type="hidden" name="action" value="actualizar_config_financiera">
-        <?= Auth::campoCsrf() ?>
-        <div class="px-5 pb-5 border-t border-slate-100 pt-4 space-y-5">
-
-            <!-- Días para pagar -->
-            <div class="pb-4 border-b border-slate-100">
-                <label class="block text-xs font-medium text-slate-600 mb-1">
-                    <i class="fa-solid fa-calendar-days text-primary mr-1"></i>Días para pagar la factura
-                    <span class="text-slate-400 font-normal ml-1">— a partir de la fecha de generación</span>
-                </label>
-                <div class="flex gap-2 items-center">
-                    <input type="number" name="parametros[dias_pago]" value="<?= $diasPago ?>" min="1" max="365" required
-                           class="w-32 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <span class="text-sm text-slate-400">días</span>
-                </div>
-                <p class="text-xs text-slate-400 mt-1">Actual: <strong><?= $diasPago ?> días</strong></p>
-            </div>
-
-            <!-- Descuento por pago puntual -->
-            <div class="pb-4 border-b border-slate-100">
-                <label class="block text-xs font-medium text-slate-600 mb-2">
-                    <i class="fa-solid fa-tag text-green-500 mr-1"></i>Descuento por pago puntual
-                    <span class="text-slate-400 font-normal ml-1">— se aplica si el pago se realiza dentro del plazo indicado desde la generación de la factura</span>
-                </label>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs text-slate-500 mb-1">Días de plazo para obtener el descuento</label>
-                        <div class="flex gap-2 items-center">
-                            <input type="number" name="parametros[dias_descuento_puntual]" value="<?= $diasDescuento ?>" min="0" max="60" required
-                                   class="w-24 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                            <span class="text-sm text-slate-400">días</span>
-                        </div>
-                        <p class="text-xs text-slate-400 mt-1">Actual: <strong><?= $diasDescuento > 0 ? "{$diasDescuento} días" : 'Desactivado' ?></strong></p>
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-500 mb-1">Monto a descontar de la factura ($)</label>
-                        <input type="number" name="parametros[descuento_puntual]" value="<?= $montoDescuento ?>" min="0" step="0.01" required
-                               class="w-36 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                        <p class="text-xs text-slate-400 mt-1">Actual: <strong><?= $montoDescuento > 0 ? '$'.number_format($montoDescuento, 0, ',', '.') : 'Sin descuento' ?></strong></p>
-                    </div>
-                </div>
-                <?php if ($diasDescuento > 0 && $montoDescuento > 0): ?>
-                <p class="text-xs text-green-600 mt-2 bg-green-50 px-3 py-1.5 rounded-lg">
-                    <i class="fa-solid fa-circle-check mr-1"></i>
-                    Activo: los titulares que paguen dentro de <strong><?= $diasDescuento ?> días</strong> desde la generación obtienen
-                    <strong>$<?= number_format($montoDescuento, 0, ',', '.') ?></strong> de descuento.
-                </p>
-                <?php endif; ?>
-            </div>
-
-            <!-- Cargo de gestión fijo -->
-            <div class="pb-4 border-b border-slate-100">
-                <label class="block text-xs font-medium text-slate-600 mb-1">
-                    <i class="fa-solid fa-lock text-slate-400 mr-1"></i>Cargo de gestión por factura ($)
-                    <span class="text-slate-400 font-normal ml-1">— valor fijo del sistema, no editable</span>
-                </label>
-                <p class="w-full px-3 py-2.5 border border-slate-100 bg-slate-50 rounded-xl text-sm text-slate-600 font-semibold inline-block">
-                    $1.000
-                </p>
-            </div>
-
-            <!-- Cuota de administración mensual -->
-            <div class="pb-4 border-b border-slate-100">
-                <label class="block text-xs font-medium text-slate-600 mb-1">
-                    <i class="fa-solid fa-building text-primary mr-1"></i>Cuota de administración mensual ($)
-                    <span class="text-slate-400 font-normal ml-1">— se aplica automáticamente según el día de cobro de cada titular</span>
-                </label>
-                <input type="number" name="parametros[cargo_administracion]" value="<?= $cargoAdmin ?>" min="0" step="0.01" required
-                       class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($cargoAdmin, 0, ',', '.') ?>/mes</p>
-            </div>
-
-            <!-- Mora -->
-            <div class="pb-4 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">
-                        Tasa de interés de mora mensual (decimal)
-                        <span class="text-slate-400 font-normal ml-1">Ej: 0.02 = 2%</span>
-                    </label>
-                    <input type="number" name="parametros[tasa_interes_mora]" value="<?= $tasaInteresMora ?>" min="0" max="1" step="0.0001" required
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <p class="text-xs text-slate-400 mt-1">Actual: <?= number_format($tasaInteresMora * 100, 2) ?>% mensual</p>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">
-                        Tope legal diario de mora (decimal)
-                        <span class="text-slate-400 font-normal ml-1">Ej: 0.015 = 1.5%</span>
-                    </label>
-                    <input type="number" name="parametros[tope_legal_mora]" value="<?= $topeLegal ?>" min="0" max="1" step="0.0001" required
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <p class="text-xs text-slate-400 mt-1">Actual: <?= number_format($topeLegal * 100, 3) ?>% diario</p>
-                </div>
-            </div>
-
-            <!-- Tarifas de parqueadero -->
-            <div class="border-t border-slate-100 pt-4">
-                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-1.5">
-                    <i class="fa-solid fa-square-parking text-primary"></i> Tarifas mensuales de parqueadero
-                </p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">
-                            <i class="fa-solid fa-car text-slate-400 mr-1"></i>Tarifa carro ($ / mes)
-                        </label>
-                        <input type="number" name="parametros[cargo_parqueadero_carro]" value="<?= $tarifaCarro ?>" min="0" step="0.01" required
-                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                        <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($tarifaCarro, 0, ',', '.') ?>/mes</p>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">
-                            <i class="fa-solid fa-motorcycle text-slate-400 mr-1"></i>Tarifa moto ($ / mes)
-                        </label>
-                        <input type="number" name="parametros[cargo_parqueadero_moto]" value="<?= $tarifaMoto ?>" min="0" step="0.01" required
-                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                        <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($tarifaMoto, 0, ',', '.') ?>/mes</p>
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">
-                        <i class="fa-solid fa-car text-slate-400 mr-0.5"></i><i class="fa-solid fa-motorcycle text-slate-400 mr-1"></i>Tarifa carro + moto ($ / mes)
-                        <span class="font-normal text-slate-400 ml-1">— se aplica cuando el titular tiene ambos parqueaderos</span>
-                    </label>
-                    <input type="number" name="parametros[cargo_parqueadero_ambos]" value="<?= $tarifaAmbos ?>" min="0" step="0.01" required
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($tarifaAmbos, 0, ',', '.') ?>/mes · Suma individual: $<?= number_format($tarifaCarro + $tarifaMoto, 0, ',', '.') ?>/mes</p>
-                </div>
-            </div>
-
-            <!-- Botón único -->
-            <div class="pt-2">
-                <button type="submit"
-                        class="w-full py-2.5 bg-primary hover:bg-blue-500 text-white font-semibold text-sm rounded-xl transition shadow-sm shadow-primary/20">
-                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Guardar configuración financiera
+            <div class="flex gap-2 flex-wrap">
+                <?php foreach ([''=>'Todas','pagado'=>'Pagadas','pendiente'=>'Pendientes','mora'=>'En mora'] as $v=>$l): ?>
+                <a href="?estado=<?= $v ?>"
+                   class="text-xs px-3 py-1.5 rounded-lg font-medium transition
+                          <?= $filtro === $v ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' ?>">
+                    <?= $l ?>
+                </a>
+                <?php endforeach; ?>
+                <button onclick="toggleModal('modalCrearFactura')"
+                        class="text-xs px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 font-medium transition">
+                    <i class="fa-solid fa-plus mr-1"></i> Nueva
                 </button>
             </div>
-
         </div>
-        </form>
-    </details>
-
-    <!-- Acciones globales -->
-    <div class="flex flex-wrap gap-3 mb-5">
-        <div class="flex items-center gap-2 bg-primary/5 border border-primary/20 text-primary text-xs px-4 py-2 rounded-xl">
-            <i class="fa-solid fa-rotate"></i>
-            Las facturas se generan automáticamente en el día de cobro de cada titular
-        </div>
-        <a href="?estado=" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
-            Ver todas
-        </a>
-    </div>
-
-    <!-- Tabla -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
+                <thead class="bg-slate-50 text-slate-400 text-xs uppercase tracking-wide">
                     <tr>
-                        <th class="px-5 py-3 text-left font-medium">Residente</th>
-                        <th class="px-5 py-3 text-left font-medium">Unidad</th>
-                        <th class="px-5 py-3 text-left font-medium">Concepto</th>
-                        <th class="px-5 py-3 text-left font-medium">Período</th>
-                        <th class="px-5 py-3 text-left font-medium">Generada</th>
-                        <th class="px-5 py-3 text-left font-medium">Vence</th>
-                        <th class="px-5 py-3 text-right font-medium">Total</th>
-                        <th class="px-5 py-3 text-right font-medium">Mora</th>
-                        <th class="px-5 py-3 text-center font-medium">Estado</th>
-                        <th class="px-5 py-3 text-center font-medium">Acciones</th>
+                        <th class="px-4 py-3 text-left font-medium">Residente</th>
+                        <th class="px-4 py-3 text-left font-medium">Unidad</th>
+                        <th class="px-4 py-3 text-left font-medium">Concepto</th>
+                        <th class="px-4 py-3 text-left font-medium">Período</th>
+                        <th class="px-4 py-3 text-left font-medium">Vence</th>
+                        <th class="px-4 py-3 text-right font-medium">Total</th>
+                        <th class="px-4 py-3 text-right font-medium">Mora</th>
+                        <th class="px-4 py-3 text-center font-medium">Estado</th>
+                        <th class="px-4 py-3 text-center font-medium">Acciones</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-50">
                     <?php if (empty($facturas)): ?>
-                    <tr><td colspan="10" class="px-5 py-12 text-center text-slate-400">
+                    <tr><td colspan="9" class="px-5 py-12 text-center text-slate-400">
                         <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>Sin facturas registradas.
                     </td></tr>
                     <?php endif; ?>
                     <?php foreach ($facturas as $f):
                         $badge = match($f['estado']) {
-                            'pagado'    => 'bg-green-100 text-green-700',
-                            'mora'      => 'bg-red-100 text-red-700',
-                            default     => 'bg-yellow-100 text-yellow-700',
+                            'pagado'  => 'bg-green-100 text-green-700',
+                            'mora'    => 'bg-red-100 text-red-700',
+                            default   => 'bg-yellow-100 text-yellow-700',
                         };
                     ?>
                     <tr class="hover:bg-slate-50 transition">
-                        <td class="px-5 py-3 font-medium text-dark"><?= htmlspecialchars($f['nombre'] . ' ' . $f['apellido']) ?></td>
-                        <td class="px-5 py-3 text-slate-500 text-xs"><?= htmlspecialchars($f['torre'] . ' – ' . $f['apartamento']) ?></td>
-                        <td class="px-5 py-3">
-                            <?php
-                            $concBadge = match(true) {
-                                str_contains(strtolower($f['concepto']), 'multa')       => 'bg-warning/10 text-warning',
-                                str_contains(strtolower($f['concepto']), 'parqueadero') => 'bg-indigo-50 text-indigo-600',
+                        <td class="px-4 py-3 font-medium text-dark text-sm"><?= htmlspecialchars($f['nombre'].' '.$f['apellido']) ?></td>
+                        <td class="px-4 py-3 text-slate-500 text-xs"><?= htmlspecialchars($f['torre'].' – '.$f['apartamento']) ?></td>
+                        <td class="px-4 py-3">
+                            <?php $concBadge = match(true) {
+                                str_contains(strtolower($f['concepto']),'multa') => 'bg-warning/10 text-warning',
+                                str_contains(strtolower($f['concepto']),'parqueadero') => 'bg-indigo-50 text-indigo-600',
                                 default => 'bg-slate-100 text-slate-600',
-                            };
-                            ?>
+                            }; ?>
                             <span class="<?= $concBadge ?> text-xs font-medium px-2 py-1 rounded-full">
                                 <?= htmlspecialchars($f['concepto']) ?>
                             </span>
                         </td>
-                        <td class="px-5 py-3 text-slate-500"><?= date('M Y', strtotime($f['periodo'])) ?></td>
-                        <td class="px-5 py-3 text-slate-500 text-xs whitespace-nowrap">
-                            <?= date('d/m/Y', strtotime($f['creado_en'])) ?>
-                            <?php if (!empty($f['generada_auto'])): ?>
-                            <span class="ml-1 text-[10px] bg-indigo-50 text-indigo-500 px-1.5 py-0.5 rounded font-medium" title="Generada automáticamente">
-                                <i class="fa-solid fa-rotate"></i> Auto
-                            </span>
-                            <?php endif; ?>
+                        <td class="px-4 py-3 text-slate-500 text-xs"><?= date('M Y', strtotime($f['periodo'])) ?></td>
+                        <td class="px-4 py-3 text-slate-500 text-xs"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
+                        <td class="px-4 py-3 text-right font-bold text-dark">$<?= number_format($f['total'],0,',','.') ?></td>
+                        <td class="px-4 py-3 text-right <?= $f['mora_acumulada'] > 0 ? 'text-red-600 font-medium' : 'text-slate-300' ?>">
+                            $<?= number_format($f['mora_acumulada'],0,',','.') ?>
                         </td>
-                        <td class="px-5 py-3 text-slate-500 text-xs"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
-                        <td class="px-5 py-3 text-right font-bold text-dark">$<?= number_format($f['total'], 0, ',', '.') ?></td>
-                        <td class="px-5 py-3 text-right <?= $f['mora_acumulada'] > 0 ? 'text-red-600 font-medium' : 'text-slate-300' ?>">
-                            $<?= number_format($f['mora_acumulada'], 0, ',', '.') ?>
-                        </td>
-                        <td class="px-5 py-3 text-center">
+                        <td class="px-4 py-3 text-center">
                             <span class="<?= $badge ?> text-xs font-medium px-2.5 py-1 rounded-full capitalize"><?= $f['estado'] ?></span>
                         </td>
-                        <td class="px-5 py-3 text-center">
-                            <div class="flex items-center justify-center gap-1.5">
+                        <td class="px-4 py-3 text-center">
+                            <div class="flex items-center justify-center gap-1">
                                 <button onclick="abrirEditarFactura(<?= htmlspecialchars(json_encode($f)) ?>)"
-                                        class="text-xs px-2.5 py-1 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition" title="Editar factura">
+                                        class="text-xs px-2.5 py-1 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition" title="Editar">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
                                 <form method="POST" action="<?= BASE_URL ?>routes/facturas.php"
-                                      onsubmit="return confirm('¿Eliminar esta factura? Esta acción no se puede deshacer.')">
+                                      onsubmit="return confirm('¿Eliminar esta factura?')">
                                     <input type="hidden" name="action"     value="eliminar">
                                     <input type="hidden" name="factura_id" value="<?= $f['id'] ?>">
                                     <?= Auth::campoCsrf() ?>
-                                    <button class="text-xs px-2.5 py-1 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 transition" title="Eliminar factura">
+                                    <button class="text-xs px-2.5 py-1 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 transition">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </form>
@@ -413,17 +674,14 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
                                     <input type="hidden" name="action"     value="mora">
                                     <input type="hidden" name="factura_id" value="<?= $f['id'] ?>">
                                     <?= Auth::campoCsrf() ?>
-                                    <button class="text-xs px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition" title="Aplicar mora">
-                                        Mora
-                                    </button>
+                                    <button class="text-xs px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition">Mora</button>
                                 </form>
-                                <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" onsubmit="return confirm('¿Marcar como pagado?')">
+                                <form method="POST" action="<?= BASE_URL ?>routes/facturas.php"
+                                      onsubmit="return confirm('¿Marcar como pagado?')">
                                     <input type="hidden" name="action"     value="marcar_pagado">
                                     <input type="hidden" name="factura_id" value="<?= $f['id'] ?>">
                                     <?= Auth::campoCsrf() ?>
-                                    <button class="text-xs px-2.5 py-1 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 transition">
-                                        Pagado
-                                    </button>
+                                    <button class="text-xs px-2.5 py-1 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 transition">Pagado</button>
                                 </form>
                                 <?php endif; ?>
                             </div>
@@ -436,7 +694,107 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
     </div>
 </main>
 
-<!-- Modal Editar Factura -->
+<!-- ═══ MODAL CONFIGURACIÓN FINANCIERA ═══ -->
+<div id="modalConfigFinanciera" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between p-6 border-b border-slate-100">
+            <h3 class="font-bold text-dark text-lg">Configuración financiera</h3>
+            <button onclick="toggleModal('modalConfigFinanciera')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
+        <input type="hidden" name="action" value="actualizar_config_financiera">
+        <?= Auth::campoCsrf() ?>
+        <div class="p-6 space-y-5">
+            <!-- Días para pagar -->
+            <div class="pb-4 border-b border-slate-100">
+                <label class="block text-xs font-semibold text-slate-600 mb-2">
+                    <i class="fa-solid fa-calendar-days text-primary mr-1"></i>Días para pagar la factura
+                </label>
+                <div class="flex gap-2 items-center">
+                    <input type="number" name="parametros[dias_pago]" value="<?= $diasPago ?>" min="1" max="365" required
+                           class="w-28 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <span class="text-sm text-slate-400">días · actual: <strong><?= $diasPago ?> días</strong></span>
+                </div>
+            </div>
+            <!-- Descuento puntual -->
+            <div class="pb-4 border-b border-slate-100">
+                <label class="block text-xs font-semibold text-slate-600 mb-2">
+                    <i class="fa-solid fa-tag text-green-500 mr-1"></i>Descuento por pago puntual
+                </label>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">Días plazo para descuento</label>
+                        <input type="number" name="parametros[dias_descuento_puntual]" value="<?= $diasDescuento ?>" min="0" max="60" required
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">Monto a descontar ($)</label>
+                        <input type="number" name="parametros[descuento_puntual]" value="<?= $montoDescuento ?>" min="0" step="0.01" required
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    </div>
+                </div>
+            </div>
+            <!-- Cuota admin -->
+            <div class="pb-4 border-b border-slate-100">
+                <label class="block text-xs font-semibold text-slate-600 mb-2">
+                    <i class="fa-solid fa-building text-primary mr-1"></i>Cuota de administración mensual ($)
+                </label>
+                <input type="number" name="parametros[cargo_administracion]" value="<?= $cargoAdmin ?>" min="0" step="0.01" required
+                       class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($cargoAdmin,0,',','.') ?>/mes</p>
+            </div>
+            <!-- Mora -->
+            <div class="pb-4 border-b border-slate-100 grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-2">Tasa mora mensual (decimal)</label>
+                    <input type="number" name="parametros[tasa_interes_mora]" value="<?= $tasaInteresMora ?>" min="0" max="1" step="0.0001" required
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <p class="text-xs text-slate-400 mt-1">Actual: <?= number_format($tasaInteresMora*100,2) ?>%</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-2">Tope legal diario (decimal)</label>
+                    <input type="number" name="parametros[tope_legal_mora]" value="<?= $topeLegal ?>" min="0" max="1" step="0.0001" required
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <p class="text-xs text-slate-400 mt-1">Actual: <?= number_format($topeLegal*100,3) ?>%</p>
+                </div>
+            </div>
+            <!-- Parqueadero -->
+            <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">
+                    <i class="fa-solid fa-square-parking text-primary mr-1"></i>Tarifas de parqueadero
+                </p>
+                <div class="grid grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1"><i class="fa-solid fa-car mr-1"></i>Carro ($/mes)</label>
+                        <input type="number" name="parametros[cargo_parqueadero_carro]" value="<?= $tarifaCarro ?>" min="0" step="0.01" required
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1"><i class="fa-solid fa-motorcycle mr-1"></i>Moto ($/mes)</label>
+                        <input type="number" name="parametros[cargo_parqueadero_moto]" value="<?= $tarifaMoto ?>" min="0" step="0.01" required
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">Carro + Moto ($/mes)</label>
+                        <input type="number" name="parametros[cargo_parqueadero_ambos]" value="<?= $tarifaAmbos ?>" min="0" step="0.01" required
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="px-6 pb-6">
+            <button type="submit"
+                    class="w-full py-2.5 bg-primary hover:bg-blue-500 text-white font-semibold text-sm rounded-xl transition shadow-sm shadow-primary/20">
+                <i class="fa-solid fa-floppy-disk mr-1.5"></i> Guardar configuración
+            </button>
+        </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═══ MODAL EDITAR FACTURA ═══ -->
 <div id="modalEditarFactura" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-5">
@@ -447,32 +805,21 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
         </div>
         <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" class="space-y-4">
             <input type="hidden" name="action" value="editar">
-            <input type="hidden" name="id"     id="editFacturaId">
+            <input type="hidden" name="id" id="editFacturaId">
             <?= Auth::campoCsrf() ?>
-
-            <!-- Info del residente (solo lectura) -->
             <div class="bg-slate-50 rounded-xl px-4 py-3 text-sm text-slate-600">
                 <p class="text-xs font-semibold text-slate-400 uppercase mb-1">Residente · Unidad</p>
                 <p id="editFacturaResidente" class="font-medium text-dark"></p>
             </div>
-
-            <!-- Concepto -->
             <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Concepto *</label>
                 <select name="concepto_id" id="editConceptoId" required
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <?php
-                    $tipoLabel = ['administracion' => 'Administración', 'multa' => 'Multa'];
-                    foreach ($conceptos as $c): ?>
-                    <option value="<?= $c['id'] ?>">
-                        <?= htmlspecialchars($c['nombre']) ?>
-                        (<?= $tipoLabel[$c['tipo']] ?? ucfirst($c['tipo']) ?>)
-                    </option>
+                    <?php foreach ($conceptos as $c): ?>
+                    <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['nombre']) ?> (<?= $tipoLabel[$c['tipo']] ?? ucfirst($c['tipo']) ?>)</option>
                     <?php endforeach; ?>
                 </select>
             </div>
-
-            <!-- Montos -->
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">Valor del cobro * ($)</label>
@@ -481,15 +828,9 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">Cargo gestión ($)</label>
-                    <p id="editCargoGestionDisplay"
-                       class="w-full px-3 py-2.5 border border-slate-100 bg-slate-50 rounded-xl text-sm text-slate-500 font-medium">
-                        —
-                    </p>
-                    <p class="text-xs text-slate-400 mt-1">Valor fijo del sistema, no editable.</p>
+                    <p id="editCargoGestionDisplay" class="px-3 py-2.5 border border-slate-100 bg-slate-50 rounded-xl text-sm text-slate-500 font-medium">—</p>
                 </div>
             </div>
-
-            <!-- Período y fecha límite -->
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">Período *</label>
@@ -502,8 +843,6 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
             </div>
-
-            <!-- Estado -->
             <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Estado</label>
                 <select name="estado" id="editEstado"
@@ -513,26 +852,21 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
                     <option value="pagado">Pagado</option>
                 </select>
             </div>
-
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalEditarFactura')"
-                        class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
-                    Cancelar
-                </button>
+                        class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">Cancelar</button>
                 <button type="submit"
-                        class="flex-1 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-blue-500 transition">
-                    Guardar cambios
-                </button>
+                        class="flex-1 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-blue-500 transition">Guardar cambios</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Modal Nueva Factura -->
+<!-- ═══ MODAL NUEVA FACTURA ═══ -->
 <div id="modalCrearFactura" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-5">
-            <h3 class="font-bold text-dark text-lg">Nueva factura</h3>
+            <h3 class="font-bold text-dark text-lg">Nueva factura individual</h3>
             <button onclick="toggleModal('modalCrearFactura')" class="text-slate-400 hover:text-slate-600">
                 <i class="fa-solid fa-xmark text-xl"></i>
             </button>
@@ -540,80 +874,57 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
         <form method="POST" action="<?= BASE_URL ?>routes/facturas.php" class="space-y-4">
             <input type="hidden" name="action" value="crear">
             <?= Auth::campoCsrf() ?>
-
-            <!-- Concepto (primero para filtrar residentes) -->
             <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Concepto *</label>
                 <select name="concepto_id" id="selectConcepto" required onchange="filtrarResidentesPorConcepto(this)"
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">— Tipo de cobro —</option>
                     <?php foreach ($conceptos as $c): ?>
-                    <option value="<?= $c['id'] ?>"
-                            data-tipo="<?= $c['tipo'] ?>"
+                    <option value="<?= $c['id'] ?>" data-tipo="<?= $c['tipo'] ?>"
                             data-valor="<?= $c['valor_defecto'] !== null ? (float)$c['valor_defecto'] : '' ?>">
-                        <?= htmlspecialchars($c['nombre']) ?>
-                        (<?= $tipoLabel[$c['tipo']] ?? ucfirst($c['tipo']) ?>)
+                        <?= htmlspecialchars($c['nombre']) ?> (<?= $tipoLabel[$c['tipo']] ?? ucfirst($c['tipo']) ?>)
                     </option>
                     <?php endforeach; ?>
                 </select>
             </div>
-
-            <!-- Residente -->
             <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Residente *</label>
                 <select name="usuario_id" id="selectResidente" required onchange="autoApartamento(this)"
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">— Selecciona un residente —</option>
                     <?php foreach ($residentes as $res): ?>
-                    <option value="<?= $res['id'] ?>"
-                            data-apto="<?= $res['apartamento_id'] ?? '' ?>"
-                            data-tipo="<?= $res['tipo_relacion'] ?? '' ?>">
-                        <?= htmlspecialchars($res['nombre'] . ' ' . $res['apellido']) ?>
-                        <?php if ($res['torre_nombre']): ?>
-                            (<?= htmlspecialchars($res['torre_nombre'] . ' – Apto ' . $res['numero_apto']) ?>)
-                        <?php endif; ?>
+                    <option value="<?= $res['id'] ?>" data-apto="<?= $res['apartamento_id'] ?? '' ?>">
+                        <?= htmlspecialchars($res['nombre'].' '.$res['apellido']) ?>
+                        <?= $res['torre_nombre'] ? ' ('.$res['torre_nombre'].' – Apto '.$res['numero_apto'].')' : '' ?>
                     </option>
                     <?php endforeach; ?>
                 </select>
             </div>
-
-            <!-- Apartamento -->
             <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Apartamento *</label>
                 <select name="apartamento_id" id="selectApartamento" required
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">— Selecciona o auto-completa —</option>
                     <?php foreach ($apartamentos as $a): ?>
-                    <option value="<?= $a['id'] ?>" data-torre="<?= $a['torre_id'] ?>">
-                        <?= htmlspecialchars($a['torre'] . ' – Apto ' . $a['numero']) ?>
-                    </option>
+                    <option value="<?= $a['id'] ?>"><?= htmlspecialchars($a['torre'].' – Apto '.$a['numero']) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <p class="text-xs text-slate-400 mt-1">Se completa automáticamente al elegir el residente.</p>
             </div>
-
-            <!-- Monto + cargo gestión -->
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">Valor del cobro * ($)</label>
                     <input type="number" name="monto_base" id="crearMontoBase" required min="1" step="0.01"
                            placeholder="Ej: 350000"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <p id="avisoValorMulta" class="hidden text-xs text-warning mt-1 flex items-center gap-1">
-                        <i class="fa-solid fa-circle-info"></i>
-                        Se pre-llenó el valor por defecto de esta multa. Puedes ajustarlo.
+                    <p id="avisoValorMulta" class="hidden text-xs text-warning mt-1">
+                        <i class="fa-solid fa-circle-info"></i> Pre-llenado con valor por defecto.
                     </p>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">Cargo gestión ($)</label>
-                    <p class="w-full px-3 py-2.5 border border-slate-100 bg-slate-50 rounded-xl text-sm text-slate-500 font-medium">
-                        $1.000
-                    </p>
-                    <p class="text-xs text-slate-400 mt-1">Valor fijo del sistema, no editable.</p>
+                    <p class="px-3 py-2.5 border border-slate-100 bg-slate-50 rounded-xl text-sm text-slate-500 font-medium">$1.000</p>
                 </div>
             </div>
-
-            <!-- Período y fecha límite -->
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">Período *</label>
@@ -621,27 +932,22 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Fecha límite de pago *</label>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Fecha límite *</label>
                     <input type="date" name="fecha_limite" required value="<?= date('Y-m-t') ?>"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
             </div>
-
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalCrearFactura')"
-                        class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
-                    Cancelar
-                </button>
+                        class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">Cancelar</button>
                 <button type="submit"
-                        class="flex-1 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-blue-500 transition">
-                    Crear factura
-                </button>
+                        class="flex-1 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-blue-500 transition">Crear factura</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Modal Editar Tipo de Multa -->
+<!-- ═══ MODAL EDITAR MULTA ═══ -->
 <div id="modalEditarMulta" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
         <div class="flex items-center justify-between mb-5">
@@ -661,83 +967,126 @@ $pageTitle = 'Cartera y Financiero – Kabash Retail';
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">Precio por defecto ($)</label>
-                <input type="number" name="valor_multa" id="editMultaValor" min="1" step="0.01"
-                       placeholder="Opcional"
+                <input type="number" name="valor_multa" id="editMultaValor" min="1" step="0.01" placeholder="Opcional"
                        class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
-                <p class="text-xs text-slate-400 mt-1">Si se deja vacío, no habrá precio predeterminado.</p>
             </div>
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalEditarMulta')"
-                        class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
-                    Cancelar
-                </button>
+                        class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">Cancelar</button>
                 <button type="submit"
                         class="flex-1 py-2.5 rounded-xl bg-warning text-white font-semibold text-sm hover:bg-amber-500 transition">
-                    <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar cambios
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
                 </button>
             </div>
         </form>
     </div>
 </div>
 
-
 <script>
+const BASE_URL = '<?= addslashes(BASE_URL) ?>';
+
+// Modales
 function toggleModal(id) {
     document.getElementById(id).classList.toggle('hidden');
 }
+['modalCrearFactura','modalEditarFactura','modalEditarMulta','modalConfigFinanciera'].forEach(id => {
+    document.getElementById(id).addEventListener('click', e => { if (e.target === document.getElementById(id)) toggleModal(id); });
+});
 
+// Editar factura
 function abrirEditarFactura(f) {
-    document.getElementById('editFacturaId').value  = f.id;
-    document.getElementById('editConceptoId').value = f.concepto_id;
-    document.getElementById('editMontoBase').value  = f.monto_base;
-    document.getElementById('editPeriodo').value    = f.periodo.substring(0, 7);
+    document.getElementById('editFacturaId').value   = f.id;
+    document.getElementById('editConceptoId').value  = f.concepto_id;
+    document.getElementById('editMontoBase').value   = f.monto_base;
+    document.getElementById('editPeriodo').value     = f.periodo.substring(0, 7);
     document.getElementById('editFechaLimite').value = f.fecha_limite;
-    document.getElementById('editEstado').value     = f.estado;
-    document.getElementById('editCargoGestionDisplay').textContent =
-        '$' + parseFloat(f.cargo_gestion).toLocaleString('es-CO');
-    document.getElementById('editFacturaResidente').textContent =
-        f.nombre + ' ' + f.apellido + ' · ' + f.torre + ' – Apto ' + f.apartamento;
+    document.getElementById('editEstado').value      = f.estado;
+    document.getElementById('editCargoGestionDisplay').textContent = '$' + parseFloat(f.cargo_gestion).toLocaleString('es-CO');
+    document.getElementById('editFacturaResidente').textContent    = f.nombre + ' ' + f.apellido + ' · ' + f.torre + ' – Apto ' + f.apartamento;
     toggleModal('modalEditarFactura');
 }
 
-function filtrarResidentesPorConcepto(conceptoSelect) {
-    const opt        = conceptoSelect.options[conceptoSelect.selectedIndex];
-    const tipo       = opt?.dataset.tipo ?? '';
-    const valor      = opt?.dataset.valor ?? '';
-    const avisoVal   = document.getElementById('avisoValorMulta');
-    const montoInput = document.getElementById('crearMontoBase');
-
-    if (tipo === 'multa' && valor !== '') {
-        montoInput.value = valor;
-        avisoVal.classList.remove('hidden');
+// Nueva factura modal
+function filtrarResidentesPorConcepto(sel) {
+    const opt   = sel.options[sel.selectedIndex];
+    const valor = opt?.dataset.valor ?? '';
+    const aviso = document.getElementById('avisoValorMulta');
+    const monto = document.getElementById('crearMontoBase');
+    if (opt?.dataset.tipo === 'multa' && valor) {
+        monto.value = valor;
+        aviso.classList.remove('hidden');
     } else {
-        avisoVal.classList.add('hidden');
-        if (tipo === 'multa') montoInput.value = '';
+        aviso.classList.add('hidden');
     }
 }
-
-function autoApartamento(residenteSelect) {
-    const aptoId = residenteSelect.options[residenteSelect.selectedIndex].dataset.apto;
-    const aptoSelect = document.getElementById('selectApartamento');
-    if (aptoId) {
-        aptoSelect.value = aptoId;
-    } else {
-        aptoSelect.value = '';
-    }
+function autoApartamento(sel) {
+    const aptoId = sel.options[sel.selectedIndex].dataset.apto;
+    if (aptoId) document.getElementById('selectApartamento').value = aptoId;
 }
 
+// Editar multa
 function abrirEditarMulta(id, nombre, valor) {
-    document.getElementById('editMultaId').value    = id;
+    document.getElementById('editMultaId').value     = id;
     document.getElementById('editMultaNombre').value = nombre;
     document.getElementById('editMultaValor').value  = valor !== null ? valor : '';
     toggleModal('modalEditarMulta');
 }
 
-['modalCrearFactura', 'modalEditarFactura', 'modalEditarMulta'].forEach(id => {
-    document.getElementById(id).addEventListener('click', function(e) {
-        if (e.target === this) this.classList.add('hidden');
+// ── Agregar cobro: alcance dinámico ──
+function cambiarAlcance(val) {
+    document.getElementById('selectorTorre').classList.toggle('hidden', val !== 'torre');
+    document.getElementById('selectorApto').classList.toggle('hidden', val !== 'apto');
+}
+
+function cargarAptosCobro(torreId) {
+    // En una mejora futura se cargarían vía AJAX; por ahora navega al filtro
+}
+
+function cargarResidentesCobro(torreId) {
+    const sel = document.getElementById('residenteCobro');
+    Array.from(sel.options).forEach(opt => {
+        if (opt.value === '') { opt.hidden = false; return; }
+        opt.hidden = torreId ? opt.dataset.torre !== document.getElementById('torreIdApto').options[document.getElementById('torreIdApto').selectedIndex]?.text : false;
     });
+    sel.value = '';
+    document.getElementById('aptoCobro').value = '';
+}
+
+document.getElementById('residenteCobro')?.addEventListener('change', function() {
+    const opt = this.options[this.selectedIndex];
+    document.getElementById('aptoCobro').value = opt.dataset.apto ?? '';
 });
+
+// Pre-llenar monto si el concepto tiene valor por defecto
+document.getElementById('formNuevoCobro')?.querySelector('[name="concepto_id"]')?.addEventListener('change', function() {
+    const val = this.options[this.selectedIndex]?.dataset.valor;
+    if (val) document.getElementById('montoCobro').value = val;
+});
+
+// ── Reportes: descargar CSV por periodo ──
+function descargarReportePeriodo() {
+    const desde  = document.getElementById('rptDesde').value;
+    const hasta  = document.getElementById('rptHasta').value;
+    const estado = document.getElementById('rptEstado').value;
+    let url = BASE_URL + 'views/contador/exportar.php?format=csv&desde=' + desde + '&hasta=' + hasta;
+    if (estado) url += '&estado=' + estado;
+    window.location.href = url;
+}
+
+// ── Reporte: cargar aptos según torre ──
+function cargarAptosReporte(torreId) {
+    const sel = document.getElementById('rptApto');
+    sel.innerHTML = '<option value="">Seleccione apto</option>';
+    if (!torreId) return;
+    // Filtrar desde los apartamentos ya cargados en JS
+    const aptos = <?= json_encode(array_map(fn($a) => ['id'=>$a['id'],'numero'=>$a['numero'],'torre_id'=>$a['torre_id']], $apartamentos)) ?>;
+    aptos.filter(a => a.torre_id == torreId).forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = 'Apto ' + a.numero;
+        sel.appendChild(opt);
+    });
+}
 </script>
 
 </div></body></html>
