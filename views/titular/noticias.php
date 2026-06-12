@@ -106,7 +106,7 @@ function renderContenidoNoticia(string $texto): string {
             <div id="body-<?= $i ?>" class="hidden">
                 <?php if (!empty($n['imagen_url'])): ?>
                 <img src="<?= BASE_URL ?>uploads/<?= htmlspecialchars($n['imagen_url']) ?>"
-                     alt="Imagen del comunicado"
+                     alt="comunicado"
                      class="w-full max-h-64 object-cover">
                 <?php endif; ?>
                 <div class="px-6 pb-5 pt-1 space-y-1 border-t border-slate-100">
