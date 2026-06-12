@@ -50,6 +50,18 @@ class EncuestaController {
                 $op = trim((string)$op);
                 if ($op !== '') $this->em->agregarOpcion($id, $op);
             }
+
+            // Opciones por defecto si el admin no agregó ninguna
+            if (empty(array_filter(array_map('trim', $opciones)))) {
+                if ($tipo === 'si_no') {
+                    $this->em->agregarOpcion($id, 'Sí');
+                    $this->em->agregarOpcion($id, 'No');
+                } elseif ($tipo === 'calificacion') {
+                    foreach (['1', '2', '3', '4', '5'] as $v) {
+                        $this->em->agregarOpcion($id, $v);
+                    }
+                }
+            }
         } catch (PDOException $e) {
             $_SESSION['error'] = 'Error al guardar la encuesta: ' . $e->getMessage();
             header('Location: ' . BASE_URL . 'views/administrador/encuestas.php');
@@ -139,6 +151,41 @@ class EncuestaController {
         if ($opcionId) $this->em->eliminarOpcion($opcionId);
 
         header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $encuestaId);
+        exit;
+    }
+
+    public function votar(): void {
+        Auth::requerir('titular');
+        Auth::verificarCsrf();
+
+        $encuestaId = (int)(filter_input(INPUT_POST, 'encuesta_id', FILTER_SANITIZE_NUMBER_INT) ?? 0);
+        $opcionId   = (int)(filter_input(INPUT_POST, 'opcion_id',   FILTER_SANITIZE_NUMBER_INT) ?? 0);
+        $usuarioId  = (int) $_SESSION['usuario_id'];
+        $anchor     = $encuestaId ? '#encuesta-' . $encuestaId : '';
+        $base       = BASE_URL . 'views/titular/noticias.php';
+
+        if (!$encuestaId || !$opcionId) {
+            $_SESSION['error'] = 'Selecciona una opción antes de votar.';
+            header('Location: ' . $base . $anchor);
+            exit;
+        }
+
+        $encuesta = $this->em->getById($encuestaId);
+        if (!$encuesta || $encuesta['estado'] !== 'activa') {
+            $_SESSION['error'] = 'La encuesta no está disponible.';
+            header('Location: ' . $base . $anchor);
+            exit;
+        }
+
+        if ($this->em->yaVoto($encuestaId, $usuarioId)) {
+            $_SESSION['error'] = 'Ya respondiste esta encuesta.';
+            header('Location: ' . $base . $anchor);
+            exit;
+        }
+
+        $this->em->votar($encuestaId, $opcionId, $usuarioId);
+        $_SESSION['success_encuesta_' . $encuestaId] = true;
+        header('Location: ' . $base . $anchor);
         exit;
     }
 }

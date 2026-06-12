@@ -2,6 +2,8 @@
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
+require_once __DIR__ . '/../../models/ReservaModel.php';
+require_once __DIR__ . '/../../models/EncuestaModel.php';
 
 Auth::requerir('administrador');
 
@@ -103,6 +105,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $noticias  = $nm->getTodas();
+$rm        = new ReservaModel();
+$reservas  = $rm->getReservasActivasProximas();
+$em        = new EncuestaModel();
+$encuestas = $em->getTodas(['estado' => 'activa']);
+$opcionesMap = [];
+foreach ($encuestas as $enc) {
+    $opcionesMap[$enc['id']] = $em->getOpciones((int)$enc['id']);
+}
 $pageTitle = 'Noticias – Kabash Retail';
 ?>
 <?php include __DIR__ . '/../layouts/head.php'; ?>
@@ -203,6 +213,99 @@ $pageTitle = 'Noticias – Kabash Retail';
         ico.style.transform = open ? '' : 'rotate(180deg)';
     }
     </script>
+
+    <!-- ── Encuestas Activas ────────────────────────────────────── -->
+    <?php if (!empty($encuestas)): ?>
+    <div class="mt-8">
+        <h2 class="text-lg font-bold text-dark mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-square-poll-vertical text-primary"></i> Encuestas Activas
+        </h2>
+        <div class="space-y-4 max-w-2xl">
+        <?php foreach ($encuestas as $enc):
+            $eid     = (int) $enc['id'];
+            $opciones = $opcionesMap[$eid] ?? [];
+            $total   = (int) $enc['total_votos'];
+
+            $tipoBadge = match($enc['tipo']) {
+                'si_no'        => ['bg-purple-100 text-purple-700', 'Sí / No'],
+                'calificacion' => ['bg-yellow-100 text-yellow-700', 'Calificación'],
+                default        => ['bg-blue-100 text-blue-700',     'Opción múltiple'],
+            };
+        ?>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap mb-1">
+                        <span class="<?= $tipoBadge[0] ?> text-xs font-medium px-2 py-0.5 rounded-full">
+                            <?= $tipoBadge[1] ?>
+                        </span>
+                        <?php if ((int)$enc['dias_restantes'] <= 3): ?>
+                        <span class="bg-red-100 text-red-600 text-xs font-medium px-2 py-0.5 rounded-full">
+                            Cierra en <?= (int)$enc['dias_restantes'] ?> día<?= $enc['dias_restantes'] != 1 ? 's' : '' ?>
+                        </span>
+                        <?php endif; ?>
+                    </div>
+                    <p class="font-bold text-dark"><?= htmlspecialchars($enc['titulo']) ?></p>
+                    <p class="text-slate-500 text-sm mt-0.5"><?= htmlspecialchars($enc['pregunta']) ?></p>
+                </div>
+                <div class="text-right shrink-0">
+                    <p class="text-xs text-slate-400">Cierra <?= date('d/m/Y', strtotime($enc['fecha_cierre'])) ?></p>
+                    <p class="text-xs font-semibold text-primary mt-0.5"><?= $total ?> voto<?= $total !== 1 ? 's' : '' ?></p>
+                </div>
+            </div>
+
+            <?php if (empty($opciones)): ?>
+            <p class="text-sm text-slate-400 italic">Sin opciones configuradas.</p>
+            <?php else: ?>
+            <div class="space-y-2.5">
+                <?php foreach ($opciones as $op):
+                    $pct = $total > 0 ? round((int)$op['votos'] / $total * 100) : 0;
+                ?>
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-600 font-medium"><?= htmlspecialchars($op['texto']) ?></span>
+                        <span class="text-slate-400"><?= $op['votos'] ?> (<?= $pct ?>%)</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-2">
+                        <div class="bg-primary h-2 rounded-full" style="width: <?= $pct ?>%"></div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <!-- ── Espacios Reservados ──────────────────────────────────── -->
+    <?php if (!empty($reservas)): ?>
+    <div class="mt-8">
+        <h2 class="text-lg font-bold text-dark mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-calendar-check text-primary"></i> Espacios Reservados
+        </h2>
+        <div class="space-y-2 max-w-2xl">
+            <?php foreach ($reservas as $r): ?>
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 px-5 py-4 flex items-center gap-4">
+                <div class="w-11 h-11 rounded-xl bg-primary/10 flex flex-col items-center justify-center shrink-0 text-primary">
+                    <span class="text-[10px] font-bold leading-none uppercase"><?= date('M', strtotime($r['fecha_reserva'])) ?></span>
+                    <span class="text-base font-extrabold leading-none"><?= date('d', strtotime($r['fecha_reserva'])) ?></span>
+                </div>
+                <div>
+                    <p class="font-semibold text-dark text-sm"><?= htmlspecialchars($r['espacio']) ?></p>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        <?= date('d \d\e F \d\e Y', strtotime($r['fecha_reserva'])) ?>
+                        &nbsp;·&nbsp;
+                        <?= substr($r['hora_inicio'], 0, 5) ?> – <?= substr($r['hora_fin'], 0, 5) ?>
+                    </p>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+
 </main>
 
 <!-- Modal nueva noticia -->

@@ -2,7 +2,7 @@
 -- KABASH RETAIL · Script de instalación completo
 -- Importar en phpMyAdmin sobre base de datos vacía o existente
 -- Motor: MySQL 5.7+ / MariaDB 10.3+
--- Versión: 7 · incluye módulo Encuestas Masivas
+-- Versión: 8 · incluye módulo Reservas de Espacios Comunes
 -- =============================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -20,6 +20,8 @@ USE kabash_retail;
 -- -------------------------------------------------------------
 -- LIMPIEZA (orden inverso por FK)
 -- -------------------------------------------------------------
+DROP TABLE IF EXISTS reservas;
+DROP TABLE IF EXISTS espacios_reserva;
 DROP TABLE IF EXISTS votos_encuesta;
 DROP TABLE IF EXISTS opciones_encuesta;
 DROP TABLE IF EXISTS encuestas;
@@ -415,7 +417,37 @@ CREATE TABLE votos_encuesta (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -------------------------------------------------------------
--- 10. PROCEDIMIENTOS ALMACENADOS
+-- 10. RESERVAS DE ESPACIOS COMUNES
+-- -------------------------------------------------------------
+CREATE TABLE espacios_reserva (
+    id          INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+    nombre      VARCHAR(100)  NOT NULL,
+    descripcion TEXT          DEFAULT NULL,
+    activo      TINYINT(1)    NOT NULL DEFAULT 1,
+    creado_en   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO espacios_reserva (nombre, descripcion) VALUES
+    ('Salón Social',  'Salón disponible para eventos y reuniones'),
+    ('Zona BBQ',      'Zona de parrilla y asados'),
+    ('Cancha Deportiva', 'Cancha múltiple (fútbol, microfútbol, voleibol)'),
+    ('Piscina',       'Piscina del conjunto residencial');
+
+CREATE TABLE reservas (
+    id            INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+    espacio_id    INT UNSIGNED  NOT NULL,
+    usuario_id    INT UNSIGNED  NOT NULL,
+    fecha_reserva DATE          NOT NULL,
+    hora_inicio   TIME          NOT NULL,
+    hora_fin      TIME          NOT NULL,
+    estado        ENUM('activa','cancelada') NOT NULL DEFAULT 'activa',
+    creado_en     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (espacio_id) REFERENCES espacios_reserva(id) ON DELETE CASCADE,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -------------------------------------------------------------
+-- 11. PROCEDIMIENTOS ALMACENADOS
 -- -------------------------------------------------------------
 DELIMITER $$
 
@@ -451,7 +483,7 @@ END$$
 DELIMITER ;
 
 -- -------------------------------------------------------------
--- 11. USUARIO ADMINISTRADOR INICIAL
+-- 12. USUARIO ADMINISTRADOR INICIAL
 -- Correo:   admin@kabash.com
 -- Password: Admin@2025
 -- -------------------------------------------------------------

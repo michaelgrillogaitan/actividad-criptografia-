@@ -107,3 +107,41 @@ if (empty($_SESSION['_migrated_v3'])) {
 
     $_SESSION['_migrated_v3'] = true;
 }
+
+if (empty($_SESSION['_migrated_v4'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+        $__tbl = fn($t) => (bool)$__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t'"
+        )->fetchColumn();
+
+        if (!$__tbl('espacios_reserva'))
+            $__pdo->exec("CREATE TABLE espacios_reserva (
+                id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                nombre      VARCHAR(100) NOT NULL,
+                descripcion TEXT DEFAULT NULL,
+                activo      TINYINT(1)   NOT NULL DEFAULT 1,
+                creado_en   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB");
+
+        if (!$__tbl('reservas'))
+            $__pdo->exec("CREATE TABLE reservas (
+                id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                espacio_id    INT UNSIGNED NOT NULL,
+                usuario_id    INT UNSIGNED NOT NULL,
+                fecha_reserva DATE         NOT NULL,
+                hora_inicio   TIME         NOT NULL,
+                hora_fin      TIME         NOT NULL,
+                estado        ENUM('activa','cancelada') NOT NULL DEFAULT 'activa',
+                creado_en     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (espacio_id) REFERENCES espacios_reserva(id) ON DELETE CASCADE,
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
+            ) ENGINE=InnoDB");
+
+        unset($__pdo, $__tbl);
+    } catch (Throwable) {}
+
+    $_SESSION['_migrated_v4'] = true;
+}

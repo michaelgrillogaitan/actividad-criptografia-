@@ -45,6 +45,29 @@ class EncuestaModel extends BaseModel {
                     FOREIGN KEY (opcion_id)   REFERENCES opciones_encuesta(id) ON DELETE SET NULL
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
             }
+            // Auto-crear opciones para encuestas si_no/calificacion sin opciones
+            if ($this->tablaExiste('encuestas') && $this->tablaExiste('opciones_encuesta')) {
+                $sinOps = $this->query(
+                    "SELECT id, tipo FROM encuestas
+                     WHERE tipo IN ('si_no','calificacion')
+                       AND (SELECT COUNT(*) FROM opciones_encuesta WHERE encuesta_id = encuestas.id) = 0"
+                )->fetchAll();
+                foreach ($sinOps as $enc) {
+                    if ($enc['tipo'] === 'si_no') {
+                        $this->query(
+                            "INSERT INTO opciones_encuesta (encuesta_id, texto) VALUES (?,?),(?,?)",
+                            [$enc['id'], 'Sí', $enc['id'], 'No']
+                        );
+                    } else {
+                        foreach (['1','2','3','4','5'] as $v) {
+                            $this->query(
+                                "INSERT INTO opciones_encuesta (encuesta_id, texto) VALUES (?,?)",
+                                [$enc['id'], $v]
+                            );
+                        }
+                    }
+                }
+            }
         } catch (PDOException) {}
     }
 
@@ -152,5 +175,43 @@ class EncuestaModel extends BaseModel {
         try {
             return $this->query("SELECT id, nombre FROM torres ORDER BY nombre")->fetchAll();
         } catch (PDOException) { return []; }
+    }
+
+    public function getActivasParaTitular(int $usuarioId): array {
+        return $this->query(
+            "SELECT e.*,
+                    (SELECT COUNT(*) FROM votos_encuesta v WHERE v.encuesta_id = e.id) AS total_votos,
+                    (SELECT COUNT(*) FROM votos_encuesta v WHERE v.encuesta_id = e.id AND v.usuario_id = ?) AS ya_voto,
+                    DATEDIFF(e.fecha_cierre, CURDATE()) AS dias_restantes
+             FROM encuestas e
+             WHERE e.estado = 'activa'
+               AND e.fecha_cierre >= CURDATE()
+               AND (
+                   e.destinatario = 'todo'
+                   OR (e.destinatario = 'torre' AND e.torre_id = (
+                       SELECT a.torre_id
+                       FROM historial_propiedad hp
+                       JOIN apartamentos a ON a.id = hp.apartamento_id
+                       WHERE hp.usuario_id = ? AND hp.fecha_fin IS NULL
+                       LIMIT 1
+                   ))
+               )
+             ORDER BY e.creado_en DESC",
+            [$usuarioId, $usuarioId]
+        )->fetchAll();
+    }
+
+    public function yaVoto(int $encuestaId, int $usuarioId): bool {
+        return (bool) $this->query(
+            "SELECT COUNT(*) FROM votos_encuesta WHERE encuesta_id = ? AND usuario_id = ?",
+            [$encuestaId, $usuarioId]
+        )->fetchColumn();
+    }
+
+    public function votar(int $encuestaId, int $opcionId, int $usuarioId): void {
+        $this->query(
+            "INSERT IGNORE INTO votos_encuesta (encuesta_id, opcion_id, usuario_id) VALUES (?, ?, ?)",
+            [$encuestaId, $opcionId, $usuarioId]
+        );
     }
 }
