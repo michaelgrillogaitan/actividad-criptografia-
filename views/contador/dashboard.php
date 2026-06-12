@@ -52,8 +52,8 @@ $tasaMora    = $fm->getParametro('tasa_interes_mora');
 
 $pageTitle = 'Panel Financiero – Kabash Retail';
 ?>
-<?php include __DIR__ . '/../layouts/head.php'; ?>
-<?php include __DIR__ . '/../layouts/sidebar.php'; ?>
+<?php include_once __DIR__ . '/../layouts/head.php'; ?>
+<?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-4 sm:p-6 min-h-screen">
 

@@ -16,7 +16,7 @@ class UsuarioController {
         Auth::requerir('administrador');
         $usuarios = $this->usuarios->getTodos();
         $roles    = $this->usuarios->getRoles();
-        include __DIR__ . '/../views/administrador/usuarios.php';
+        include_once __DIR__ . '/../views/administrador/usuarios.php';
     }
 
     public function crear(): void {

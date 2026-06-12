@@ -32,7 +32,7 @@ class TicketController {
             exit;
         }
 
-        include __DIR__ . '/../views/celador/crear_ticket.php';
+        include_once __DIR__ . '/../views/celador/crear_ticket.php';
     }
 
     public function lista(): void {
@@ -43,7 +43,7 @@ class TicketController {
             'rol_creador' => filter_input(INPUT_GET, 'rol_creador', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'titular',
         ];
         $tickets = $this->tickets->getTodos($filtros);
-        include __DIR__ . '/../views/administrador/tickets.php';
+        include_once __DIR__ . '/../views/administrador/tickets.php';
     }
 
     public function actualizarEstado(): void {
@@ -106,7 +106,7 @@ class TicketController {
             'prioridad'=> filter_input(INPUT_GET, 'prioridad', FILTER_SANITIZE_SPECIAL_CHARS),
         ];
         $tickets = $this->tickets->getConvivencia($filtros);
-        include __DIR__ . '/../views/convivencia/tickets.php';
+        include_once __DIR__ . '/../views/convivencia/tickets.php';
     }
 
     public function responder(): void {

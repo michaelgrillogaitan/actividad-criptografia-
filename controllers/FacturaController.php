@@ -17,7 +17,7 @@ class FacturaController {
         $usuarioId = $_SESSION['usuario_id'];
         $facturas  = $this->facturas->getByUsuario($usuarioId);
         $resumen   = $this->calcularResumen($facturas);
-        include __DIR__ . '/../views/titular/estado_cuenta.php';
+        include_once __DIR__ . '/../views/titular/estado_cuenta.php';
     }
 
     // Admin: resumen global de morosidad
@@ -395,7 +395,7 @@ class FacturaController {
         $desde = filter_input(INPUT_GET, 'desde', FILTER_SANITIZE_SPECIAL_CHARS) ?? date('Y-m-01');
         $hasta = filter_input(INPUT_GET, 'hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?? date('Y-m-d');
         $datos = $this->facturas->getReporteFinanciero($desde, $hasta);
-        include __DIR__ . '/../views/contador/reporte.php';
+        include_once __DIR__ . '/../views/contador/reporte.php';
     }
 
     private function calcularResumen(array $facturas): array {

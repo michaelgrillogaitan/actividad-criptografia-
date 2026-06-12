@@ -17,7 +17,7 @@ class ParqueaderoController {
         $titularesMoto  = $this->pm->getTitularesParaAsignar('moto');
         $resultado = $_SESSION['sorteo_resultado'] ?? null;
         unset($_SESSION['sorteo_resultado']);
-        include __DIR__ . '/../views/administrador/parqueaderos.php';
+        include_once __DIR__ . '/../views/administrador/parqueaderos.php';
     }
 
     public function crearZona(): void {

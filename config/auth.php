@@ -9,7 +9,7 @@ class Auth {
         $rolesPermitidos = (array) $rolesPermitidos;
         if (!in_array($_SESSION['usuario_rol'], $rolesPermitidos, true)) {
             http_response_code(403);
-            include __DIR__ . '/../views/errors/403.php';
+            include_once __DIR__ . '/../views/errors/403.php';
             exit;
         }
     }

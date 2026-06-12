@@ -11,8 +11,8 @@ $espacios    = $model->getEspaciosActivos();
 $misReservas = $model->getMisReservas((int) $_SESSION['usuario_id']);
 $pageTitle   = 'Mis Reservas – Kabash Retail';
 ?>
-<?php include __DIR__ . '/../layouts/head.php'; ?>
-<?php include __DIR__ . '/../layouts/sidebar.php'; ?>
+<?php include_once __DIR__ . '/../layouts/head.php'; ?>
+<?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
 

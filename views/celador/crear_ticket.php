@@ -9,8 +9,8 @@ $tm         = new TicketModel();
 $categorias = $tm->getCategorias($_SESSION['usuario_rol'] ?? '');
 $pageTitle  = 'Nueva Solicitud – Kabash Retail';
 ?>
-<?php include __DIR__ . '/../layouts/head.php'; ?>
-<?php include __DIR__ . '/../layouts/sidebar.php'; ?>
+<?php include_once __DIR__ . '/../layouts/head.php'; ?>
+<?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-4 sm:p-6 min-h-screen max-w-2xl mx-auto">
     <div class="mb-6">

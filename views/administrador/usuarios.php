@@ -15,8 +15,8 @@ $pageTitle = 'Usuarios – Kabash Retail';
 $editId = (int)filter_input(INPUT_GET, 'edit', FILTER_SANITIZE_NUMBER_INT);
 $editUser = $editId ? $um->getById($editId) : null;
 ?>
-<?php include __DIR__ . '/../layouts/head.php'; ?>
-<?php include __DIR__ . '/../layouts/sidebar.php'; ?>
+<?php include_once __DIR__ . '/../layouts/head.php'; ?>
+<?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
     <div class="flex items-center justify-between mb-6">
@@ -191,7 +191,7 @@ $editUser = $editId ? $um->getById($editId) : null;
         </div>
         <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php" class="space-y-4">
             <input type="hidden" name="action" value="crear">
-            <?php $formModo = 'crear'; include __DIR__ . '/partials/form_usuario.php'; ?>
+            <?php $formModo = 'crear'; include_once __DIR__ . '/partials/form_usuario.php'; ?>
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalCrear')"
                         class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
@@ -218,7 +218,7 @@ $editUser = $editId ? $um->getById($editId) : null;
         <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php" class="space-y-4">
             <input type="hidden" name="action" value="actualizar">
             <input type="hidden" name="id"     id="editId">
-            <?php $formModo = 'editar'; include __DIR__ . '/partials/form_usuario.php'; ?>
+            <?php $formModo = 'editar'; include_once __DIR__ . '/partials/form_usuario.php'; ?>
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalEditar')"
                         class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50">

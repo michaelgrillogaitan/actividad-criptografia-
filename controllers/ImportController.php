@@ -15,7 +15,7 @@ class ImportController {
 
     public function mostrar(): void {
         Auth::requerir('administrador');
-        include __DIR__ . '/../views/administrador/importar_usuarios.php';
+        include_once __DIR__ . '/../views/administrador/importar_usuarios.php';
     }
 
     public function descargarPlantilla(): void {

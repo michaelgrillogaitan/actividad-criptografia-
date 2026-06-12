@@ -49,8 +49,8 @@ $tipoLabel = fn(string $t): string => match($t) {
 
 $pageTitle = 'Encuestas Masivas – Kabash Retail';
 ?>
-<?php include __DIR__ . '/../layouts/head.php'; ?>
-<?php include __DIR__ . '/../layouts/sidebar.php'; ?>
+<?php include_once __DIR__ . '/../layouts/head.php'; ?>
+<?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <style>
 .enc-row { cursor:pointer; transition:background .15s; }

@@ -52,6 +52,6 @@ class AuthController {
     }
 
     private function renderLogin(string $error = ''): void {
-        include __DIR__ . '/../views/auth/login.php';
+        include_once __DIR__ . '/../views/auth/login.php';
     }
 }

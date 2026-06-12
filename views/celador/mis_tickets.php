@@ -9,8 +9,8 @@ $tm      = new TicketModel();
 $tickets = $tm->getByUsuario($_SESSION['usuario_id']);
 $pageTitle = 'Mis Reportes – Kabash Retail';
 ?>
-<?php include __DIR__ . '/../layouts/head.php'; ?>
-<?php include __DIR__ . '/../layouts/sidebar.php'; ?>
+<?php include_once __DIR__ . '/../layouts/head.php'; ?>
+<?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-4 sm:p-6 min-h-screen">
     <div class="flex items-center justify-between mb-6">

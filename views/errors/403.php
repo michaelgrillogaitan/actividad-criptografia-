@@ -1,5 +1,5 @@
 <?php $pageTitle = 'Acceso denegado'; ?>
-<?php include __DIR__ . '/../layouts/head.php'; ?>
+<?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <div class="min-h-screen flex items-center justify-center">
     <div class="text-center">
         <p class="text-8xl font-black text-slate-100">403</p>

@@ -12,8 +12,8 @@ $residentes  = $apartamento ? $um->getResidentesHogar($titular_id) : [];
 
 $pageTitle = 'Mis Residentes – Kabash Retail';
 ?>
-<?php include __DIR__ . '/../layouts/head.php'; ?>
-<?php include __DIR__ . '/../layouts/sidebar.php'; ?>
+<?php include_once __DIR__ . '/../layouts/head.php'; ?>
+<?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
     <div class="mb-6">
