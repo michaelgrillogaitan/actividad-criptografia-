@@ -32,8 +32,8 @@ unset($_isLocalDev);
 // ─── Cookies de sesión seguras ────────────────────────────────────
 session_set_cookie_params([
     'lifetime' => SESSION_LIFETIME,
-    'path'     => '/Kabash%20Retail_1/', // cookie scoped al proyecto
-    'secure'   => false,                 // true solo con HTTPS
+    'path'     => '/Kabash%20Retail_1/',
+    'secure'   => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
     'httponly' => true,
     'samesite' => 'Strict',
 ]);
