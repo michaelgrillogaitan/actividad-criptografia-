@@ -68,16 +68,16 @@ class FacturaModel extends BaseModel {
         )->fetchAll();
 
         if (!$tieneParqueadero) {
-            foreach ($rows as &$row) { $row['tipo_parqueadero']          = 'ninguno'; }
+            foreach (array_keys($rows) as $i) { $rows[$i]['tipo_parqueadero']         = 'ninguno'; }
         }
         if (!$tieneDiaCobro) {
-            foreach ($rows as &$row) { $row['residente_dia_cobro']       = null; }
+            foreach (array_keys($rows) as $i) { $rows[$i]['residente_dia_cobro']      = null; }
         }
         if (!$tieneVehiculo) {
-            foreach ($rows as &$row) { $row['residente_tipo_vehiculo']   = 'ninguno'; }
+            foreach (array_keys($rows) as $i) { $rows[$i]['residente_tipo_vehiculo']  = 'ninguno'; }
         }
         if (!$tienePlaca) {
-            foreach ($rows as &$row) { $row['residente_placa_vehiculo']  = null; }
+            foreach (array_keys($rows) as $i) { $rows[$i]['residente_placa_vehiculo'] = null; }
         }
         return $rows;
     }
