@@ -155,3 +155,31 @@ if (empty($_SESSION['_migrated_v4'])) {
 
     $_SESSION['_migrated_v4'] = true;
 }
+
+if (empty($_SESSION['_migrated_v5'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Elimina duplicados en conceptos_cobro, conserva el de menor id por nombre
+        $__pdo->exec("DELETE c1 FROM conceptos_cobro c1
+                      INNER JOIN conceptos_cobro c2
+                      WHERE c1.id > c2.id AND c1.nombre = c2.nombre");
+
+        // Agrega restricción UNIQUE para evitar duplicados futuros
+        $__chk = $__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME   = 'conceptos_cobro'
+               AND INDEX_NAME   = 'uq_concepto_nombre'"
+        )->fetchColumn();
+        if (!$__chk) {
+            $__pdo->exec("ALTER TABLE conceptos_cobro ADD UNIQUE KEY uq_concepto_nombre (nombre)");
+        }
+
+        unset($__pdo, $__chk);
+    } catch (Throwable $e) {
+        error_log('[Migración v5] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v5'] = true;
+}
