@@ -32,8 +32,8 @@ unset($_isLocalDev);
 // ─── Cookies de sesión seguras ────────────────────────────────────
 session_set_cookie_params([
     'lifetime' => SESSION_LIFETIME,
-    'path'     => '/Kabash%20Retail_1/',
-    'secure'   => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    'path'     => '/Kabash%20Retail_1/', // cookie scoped al proyecto
+    'secure'   => false,                 // true solo con HTTPS
     'httponly' => true,
     'samesite' => 'Strict',
 ]);
@@ -103,7 +103,9 @@ if (empty($_SESSION['_migrated_v3'])) {
             ('descuento_puntual',      0, 'Monto fijo a descontar de la factura si el pago se realiza dentro del plazo puntual')");
 
         unset($__pdo, $__col, $__tbl);
-    } catch (Throwable) {}
+    } catch (Throwable $e) {
+        error_log('[Migración v3] ' . $e->getMessage());
+    }
 
     $_SESSION['_migrated_v3'] = true;
 }
@@ -141,7 +143,9 @@ if (empty($_SESSION['_migrated_v4'])) {
             ) ENGINE=InnoDB");
 
         unset($__pdo, $__tbl);
-    } catch (Throwable) {}
+    } catch (Throwable $e) {
+        error_log('[Migración v4] ' . $e->getMessage());
+    }
 
     $_SESSION['_migrated_v4'] = true;
 }
