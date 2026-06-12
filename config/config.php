@@ -57,16 +57,19 @@ if (empty($_SESSION['_migrated_v3'])) {
              WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t'"
         )->fetchColumn();
 
-        if (!$__col('usuarios','dia_cobro'))
+        if (!$__col('usuarios','dia_cobro')) {
             $__pdo->exec("ALTER TABLE usuarios ADD COLUMN dia_cobro TINYINT UNSIGNED DEFAULT NULL");
+        }
 
-        if (!$__col('usuarios','placa_vehiculo'))
+        if (!$__col('usuarios','placa_vehiculo')) {
             $__pdo->exec("ALTER TABLE usuarios ADD COLUMN placa_vehiculo VARCHAR(20) DEFAULT NULL");
+        }
 
-        if (!$__col('historial_propiedad','tipo_parqueadero'))
+        if (!$__col('historial_propiedad','tipo_parqueadero')) {
             $__pdo->exec("ALTER TABLE historial_propiedad ADD COLUMN tipo_parqueadero ENUM('ninguno','carro','moto','ambos') NOT NULL DEFAULT 'ninguno'");
+        }
 
-        if (!$__tbl('residentes_hogar'))
+        if (!$__tbl('residentes_hogar')) {
             $__pdo->exec("CREATE TABLE residentes_hogar (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 titular_id INT UNSIGNED NOT NULL,
@@ -80,6 +83,7 @@ if (empty($_SESSION['_migrated_v3'])) {
                 FOREIGN KEY (titular_id) REFERENCES usuarios(id),
                 FOREIGN KEY (apartamento_id) REFERENCES apartamentos(id)
             ) ENGINE=InnoDB");
+        }
 
         $__pdo->exec("UPDATE roles SET nombre='titular' WHERE nombre='residente'");
         $__pdo->exec("UPDATE categorias_ticket SET rol='titular' WHERE rol='residente'");
