@@ -16,8 +16,9 @@ $fp = $esEditar ? 'edt' : 'crt';
 </div>
 
 <div>
-    <label for="<?= $fp ?>_documento" class="block text-xs font-medium text-slate-600 mb-1">Documento de identidad *</label>
-    <input type="text" id="<?= $fp ?>_documento" name="documento_identidad" required maxlength="20"
+    <label for="<?= $fp ?>_documento" class="block text-xs font-medium text-slate-600 mb-1">Documento de identidad <span class="text-red-400 asterisco-doc">*</span></label>
+    <input type="text" id="<?= $fp ?>_documento" name="documento_identidad" maxlength="10"
+           inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)"
            placeholder="Número de cédula o documento"
            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
 </div>
@@ -30,8 +31,10 @@ $fp = $esEditar ? 'edt' : 'crt';
 
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
     <div>
-        <label for="<?= $fp ?>_telefono" class="block text-xs font-medium text-slate-600 mb-1">Teléfono</label>
-        <input type="tel" id="<?= $fp ?>_telefono" name="telefono" maxlength="20"
+        <label for="<?= $fp ?>_telefono" class="block text-xs font-medium text-slate-600 mb-1">Teléfono <span class="text-red-400 asterisco-tel">*</span></label>
+        <input type="tel" id="<?= $fp ?>_telefono" name="telefono" maxlength="10"
+               inputmode="numeric" placeholder="3XXXXXXXXX"
+               oninput="this.value=this.value.replace(/\D/g,'').slice(0,10);if(this.value&&this.value[0]!='3')this.value=('3'+this.value).slice(0,10)"
                class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
     </div>
     <div>

@@ -164,6 +164,7 @@ $editUser = $editId ? $um->getById($editId) : null;
                                       onsubmit="return confirm('¿Desactivar este usuario?')">
                                     <input type="hidden" name="action" value="desactivar">
                                     <input type="hidden" name="id"     value="<?= $u['id'] ?>">
+                                    <?= Auth::campoCsrf() ?>
                                     <button type="submit"
                                             class="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition" title="Desactivar">
                                         <i class="fa-solid fa-ban"></i>
@@ -191,6 +192,7 @@ $editUser = $editId ? $um->getById($editId) : null;
         </div>
         <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php" class="space-y-4">
             <input type="hidden" name="action" value="crear">
+            <?= Auth::campoCsrf() ?>
             <?php $formModo = 'crear'; include_once __DIR__ . '/partials/form_usuario.php'; ?>
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalCrear')"
@@ -218,6 +220,7 @@ $editUser = $editId ? $um->getById($editId) : null;
         <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php" class="space-y-4">
             <input type="hidden" name="action" value="actualizar">
             <input type="hidden" name="id"     id="editId">
+            <?= Auth::campoCsrf() ?>
             <?php $formModo = 'editar'; include_once __DIR__ . '/partials/form_usuario.php'; ?>
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalEditar')"
@@ -247,8 +250,10 @@ function togglePlaca(select) {
 
 function toggleVivienda(select) {
     const rolNombre = (roles.find(r => r.id == select.value)?.nombre ?? '').toLowerCase();
-    const seccion   = select.closest('form').querySelector('.seccion-vivienda');
+    const form      = select.closest('form');
+    const seccion   = form.querySelector('.seccion-vivienda');
     const esTitular = rolNombre === 'titular' || rolNombre === 'residente';
+    const esAdmin   = rolNombre === 'administrador';
     seccion.style.display = esTitular ? '' : 'none';
     const aptoSelect = seccion.querySelector('[name="apartamento_id"]');
     const diaInput   = seccion.querySelector('[name="dia_cobro"]');
@@ -259,6 +264,15 @@ function toggleVivienda(select) {
         aptoSelect.value = '';
         if (diaInput) diaInput.value = '';
     }
+    // Teléfono y documento: obligatorios para todos los roles excepto administrador
+    const docInput = form.querySelector('[name="documento_identidad"]');
+    const telInput = form.querySelector('[name="telefono"]');
+    const docAst   = form.querySelector('.asterisco-doc');
+    const telAst   = form.querySelector('.asterisco-tel');
+    if (docInput) docInput.required = !esAdmin;
+    if (telInput) telInput.required = !esAdmin;
+    if (docAst)  docAst.style.display  = esAdmin ? 'none' : '';
+    if (telAst)  telAst.style.display  = esAdmin ? 'none' : '';
 }
 
 function filtrarApartamentos(torreSelect) {

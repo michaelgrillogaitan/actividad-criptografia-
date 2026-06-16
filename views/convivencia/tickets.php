@@ -18,21 +18,7 @@ $filtros = [
 $categorias = $tm->getCategorias();
 
 // Stats — sin filtro de fecha
-$statsBase   = $tm->getConvivencia([]);
-$total       = count($statsBase);
-$abiertos    = count(array_filter($statsBase, fn($t) => $t['estado'] === 'abierto'));
-$enProceso   = count(array_filter($statsBase, fn($t) => $t['estado'] === 'en_proceso'));
-$cerrados    = count(array_filter($statsBase, fn($t) => $t['estado'] === 'cerrado'));
-$prioAlta    = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'alta'));
-$prioMedia   = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'media'));
-$prioBaja    = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'baja'));
-$respondidos = $enProceso + $cerrados;
-$nivelResp   = $total > 0 ? round($respondidos / $total * 100) : 0;
-$pctAbiertos = $total > 0 ? round($abiertos    / $total * 100, 1) : 0;
-$pctAlta     = $total > 0 ? round($prioAlta    / $total * 100, 1) : 0;
-$pctMedia    = $total > 0 ? round($prioMedia   / $total * 100, 1) : 0;
-$pctBaja     = $total > 0 ? round($prioBaja    / $total * 100, 1) : 0;
-$pctResp     = $total > 0 ? round($respondidos / $total * 100, 1) : 0;
+$statsBase = $tm->getConvivencia([]);
 
 // Tickets filtrados + filtro de fecha en PHP
 $tickets = $tm->getConvivencia($filtros);
@@ -95,33 +81,7 @@ $pageTitle = 'Solicitudes – Convivencia';
     </div>
 
     <!-- ═══ STATS CARDS ═══ -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3 mb-6">
-        <?php
-        $kpis = [
-            ['icon'=>'fa-envelope-open-text','ic'=>'text-primary',   'bg'=>'bg-blue-50',   'val'=>$abiertos,    'label'=>'Tickets abiertos',          'sub'=>$pctAbiertos.'% del total', 'arrow'=>false],
-            ['icon'=>'fa-flag',              'ic'=>'text-red-500',   'bg'=>'bg-red-50',    'val'=>$prioAlta,    'label'=>'Prioridad alta',            'sub'=>$pctAlta.'% del total',     'arrow'=>false],
-            ['icon'=>'fa-circle-half-stroke','ic'=>'text-orange-500','bg'=>'bg-orange-50', 'val'=>$prioMedia,   'label'=>'Prioridad media',           'sub'=>$pctMedia.'% del total',    'arrow'=>false],
-            ['icon'=>'fa-arrow-trend-down',  'ic'=>'text-success',   'bg'=>'bg-green-50',  'val'=>$prioBaja,    'label'=>'Prioridad baja',            'sub'=>$pctBaja.'% del total',     'arrow'=>false],
-            ['icon'=>'fa-inbox',             'ic'=>'text-primary',   'bg'=>'bg-blue-50',   'val'=>$total,       'label'=>'Recibidos en el periodo',   'sub'=>'100% del total',           'arrow'=>false],
-            ['icon'=>'fa-circle-check',      'ic'=>'text-success',   'bg'=>'bg-green-50',  'val'=>$respondidos, 'label'=>'Respondidos en el periodo', 'sub'=>$pctResp.'% del total',     'arrow'=>false],
-            ['icon'=>'fa-chart-pie',         'ic'=>'text-primary',   'bg'=>'bg-blue-50',   'val'=>$nivelResp.'%','label'=>'Nivel de respuesta',      'sub'=>'Objetivo: 80%',            'arrow'=>true],
-        ];
-        foreach ($kpis as $k): ?>
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex flex-col gap-1">
-            <div class="w-9 h-9 rounded-xl <?= $k['bg'] ?> flex items-center justify-center mb-1">
-                <i class="fa-solid <?= $k['icon'] ?> <?= $k['ic'] ?> text-sm"></i>
-            </div>
-            <p class="text-2xl font-black text-dark leading-none"><?= $k['val'] ?></p>
-            <p class="text-xs text-slate-500 leading-tight"><?= $k['label'] ?></p>
-            <p class="text-xs text-slate-400 flex items-center gap-1">
-                <?php if ($k['arrow']): ?>
-                <i class="fa-solid <?= $nivelResp >= 80 ? 'fa-arrow-up text-success' : 'fa-arrow-down text-danger' ?> text-[10px]"></i>
-                <?php endif; ?>
-                <?= $k['sub'] ?>
-            </p>
-        </div>
-        <?php endforeach; ?>
-    </div>
+    <?php include __DIR__ . '/../layouts/_ticket_kpis.php'; ?>
 
     <!-- ═══ FILTERS ═══ -->
     <form method="GET" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-5 no-print">

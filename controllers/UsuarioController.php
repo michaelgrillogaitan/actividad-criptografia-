@@ -25,8 +25,8 @@ class UsuarioController {
         Auth::verificarCsrf();
 
         $data = $this->sanitizarInput();
-        if (!$data['email'] || !$data['nombre'] || !$data['password'] || !$data['documento_identidad']) {
-            $_SESSION['error'] = 'Completa todos los campos obligatorios, incluyendo el documento de identidad.';
+        if (!$data['email'] || !$data['nombre'] || !$data['password']) {
+            $_SESSION['error'] = 'Completa todos los campos obligatorios.';
             header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
             exit;
         }
@@ -39,6 +39,14 @@ class UsuarioController {
                 break;
             }
         }
+
+        $esAdmin = $rolNombre === 'administrador';
+        if (!$esAdmin && (!$data['documento_identidad'] || !$data['telefono'])) {
+            $_SESSION['error'] = 'El teléfono y el documento de identidad son obligatorios para este rol.';
+            header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+            exit;
+        }
+
         if (in_array($rolNombre, ['titular','residente'], true) && empty($data['apartamento_id'])) {
             $_SESSION['error'] = 'El rol Titular requiere asignar una residencia (torre y apartamento).';
             header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');

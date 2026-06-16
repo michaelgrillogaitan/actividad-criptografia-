@@ -48,9 +48,7 @@ class TicketModel extends BaseModel {
         )->fetchAll();
     }
 
-    public function getTodos(array $filtros = []): array {
-        $where  = ["t.status_archivado = 0"];
-        $params = [];
+    private function aplicarFiltros(array &$where, array &$params, array $filtros): void {
         if (!empty($filtros['estado'])) {
             $where[]  = "t.estado = ?";
             $params[] = $filtros['estado'];
@@ -59,10 +57,6 @@ class TicketModel extends BaseModel {
             $where[]  = "t.prioridad = ?";
             $params[] = $filtros['prioridad'];
         }
-        if (!empty($filtros['rol_creador'])) {
-            $where[]  = "r.nombre = ?";
-            $params[] = $filtros['rol_creador'];
-        }
         if (!empty($filtros['categoria_id'])) {
             if ($filtros['categoria_id'] === 'otros') {
                 $where[] = "ct.nombre = 'Otros'";
@@ -70,6 +64,16 @@ class TicketModel extends BaseModel {
                 $where[]  = "t.categoria_id = ?";
                 $params[] = (int) $filtros['categoria_id'];
             }
+        }
+    }
+
+    public function getTodos(array $filtros = []): array {
+        $where  = ["t.status_archivado = 0"];
+        $params = [];
+        $this->aplicarFiltros($where, $params, $filtros);
+        if (!empty($filtros['rol_creador'])) {
+            $where[]  = "r.nombre = ?";
+            $params[] = $filtros['rol_creador'];
         }
         $sql = "SELECT t.*, ct.nombre AS categoria, r.nombre AS creador_rol,
                        u.nombre AS creador_nombre, u.apellido AS creador_apellido,
@@ -94,22 +98,7 @@ class TicketModel extends BaseModel {
     public function getConvivencia(array $filtros = []): array {
         $where  = ["t.status_archivado = 0", "t.reenviado_convivencia = 1"];
         $params = [];
-        if (!empty($filtros['estado'])) {
-            $where[]  = "t.estado = ?";
-            $params[] = $filtros['estado'];
-        }
-        if (!empty($filtros['prioridad'])) {
-            $where[]  = "t.prioridad = ?";
-            $params[] = $filtros['prioridad'];
-        }
-        if (!empty($filtros['categoria_id'])) {
-            if ($filtros['categoria_id'] === 'otros') {
-                $where[] = "ct.nombre = 'Otros'";
-            } else {
-                $where[]  = "t.categoria_id = ?";
-                $params[] = (int) $filtros['categoria_id'];
-            }
-        }
+        $this->aplicarFiltros($where, $params, $filtros);
         return $this->query(
             "SELECT t.*, ct.nombre AS categoria, ct.rol AS categoria_rol,
                     u.nombre AS creador_nombre, u.apellido AS creador_apellido, r.nombre AS creador_rol
