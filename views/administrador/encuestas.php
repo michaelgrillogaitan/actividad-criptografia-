@@ -378,15 +378,15 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                         <!-- Tipo + destinatario -->
                         <div class="grid grid-cols-2 gap-3 mb-4">
                             <div>
-                                <label class="text-xs text-slate-500 font-medium mb-1 block">Tipo</label>
-                                <select name="tipo" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
+                                <label for="editTipo" class="text-xs text-slate-500 font-medium mb-1 block">Tipo</label>
+                                <select id="editTipo" name="tipo" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                                     <option value="opcion_multiple" <?= $enc['tipo']==='opcion_multiple'?'selected':'' ?>>Opción múltiple</option>
                                     <option value="si_no"           <?= $enc['tipo']==='si_no'?'selected':'' ?>>Sí / No</option>
                                     <option value="calificacion"    <?= $enc['tipo']==='calificacion'?'selected':'' ?>>Calificación</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="text-xs text-slate-500 font-medium mb-1 block">Destinatario</label>
+                                <label for="editDest" class="text-xs text-slate-500 font-medium mb-1 block">Destinatario</label>
                                 <select name="destinatario" id="editDest" onchange="toggleEditTorre()"
                                         class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                                     <option value="todo"  <?= $enc['destinatario']==='todo'?'selected':'' ?>>Todo el conjunto</option>
@@ -397,8 +397,8 @@ $pageTitle = 'Encuestas Masivas – Habbit';
 
                         <!-- Torre select -->
                         <div id="editTorreWrap" class="mb-4 <?= $enc['destinatario']==='torre' ? '':'hidden' ?>">
-                            <label class="text-xs text-slate-500 font-medium mb-1 block">Torre</label>
-                            <select name="torre_id" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
+                            <label for="editTorreId" class="text-xs text-slate-500 font-medium mb-1 block">Torre</label>
+                            <select id="editTorreId" name="torre_id" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                                 <option value="">— Seleccionar —</option>
                                 <?php foreach ($torres as $t): ?>
                                 <option value="<?= $t['id'] ?>" <?= $enc['torre_id']==$t['id']?'selected':'' ?>>
@@ -411,13 +411,13 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                         <!-- Fecha cierre + estado toggle -->
                         <div class="grid grid-cols-2 gap-3 mb-5">
                             <div>
-                                <label class="text-xs text-slate-500 font-medium mb-1 block">Fecha de cierre *</label>
-                                <input type="date" name="fecha_cierre" required
+                                <label for="editFechaCierre" class="text-xs text-slate-500 font-medium mb-1 block">Fecha de cierre *</label>
+                                <input type="date" id="editFechaCierre" name="fecha_cierre" required
                                        value="<?= htmlspecialchars($enc['fecha_cierre']) ?>"
                                        class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                             </div>
                             <div>
-                                <label class="text-xs text-slate-500 font-medium mb-1 block">Estado</label>
+                                <p class="text-xs text-slate-500 font-medium mb-1">Estado</p>
                                 <label class="toggle-wrap flex items-center gap-2.5 mt-2 cursor-pointer select-none">
                                     <input type="checkbox" name="estado_activa" value="1" class="sr-only"
                                            <?= in_array($enc['estado'],['activa','programada']) ? 'checked' : '' ?>>
@@ -513,7 +513,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="text-xs text-slate-500 font-medium mb-1 block">Tipo de encuesta *</label>
+                    <label for="modalTipo" class="text-xs text-slate-500 font-medium mb-1 block">Tipo de encuesta *</label>
                     <select name="tipo" id="modalTipo" onchange="toggleOpciones()"
                             class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <option value="opcion_multiple">Opción múltiple</option>
@@ -522,8 +522,8 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                     </select>
                 </div>
                 <div>
-                    <label class="text-xs text-slate-500 font-medium mb-1 block">Estado *</label>
-                    <select name="estado"
+                    <label for="modalEstado" class="text-xs text-slate-500 font-medium mb-1 block">Estado *</label>
+                    <select id="modalEstado" name="estado"
                             class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <option value="activa">Activa</option>
                         <option value="programada">Programada</option>
@@ -533,7 +533,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="text-xs text-slate-500 font-medium mb-1 block">Destinatario *</label>
+                    <label for="modalDest" class="text-xs text-slate-500 font-medium mb-1 block">Destinatario *</label>
                     <select name="destinatario" id="modalDest" onchange="toggleModalTorre()"
                             class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <option value="todo">Todo el conjunto</option>
@@ -541,8 +541,8 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                     </select>
                 </div>
                 <div id="modalTorreWrap" class="hidden">
-                    <label class="text-xs text-slate-500 font-medium mb-1 block">Torre *</label>
-                    <select name="torre_id"
+                    <label for="modalTorreSelect" class="text-xs text-slate-500 font-medium mb-1 block">Torre *</label>
+                    <select id="modalTorreSelect" name="torre_id"
                             class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <option value="">— Seleccionar —</option>
                         <?php foreach ($torres as $t): ?>
@@ -551,8 +551,8 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                     </select>
                 </div>
                 <div id="modalFechaCols">
-                    <label class="text-xs text-slate-500 font-medium mb-1 block">Fecha de cierre *</label>
-                    <input type="date" name="fecha_cierre" required
+                    <label for="modalFechaCierre" class="text-xs text-slate-500 font-medium mb-1 block">Fecha de cierre *</label>
+                    <input type="date" id="modalFechaCierre" name="fecha_cierre" required
                            min="<?= date('Y-m-d') ?>"
                            class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
@@ -561,7 +561,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
             <!-- Opciones dinámicas -->
             <div id="seccionOpciones">
                 <div class="flex items-center justify-between mb-2">
-                    <label class="text-xs text-slate-500 font-medium">Opciones de respuesta *</label>
+                    <p class="text-xs text-slate-500 font-medium">Opciones de respuesta *</p>
                     <button type="button" onclick="agregarOpcionModal()"
                             class="text-primary text-xs font-semibold hover:underline">
                         + Agregar opción
