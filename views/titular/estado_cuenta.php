@@ -192,8 +192,8 @@ $totalDeuda = array_sum(array_map(
 
             <div class="space-y-4">
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Método de pago</label>
-                    <select name="metodo" required
+                    <label for="pagoMetodo" class="block text-sm font-medium text-slate-700 mb-1.5">Método de pago</label>
+                    <select id="pagoMetodo" name="metodo" required
                             class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <option value="transferencia">Transferencia bancaria</option>
                         <option value="efectivo">Efectivo</option>
@@ -202,8 +202,8 @@ $totalDeuda = array_sum(array_map(
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Número de referencia</label>
-                    <input type="text" name="referencia" maxlength="100"
+                    <label for="pagoReferencia" class="block text-sm font-medium text-slate-700 mb-1.5">Número de referencia</label>
+                    <input id="pagoReferencia" type="text" name="referencia" maxlength="100"
                            placeholder="Ej: TXN-2025-001234"
                            class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>

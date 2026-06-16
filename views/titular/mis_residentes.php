@@ -132,24 +132,24 @@ $pageTitle = 'Mis Residentes – Habbit';
                 <?= Auth::campoCsrf() ?>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Nombre *</label>
-                    <input type="text" name="nombre" required maxlength="80"
+                    <label for="residenteNombre" class="block text-xs font-medium text-slate-600 mb-1">Nombre *</label>
+                    <input id="residenteNombre" type="text" name="nombre" required maxlength="80"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Apellido *</label>
-                    <input type="text" name="apellido" required maxlength="80"
+                    <label for="residenteApellido" class="block text-xs font-medium text-slate-600 mb-1">Apellido *</label>
+                    <input id="residenteApellido" type="text" name="apellido" required maxlength="80"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Documento de identidad *</label>
-                    <input type="text" name="documento_identidad" required maxlength="20"
+                    <label for="residenteDocumento" class="block text-xs font-medium text-slate-600 mb-1">Documento de identidad *</label>
+                    <input id="residenteDocumento" type="text" name="documento_identidad" required maxlength="20"
                            placeholder="Cédula o pasaporte"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Teléfono</label>
-                    <input type="tel" name="telefono" maxlength="20"
+                    <label for="residenteTelefono" class="block text-xs font-medium text-slate-600 mb-1">Teléfono</label>
+                    <input id="residenteTelefono" type="tel" name="telefono" maxlength="20"
                            placeholder="Ej: 3001234567"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>

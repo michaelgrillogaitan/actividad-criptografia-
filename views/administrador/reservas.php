@@ -199,14 +199,14 @@ $pageTitle = 'Reservas – Habbit';
             <?= Auth::campoCsrf() ?>
             <input type="hidden" name="action" value="crear_espacio">
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Nombre *</label>
-                <input type="text" name="nombre" required maxlength="100"
+                <label for="creaEspacioNombre" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre *</label>
+                <input type="text" id="creaEspacioNombre" name="nombre" required maxlength="100"
                        placeholder="Ej: Salón de Eventos, Zona BBQ…"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Descripción <span class="text-slate-400 font-normal">(opcional)</span></label>
-                <textarea name="descripcion" rows="3" maxlength="500"
+                <label for="creaEspacioDesc" class="block text-sm font-medium text-slate-700 mb-1.5">Descripción <span class="text-slate-400 font-normal">(opcional)</span></label>
+                <textarea id="creaEspacioDesc" name="descripcion" rows="3" maxlength="500"
                           placeholder="Capacidad, normas de uso…"
                           class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"></textarea>
             </div>
@@ -235,12 +235,12 @@ $pageTitle = 'Reservas – Habbit';
             <input type="hidden" name="action" value="actualizar_espacio">
             <input type="hidden" name="id"     id="editId">
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Nombre *</label>
+                <label for="editNombre" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre *</label>
                 <input type="text" name="nombre" id="editNombre" required maxlength="100"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Descripción</label>
+                <label for="editDescripcion" class="block text-sm font-medium text-slate-700 mb-1.5">Descripción</label>
                 <textarea name="descripcion" id="editDescripcion" rows="3" maxlength="500"
                           class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"></textarea>
             </div>

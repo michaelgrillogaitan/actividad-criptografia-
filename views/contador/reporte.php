@@ -57,18 +57,18 @@ $pageTitle = 'Reportes Financieros – Habbit';
         <form method="GET" class="flex flex-wrap gap-4 items-end">
             <input type="hidden" name="tab" value="<?= htmlspecialchars($tab) ?>">
             <div>
-                <label class="block text-xs font-medium text-slate-500 mb-1.5">Desde</label>
-                <input type="date" name="desde" value="<?= htmlspecialchars($desde) ?>"
+                <label for="cntDesde" class="block text-xs font-medium text-slate-500 mb-1.5">Desde</label>
+                <input id="cntDesde" type="date" name="desde" value="<?= htmlspecialchars($desde) ?>"
                        class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-500 mb-1.5">Hasta</label>
-                <input type="date" name="hasta" value="<?= htmlspecialchars($hasta) ?>"
+                <label for="cntHasta" class="block text-xs font-medium text-slate-500 mb-1.5">Hasta</label>
+                <input id="cntHasta" type="date" name="hasta" value="<?= htmlspecialchars($hasta) ?>"
                        class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-500 mb-1.5">Estado</label>
-                <select name="estado"
+                <label for="cntEstado" class="block text-xs font-medium text-slate-500 mb-1.5">Estado</label>
+                <select id="cntEstado" name="estado"
                         class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value=""        <?= $estado===''         ? 'selected':'' ?>>Todos</option>
                     <option value="pagado"  <?= $estado==='pagado'   ? 'selected':'' ?>>Pagadas</option>

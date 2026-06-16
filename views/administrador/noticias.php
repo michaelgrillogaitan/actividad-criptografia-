@@ -312,20 +312,20 @@ $pageTitle = 'Noticias – Habbit';
             <?= Auth::campoCsrf() ?>
 
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Título *</label>
-                <input type="text" name="titulo" required maxlength="150"
+                <label for="noticiaTitulo" class="block text-sm font-medium text-slate-700 mb-1.5">Título *</label>
+                <input type="text" id="noticiaTitulo" name="titulo" required maxlength="150"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Contenido *</label>
-                <textarea name="contenido" required rows="5"
+                <label for="noticiaContenido" class="block text-sm font-medium text-slate-700 mb-1.5">Contenido *</label>
+                <textarea id="noticiaContenido" name="contenido" required rows="5"
                           class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
                           placeholder="Escribe el comunicado aquí…"></textarea>
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                <label for="inputImagen" class="block text-sm font-medium text-slate-700 mb-1.5">
                     Imagen <span class="text-slate-400 font-normal">(opcional · JPG, PNG, GIF, WEBP · máx 5 MB)</span>
                 </label>
                 <label class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition" id="zonaImagen">

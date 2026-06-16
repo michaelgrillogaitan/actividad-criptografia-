@@ -36,8 +36,8 @@ $pageTitle = 'Mis Solicitudes – Habbit';
     <!-- Filtros -->
     <form method="GET" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-5 flex flex-wrap gap-3 items-end">
         <div>
-            <label class="block text-xs font-medium text-slate-500 mb-1">Estado</label>
-            <select name="estado" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            <label for="titEstado" class="block text-xs font-medium text-slate-500 mb-1">Estado</label>
+            <select id="titEstado" name="estado" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <option value="">Todos</option>
                 <?php foreach (['abierto' => 'Abierto', 'en_proceso' => 'En proceso', 'cerrado' => 'Cerrado'] as $val => $lbl): ?>
                 <option value="<?= $val ?>" <?= $filtros['estado'] === $val ? 'selected' : '' ?>><?= $lbl ?></option>
@@ -45,8 +45,8 @@ $pageTitle = 'Mis Solicitudes – Habbit';
             </select>
         </div>
         <div>
-            <label class="block text-xs font-medium text-slate-500 mb-1">Categoría</label>
-            <select name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            <label for="titCategoria" class="block text-xs font-medium text-slate-500 mb-1">Categoría</label>
+            <select id="titCategoria" name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <option value="">Todas</option>
                 <?php foreach ($categorias as $cat): ?>
                 <?php if (strtolower($cat['nombre']) === 'otros') continue; ?>

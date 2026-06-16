@@ -299,12 +299,12 @@ $pageTitle = 'Parqueaderos – Habbit';
             <input type="hidden" name="action" value="crear_zona">
             <?= Auth::campoCsrf() ?>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la zona *</label>
-                <input type="text" name="nombre" required placeholder="Ej: Zona A, Sótano 1"
+                <label for="zonaFormNombre" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la zona *</label>
+                <input type="text" id="zonaFormNombre" name="nombre" required placeholder="Ej: Zona A, Sótano 1"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Tipo *</label>
+                <p class="block text-sm font-medium text-slate-700 mb-1.5">Tipo *</p>
                 <div class="grid grid-cols-2 gap-3">
                     <label class="flex items-center gap-2 border border-slate-200 rounded-xl px-4 py-3 cursor-pointer hover:border-blue-400 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
                         <input type="radio" name="tipo" value="carro" required class="accent-blue-500">
@@ -317,7 +317,7 @@ $pageTitle = 'Parqueaderos – Habbit';
                 </div>
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Crear parqueaderos automáticamente</label>
+                <label for="cantZona" class="block text-sm font-medium text-slate-700 mb-1.5">Crear parqueaderos automáticamente</label>
                 <input type="number" name="cantidad" min="0" max="100" value="0" id="cantZona" oninput="prevZona(this)"
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <p class="text-xs text-slate-400 mt-1">Pon 0 para crear los parqueaderos manualmente.</p>

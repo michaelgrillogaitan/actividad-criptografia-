@@ -43,8 +43,8 @@ $pageTitle   = 'Mis Reservas – Habbit';
                     <input type="hidden" name="action" value="crear_reserva">
 
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1.5">Espacio *</label>
-                        <select name="espacio_id" required
+                        <label for="resEspacio" class="block text-sm font-medium text-slate-700 mb-1.5">Espacio *</label>
+                        <select id="resEspacio" name="espacio_id" required
                                 class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
                             <option value="">Selecciona un espacio…</option>
                             <?php foreach ($espacios as $e): ?>
@@ -54,21 +54,21 @@ $pageTitle   = 'Mis Reservas – Habbit';
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1.5">Fecha *</label>
-                        <input type="date" name="fecha" required
+                        <label for="resFecha" class="block text-sm font-medium text-slate-700 mb-1.5">Fecha *</label>
+                        <input id="resFecha" type="date" name="fecha" required
                                min="<?= date('Y-m-d') ?>"
                                class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1.5">Hora inicio *</label>
-                            <input type="time" name="hora_inicio" required
+                            <label for="resHoraInicio" class="block text-sm font-medium text-slate-700 mb-1.5">Hora inicio *</label>
+                            <input id="resHoraInicio" type="time" name="hora_inicio" required
                                    class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1.5">Hora fin *</label>
-                            <input type="time" name="hora_fin" required
+                            <label for="resHoraFin" class="block text-sm font-medium text-slate-700 mb-1.5">Hora fin *</label>
+                            <input id="resHoraFin" type="time" name="hora_fin" required
                                    class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                         </div>
                     </div>

@@ -32,8 +32,8 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
 
         <!-- Categoría -->
         <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">Categoría</label>
-            <select name="categoria_id" required
+            <label for="celCategoria" class="block text-sm font-medium text-slate-700 mb-1.5">Categoría</label>
+            <select id="celCategoria" name="categoria_id" required
                     class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
                 <option value="">Selecciona una categoría…</option>
                 <?php foreach ($categorias as $cat): ?>
@@ -44,7 +44,7 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
 
         <!-- Prioridad -->
         <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">Prioridad</label>
+            <p class="block text-sm font-medium text-slate-700 mb-1.5">Prioridad</p>
             <div class="grid grid-cols-3 gap-3">
                 <?php foreach (['baja' => '🟢 Baja', 'media' => '🟡 Media', 'alta' => '🔴 Alta'] as $val => $lbl): ?>
                 <label class="cursor-pointer">
@@ -61,23 +61,23 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
 
         <!-- Título -->
         <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">Título</label>
-            <input type="text" name="titulo" required maxlength="120"
+            <label for="celTitulo" class="block text-sm font-medium text-slate-700 mb-1.5">Título</label>
+            <input id="celTitulo" type="text" name="titulo" required maxlength="120"
                    placeholder="Describe brevemente el problema…"
                    class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
         </div>
 
         <!-- Descripción -->
         <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">Descripción detallada</label>
-            <textarea name="descripcion" required rows="5"
+            <label for="celDescripcion" class="block text-sm font-medium text-slate-700 mb-1.5">Descripción detallada</label>
+            <textarea id="celDescripcion" name="descripcion" required rows="5"
                       placeholder="Ubicación, hora, personas involucradas, etc."
                       class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white resize-none"></textarea>
         </div>
 
         <!-- Evidencia (foto / PDF) -->
         <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">
+            <label for="evidencia" class="block text-sm font-medium text-slate-700 mb-1.5">
                 Evidencia <span class="text-slate-400 font-normal">(foto o PDF, máx. 5 MB)</span>
             </label>
             <div id="dropZone"

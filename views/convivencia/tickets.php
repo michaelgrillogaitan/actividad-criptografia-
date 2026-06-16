@@ -130,21 +130,21 @@ $pageTitle = 'Solicitudes – Convivencia';
             <!-- Date range -->
             <div class="flex items-end gap-2">
                 <div>
-                    <label class="block text-xs text-slate-500 mb-1">Fecha inicial</label>
-                    <input type="date" name="fecha_desde" value="<?= htmlspecialchars($fechaDesde) ?>"
+                    <label for="cvkFechaDesde" class="block text-xs text-slate-500 mb-1">Fecha inicial</label>
+                    <input id="cvkFechaDesde" type="date" name="fecha_desde" value="<?= htmlspecialchars($fechaDesde) ?>"
                            class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <span class="text-slate-300 pb-2">−</span>
                 <div>
-                    <label class="block text-xs text-slate-500 mb-1">Fecha final</label>
-                    <input type="date" name="fecha_hasta" value="<?= htmlspecialchars($fechaHasta) ?>"
+                    <label for="cvkFechaHasta" class="block text-xs text-slate-500 mb-1">Fecha final</label>
+                    <input id="cvkFechaHasta" type="date" name="fecha_hasta" value="<?= htmlspecialchars($fechaHasta) ?>"
                            class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
             </div>
             <!-- Estado -->
             <div>
-                <label class="block text-xs text-slate-500 mb-1">Estado</label>
-                <select name="estado" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <label for="cvkEstado" class="block text-xs text-slate-500 mb-1">Estado</label>
+                <select id="cvkEstado" name="estado" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todos</option>
                     <?php foreach (['abierto'=>'Abierto','en_proceso'=>'En proceso','cerrado'=>'Cerrado'] as $v=>$l): ?>
                     <option value="<?= $v ?>" <?= $filtros['estado'] === $v ? 'selected' : '' ?>><?= $l ?></option>
@@ -153,8 +153,8 @@ $pageTitle = 'Solicitudes – Convivencia';
             </div>
             <!-- Prioridad -->
             <div>
-                <label class="block text-xs text-slate-500 mb-1">Prioridad</label>
-                <select name="prioridad" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <label for="cvkPrioridad" class="block text-xs text-slate-500 mb-1">Prioridad</label>
+                <select id="cvkPrioridad" name="prioridad" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <?php foreach (['alta'=>'Alta','media'=>'Media','baja'=>'Baja'] as $v=>$l): ?>
                     <option value="<?= $v ?>" <?= $filtros['prioridad'] === $v ? 'selected' : '' ?>><?= $l ?></option>
@@ -163,8 +163,8 @@ $pageTitle = 'Solicitudes – Convivencia';
             </div>
             <!-- Categoría -->
             <div>
-                <label class="block text-xs text-slate-500 mb-1">Categoría</label>
-                <select name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <label for="cvkCategoria" class="block text-xs text-slate-500 mb-1">Categoría</label>
+                <select id="cvkCategoria" name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <?php foreach ($categorias as $cat): if (strtolower($cat['nombre']) === 'otros') continue; ?>
                     <option value="<?= $cat['id'] ?>" <?= $filtros['categoria_id'] == $cat['id'] ? 'selected' : '' ?>>

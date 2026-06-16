@@ -114,37 +114,37 @@ $pageTitle = 'Mi Perfil – Habbit';
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Nombre *</label>
-                        <input type="text" name="nombre" required maxlength="80"
+                        <label for="perfilNombre" class="block text-xs font-medium text-slate-600 mb-1">Nombre *</label>
+                        <input id="perfilNombre" type="text" name="nombre" required maxlength="80"
                                value="<?= htmlspecialchars($usuario['nombre']) ?>"
                                class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Apellido *</label>
-                        <input type="text" name="apellido" required maxlength="80"
+                        <label for="perfilApellido" class="block text-xs font-medium text-slate-600 mb-1">Apellido *</label>
+                        <input id="perfilApellido" type="text" name="apellido" required maxlength="80"
                                value="<?= htmlspecialchars($usuario['apellido']) ?>"
                                class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Correo electrónico *</label>
-                    <input type="email" name="email" required maxlength="120"
+                    <label for="perfilEmail" class="block text-xs font-medium text-slate-600 mb-1">Correo electrónico *</label>
+                    <input id="perfilEmail" type="email" name="email" required maxlength="120"
                            value="<?= htmlspecialchars($usuario['email']) ?>"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Teléfono</label>
-                        <input type="tel" name="telefono" maxlength="20"
+                        <label for="perfilTelefono" class="block text-xs font-medium text-slate-600 mb-1">Teléfono</label>
+                        <input id="perfilTelefono" type="tel" name="telefono" maxlength="20"
                                value="<?= htmlspecialchars($usuario['telefono'] ?? '') ?>"
                                placeholder="Ej: 3001234567"
                                class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Documento de identidad *</label>
-                        <input type="text" name="documento_identidad" required maxlength="20"
+                        <label for="perfilDocumento" class="block text-xs font-medium text-slate-600 mb-1">Documento de identidad *</label>
+                        <input id="perfilDocumento" type="text" name="documento_identidad" required maxlength="20"
                                value="<?= htmlspecialchars($usuario['documento_identidad']) ?>"
                                class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
@@ -174,7 +174,7 @@ $pageTitle = 'Mi Perfil – Habbit';
                 <?= Auth::campoCsrf() ?>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Contraseña actual *</label>
+                    <label for="pwActual" class="block text-xs font-medium text-slate-600 mb-1">Contraseña actual *</label>
                     <div class="relative">
                         <input type="password" name="password_actual" id="pwActual" required
                                class="w-full px-3 py-2.5 pr-10 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
@@ -186,7 +186,7 @@ $pageTitle = 'Mi Perfil – Habbit';
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Nueva contraseña *</label>
+                    <label for="pwNueva" class="block text-xs font-medium text-slate-600 mb-1">Nueva contraseña *</label>
                     <div class="relative">
                         <input type="password" name="password_nueva" id="pwNueva" required minlength="8"
                                class="w-full px-3 py-2.5 pr-10 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
@@ -198,7 +198,7 @@ $pageTitle = 'Mi Perfil – Habbit';
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Confirmar nueva contraseña *</label>
+                    <label for="pwConfirmar" class="block text-xs font-medium text-slate-600 mb-1">Confirmar nueva contraseña *</label>
                     <div class="relative">
                         <input type="password" name="password_confirmar" id="pwConfirmar" required minlength="8"
                                class="w-full px-3 py-2.5 pr-10 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
@@ -351,7 +351,7 @@ $pageTitle = 'Mi Perfil – Habbit';
             </div>
             <!-- Campo placa -->
             <div id="placaPerfilField" class="<?= $tipoVehiculo === 'ninguno' ? 'hidden' : '' ?>">
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">Placa del vehículo</label>
+                <label for="placaPerfilInput" class="block text-sm font-medium text-slate-700 mb-1.5">Placa del vehículo</label>
                 <input type="text" name="placa_vehiculo" id="placaPerfilInput"
                        value="<?= htmlspecialchars($usuario['placa_vehiculo'] ?? '') ?>"
                        maxlength="10" placeholder="Ej: ABC123"
