@@ -11,6 +11,9 @@ const chatRoutes  = require('./routes/chatRoutes');
 
 const app = express();
 
+// Ocultar cabecera X-Powered-By para no revelar el framework
+app.disable('x-powered-by');
+
 // ── Middlewares globales ──────────────────────────────────────────────────────
 
 app.use(cors({

@@ -31,7 +31,7 @@ $pageTitle = 'Mis Solicitudes – Habbit';
         </a>
     </div>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- Filtros -->
     <form method="GET" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-5 flex flex-wrap gap-3 items-end">

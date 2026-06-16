@@ -93,7 +93,9 @@ $pageTitle = 'Solicitudes – Habbit';
             <!-- Month picker -->
             <div class="relative">
                 <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-dark cursor-pointer select-none"
-                     onclick="document.getElementById('mesInput').showPicker?.()??document.getElementById('mesInput').click()">
+                     role="button" tabindex="0"
+                     onclick="document.getElementById('mesInput').showPicker?.()??document.getElementById('mesInput').click()"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){document.getElementById('mesInput').showPicker?.()??document.getElementById('mesInput').click()}">
                     <i class="fa-solid fa-calendar-days text-primary"></i>
                     <span><?= htmlspecialchars($mesLabel) ?></span>
                     <i class="fa-solid fa-chevron-down text-slate-400 text-xs"></i>
@@ -208,7 +210,7 @@ $pageTitle = 'Solicitudes – Habbit';
         </div>
     </form>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- ═══ MAIN: TABLE + DETAIL PANEL ═══ -->
     <div class="flex gap-5 items-start">
@@ -294,7 +296,9 @@ $pageTitle = 'Solicitudes – Habbit';
                             ?>
                             <tr class="hover:bg-slate-50/80 transition cursor-pointer ticket-row"
                                 data-ticket="<?= htmlspecialchars(json_encode($td), ENT_QUOTES) ?>"
-                                onclick="abrirDetalle(JSON.parse(this.dataset.ticket), this)">
+                                tabindex="0"
+                                onclick="abrirDetalle(JSON.parse(this.dataset.ticket), this)"
+                                onkeydown="if(event.key==='Enter'||event.key===' ')abrirDetalle(JSON.parse(this.dataset.ticket),this)">
                                 <td class="px-4 py-3 font-semibold text-primary text-sm">#<?= $t['id'] ?></td>
                                 <td class="px-4 py-3">
                                     <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">
@@ -347,7 +351,7 @@ $pageTitle = 'Solicitudes – Habbit';
                     </p>
                     <div class="flex items-center gap-2">
                         <nav class="flex items-center gap-1" id="paginationNav"></nav>
-                        <select id="perPageSelect"
+                        <select id="perPageSelect" aria-label="Resultados por página"
                                 class="px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none"
                                 onchange="renderPage(1)">
                             <option value="10">10 por página</option>
@@ -409,12 +413,13 @@ $pageTitle = 'Solicitudes – Habbit';
                     <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-2 flex-wrap pt-2 border-t border-slate-100">
                         <input type="hidden" name="action" value="agregar_categoria_ticket">
                         <?= Auth::campoCsrf() ?>
-                        <select name="rol_categoria" required
+                        <select name="rol_categoria" required aria-label="Rol de la categoría"
                                 class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                             <option value="titular">Titular</option>
                             <option value="celador">Celador</option>
                         </select>
                         <input type="text" name="nombre_categoria" required maxlength="100"
+                               aria-label="Nombre de la nueva categoría"
                                placeholder="Nombre de la nueva categoría…"
                                class="flex-1 min-w-[200px] px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <button type="submit"

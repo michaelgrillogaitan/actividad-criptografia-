@@ -119,7 +119,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
         </button>
     </div>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- ═══ KPI CARDS ═══ -->
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
@@ -560,9 +560,11 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 <input type="hidden" name="action" value="agregar_tipo_multa">
                 <?= Auth::campoCsrf() ?>
                 <input type="text" name="nombre_multa" required maxlength="80"
+                       aria-label="Nombre del tipo de multa"
                        placeholder="Nombre del tipo de multa…"
                        class="flex-1 min-w-[200px] px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
                 <input type="number" name="valor_multa" min="1" step="0.01"
+                       aria-label="Valor por defecto del tipo de multa ($)"
                        placeholder="Valor ($)"
                        class="w-36 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
                 <button type="submit"

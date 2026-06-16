@@ -84,7 +84,7 @@ $pageTitle = 'Mi Perfil – Habbit';
         <p class="text-slate-500">Actualiza tus datos personales y contraseña.</p>
     </div>
 
-    <?php include __DIR__ . '/layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/layouts/_alert.php'; ?>
 
     <?php if (!empty($errores)): ?>
     <div class="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 mb-5 space-y-1">

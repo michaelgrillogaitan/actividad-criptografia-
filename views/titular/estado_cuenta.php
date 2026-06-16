@@ -33,7 +33,7 @@ $totalDeuda = array_sum(array_map(
         <p class="text-slate-500">Gestiona y paga tus obligaciones pendientes.</p>
     </div>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- Banner de deuda -->
     <?php if ($totalDeuda > 0): ?>

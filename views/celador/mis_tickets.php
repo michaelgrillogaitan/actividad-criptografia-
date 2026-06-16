@@ -24,7 +24,7 @@ $pageTitle = 'Mis Reportes – Habbit';
         </a>
     </div>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <?php if (empty($tickets)): ?>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">

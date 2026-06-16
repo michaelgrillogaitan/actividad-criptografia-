@@ -190,7 +190,7 @@ $pageTitle = 'Solicitudes – Convivencia';
         </div>
     </form>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- ═══ MAIN: TABLE + DETAIL PANEL ═══ -->
     <div class="flex gap-5 items-start">

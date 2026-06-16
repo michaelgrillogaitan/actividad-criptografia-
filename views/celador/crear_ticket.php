@@ -21,7 +21,7 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
         <p class="text-slate-500 text-sm">Documenta el problema con el mayor detalle posible.</p>
     </div>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <form method="POST"
           action="<?= BASE_URL ?>routes/tickets.php"

@@ -23,7 +23,7 @@ function escHtml(str) {
 }
 
 // Alias corto usado en algunos módulos
-var esc = escHtml;
+const esc = escHtml;
 
 function fmt(n) {
     return '$' + Number.parseFloat(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
@@ -31,8 +31,8 @@ function fmt(n) {
 
 // ─── Paginación de tablas de tickets ──────────────────────────────────────
 // allRows y curPage son seteados por cada vista antes de llamar renderPage(1)
-var allRows = [];
-var curPage = 1;
+let allRows = [];
+let curPage = 1;
 
 function getPerPage() {
     return Number.parseInt(document.getElementById('perPageSelect')?.value ?? '10', 10);

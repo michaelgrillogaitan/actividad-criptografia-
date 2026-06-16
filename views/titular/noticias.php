@@ -63,7 +63,7 @@ function renderContenidoNoticia(string $texto): string {
         <p class="text-slate-500">Mantente informado sobre el conjunto.</p>
     </div>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <?php if (empty($noticias)): ?>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center max-w-2xl">

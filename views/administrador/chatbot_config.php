@@ -2,8 +2,8 @@
 require_once __DIR__ . '/../../config/config.php';
 Auth::requerir('administrador');
 $pageTitle = 'Configuración del Chatbot – Habbit';
-include __DIR__ . '/../layouts/head.php';
-include __DIR__ . '/../layouts/sidebar.php';
+include_once __DIR__ . '/../layouts/head.php';
+include_once __DIR__ . '/../layouts/sidebar.php';
 
 // Token de admin leído desde variable de entorno o config
 $adminToken = getenv('CHATBOT_ADMIN_TOKEN') ?: 'configura_CHATBOT_ADMIN_TOKEN';
@@ -35,7 +35,7 @@ $chatbotBase = 'http://localhost:3001/api';
 
         <form id="uploadForm" class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                <label for="manualFile" class="block text-sm font-medium text-slate-700 mb-1.5">
                     Archivo (PDF o TXT, máx. 20 MB)
                 </label>
                 <input type="file" id="manualFile" name="manual"
@@ -171,5 +171,5 @@ $chatbotBase = 'http://localhost:3001/api';
 })();
 </script>
 
-<?php include __DIR__ . '/../layouts/chatbot_widget.php'; ?>
+<?php include_once __DIR__ . '/../layouts/chatbot_widget.php'; ?>
 </body></html>

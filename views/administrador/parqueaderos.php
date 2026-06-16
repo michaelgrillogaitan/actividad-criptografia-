@@ -253,7 +253,9 @@ $pageTitle = 'Parqueaderos – Habbit';
             $esCarro  = $z['tipo'] === 'carro';
         ?>
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 hover:shadow-md hover:border-primary/40 transition group cursor-pointer"
-             onclick="abrirZona(<?= $z['id'] ?>)">
+             role="button" tabindex="0"
+             onclick="abrirZona(<?= $z['id'] ?>)"
+             onkeydown="if(event.key==='Enter'||event.key===' ')abrirZona(<?= $z['id'] ?>)">
             <div class="flex items-center gap-3 mb-3">
                 <div class="w-10 h-10 rounded-xl <?= $esCarro ? 'bg-blue-50' : 'bg-indigo-50' ?> flex items-center justify-center">
                     <i class="fa-solid <?= $esCarro ? 'fa-car text-blue-500' : 'fa-motorcycle text-indigo-500' ?>"></i>
@@ -341,7 +343,7 @@ $pageTitle = 'Parqueaderos – Habbit';
             <div class="flex items-center gap-3">
                 <div id="zonaIcono" class="w-10 h-10 rounded-xl flex items-center justify-center"></div>
                 <div>
-                    <h3 id="zonaNombre" class="font-bold text-dark text-lg leading-none"></h3>
+                    <p id="zonaNombre" class="font-bold text-dark text-lg leading-none"></p>
                     <p id="zonaStats" class="text-xs text-slate-400 mt-0.5"></p>
                 </div>
             </div>
@@ -380,6 +382,7 @@ $pageTitle = 'Parqueaderos – Habbit';
                     <input type="hidden" name="zona_id" id="agregarZonaId">
                     <?= Auth::campoCsrf() ?>
                     <input type="text" name="numero" required placeholder="Número del nuevo parqueadero"
+                           aria-label="Número del nuevo parqueadero"
                            class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <button type="submit"
                             class="px-4 py-2 bg-slate-700 hover:bg-dark text-white text-sm font-medium rounded-xl transition whitespace-nowrap">

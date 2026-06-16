@@ -30,13 +30,16 @@ error_reporting(E_ALL);
 unset($_isLocalDev);
 
 // ─── Cookies de sesión seguras ────────────────────────────────────
+$_isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+         || (($_SERVER['SERVER_PORT'] ?? 80) == 443);
 session_set_cookie_params([
     'lifetime' => SESSION_LIFETIME,
     'path'     => '/Kabash%20Retail_1/', // cookie scoped al proyecto
-    'secure'   => false,                 // true solo con HTTPS
+    'secure'   => $_isHttps,             // activo automáticamente en HTTPS
     'httponly' => true,
     'samesite' => 'Strict',
 ]);
+unset($_isHttps);
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();

@@ -468,11 +468,12 @@ CREATE TABLE reservas (
 
 -- =============================================================
 --  11. USUARIO ADMINISTRADOR INICIAL
---  Correo:     admin@habbit.com
---  Contraseña: Admin@2025
+--  Correo: admin@habbit.com
+--  IMPORTANTE: reemplaza el hash antes de importar en producción.
+--  Genera uno nuevo con PHP: echo password_hash('TuContraseña', PASSWORD_BCRYPT);
 -- =============================================================
 INSERT INTO usuarios (rol_id, nombre, apellido, email, documento_identidad, password_hash)
 VALUES (2, 'Super', 'Admin', 'admin@habbit.com', '000000000',
-        '$2y$12$ILFJrJ3.ft62AmLjlUeKHujMTYLJTqQS/Zu6FtVuDzLFSviEo2BZ2');
+        '$2y$12$REEMPLAZAR_CON_HASH_GENERADO_LOCALMENTE_password_hash');
 
 SET FOREIGN_KEY_CHECKS = 1;
