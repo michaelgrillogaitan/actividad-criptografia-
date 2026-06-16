@@ -209,10 +209,10 @@ class ImportController {
     private function leerCSV(string $path): array {
         $filas  = [];
         $handle = fopen($path, 'r');
-        if ($handle === false) return [];
+        if ($handle === false) { return []; }
         try {
             $bom = fread($handle, 3);
-            if ($bom !== "\xEF\xBB\xBF") rewind($handle);
+            if ($bom !== "\xEF\xBB\xBF") { rewind($handle); }
 
             while (($fila = fgetcsv($handle, 0, ',')) !== false) {
                 if (array_filter($fila, fn($v) => trim($v) !== '')) {

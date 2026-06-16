@@ -51,17 +51,18 @@ $editUser = $editId ? $um->getById($editId) : null;
         <div class="relative flex-1 min-w-[220px]">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
             <input type="text" id="buscarUsuario" placeholder="Nombre, email, documento, teléfono…"
+                   aria-label="Buscar usuario"
                    oninput="filtrarUsuarios()"
                    class="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
         </div>
-        <select id="filtroRol" onchange="filtrarUsuarios()"
+        <select id="filtroRol" aria-label="Filtrar por rol" onchange="filtrarUsuarios()"
                 class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
             <option value="">Todos los roles</option>
             <?php foreach ($roles as $r): ?>
             <option value="<?= htmlspecialchars($r['nombre']) ?>"><?= ucfirst($r['nombre']) ?></option>
             <?php endforeach; ?>
         </select>
-        <select id="filtroEstado" onchange="filtrarUsuarios()"
+        <select id="filtroEstado" aria-label="Filtrar por estado" onchange="filtrarUsuarios()"
                 class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
             <option value="">Todos los estados</option>
             <option value="activo">Activo</option>

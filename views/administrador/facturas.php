@@ -347,6 +347,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                     <!-- Torre selector -->
                     <div id="selectorTorre" class="hidden mt-2">
                         <select name="torre_id" id="torreIdCobro"
+                                aria-label="Torre para el cobro"
                                 onchange="cargarAptosCobro(this.value)"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none">
                             <option value="">— Torre —</option>
@@ -358,6 +359,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                     <!-- Apartamento selector -->
                     <div id="selectorApto" class="hidden mt-2 space-y-2">
                         <select name="torre_id" id="torreIdApto"
+                                aria-label="Torre del apartamento"
                                 onchange="cargarResidentesCobro(this.value)"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none">
                             <option value="">— Torre —</option>
@@ -366,6 +368,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                             <?php endforeach; ?>
                         </select>
                         <select name="usuario_id" id="residenteCobro"
+                                aria-label="Residente destinatario del cobro"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none">
                             <option value="">— Residente —</option>
                             <?php foreach ($residentes as $res): ?>

@@ -3,6 +3,7 @@
 const multer  = require('multer');
 const path    = require('path');
 const os      = require('os');
+const crypto  = require('crypto');
 
 const ALLOWED_MIME = new Set([
   'application/pdf',
@@ -17,7 +18,7 @@ const MAX_SIZE_MB = 20;
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, os.tmpdir()),
   filename:    (_req, file, cb) => {
-    const unique = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+    const unique = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
     cb(null, `manual-${unique}${path.extname(file.originalname).toLowerCase()}`);
   },
 });

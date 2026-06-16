@@ -58,7 +58,7 @@ class ParqueaderoController {
 
     public function asignar(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
 
         $parqueaderoId = (int) filter_input(INPUT_POST, 'parqueadero_id', FILTER_SANITIZE_NUMBER_INT);
         $usuarioId     = (int) filter_input(INPUT_POST, 'usuario_id',     FILTER_SANITIZE_NUMBER_INT);
@@ -73,7 +73,7 @@ class ParqueaderoController {
 
     public function desasignar(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
 
         $parqueaderoId = (int) filter_input(INPUT_POST, 'parqueadero_id', FILTER_SANITIZE_NUMBER_INT);
         if ($parqueaderoId) {
@@ -86,7 +86,7 @@ class ParqueaderoController {
 
     public function sortear(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
 
         $tipo = filter_input(INPUT_POST, 'tipo', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
         if (!in_array($tipo, ['carro', 'moto'], true)) {

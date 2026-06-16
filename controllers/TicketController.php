@@ -48,7 +48,7 @@ class TicketController {
 
     public function actualizarEstado(): void {
         Auth::requerir(['administrador', 'convivencia']);
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
@@ -68,7 +68,7 @@ class TicketController {
 
     public function agregarCategoriaTicket(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $nombre = trim(filter_input(INPUT_POST, 'nombre_categoria', FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
@@ -88,7 +88,7 @@ class TicketController {
 
     public function reenviarConvivencia(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
@@ -111,7 +111,7 @@ class TicketController {
 
     public function responder(): void {
         Auth::requerir(['administrador', 'convivencia', 'titular']);
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $ticketId   = (int) filter_input(INPUT_POST, 'ticket_id',  FILTER_SANITIZE_NUMBER_INT);

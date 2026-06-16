@@ -23,9 +23,9 @@ class EncuestaController {
 
         $tiposValidos = ['opcion_multiple', 'si_no', 'calificacion'];
         $estadosValidos = ['activa', 'programada'];
-        if (!in_array($tipo,   $tiposValidos,   true)) $tipo   = 'opcion_multiple';
-        if (!in_array($estado, $estadosValidos, true)) $estado = 'activa';
-        if (!in_array($destinatario, ['todo','torre'], true)) $destinatario = 'todo';
+        if (!in_array($tipo,   $tiposValidos,   true)) { $tipo   = 'opcion_multiple'; }
+        if (!in_array($estado, $estadosValidos, true)) { $estado = 'activa'; }
+        if (!in_array($destinatario, ['todo','torre'], true)) { $destinatario = 'todo'; }
 
         if (!$titulo || !$pregunta || !$fechaCierre) {
             $_SESSION['error'] = 'Completa todos los campos obligatorios.';
@@ -48,7 +48,7 @@ class EncuestaController {
             $opciones = $_POST['opciones'] ?? [];
             foreach ($opciones as $op) {
                 $op = trim((string)$op);
-                if ($op !== '') $this->em->agregarOpcion($id, $op);
+                if ($op !== '') { $this->em->agregarOpcion($id, $op); }
             }
 
             // Opciones por defecto si el admin no agregó ninguna
@@ -118,7 +118,7 @@ class EncuestaController {
         Auth::verificarCsrf();
 
         $id = (int)(filter_input(INPUT_POST, 'encuesta_id', FILTER_SANITIZE_NUMBER_INT) ?? 0);
-        if ($id) $this->em->cerrar($id);
+        if ($id) { $this->em->cerrar($id); }
 
         $_SESSION['success'] = 'Encuesta cerrada.';
         header('Location: ' . BASE_URL . 'views/administrador/encuestas.php');
@@ -148,7 +148,7 @@ class EncuestaController {
         $opcionId   = (int)(filter_input(INPUT_POST, 'opcion_id',   FILTER_SANITIZE_NUMBER_INT) ?? 0);
         $encuestaId = (int)(filter_input(INPUT_POST, 'encuesta_id', FILTER_SANITIZE_NUMBER_INT) ?? 0);
 
-        if ($opcionId) $this->em->eliminarOpcion($opcionId);
+        if ($opcionId) { $this->em->eliminarOpcion($opcionId); }
 
         header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $encuestaId);
         exit;

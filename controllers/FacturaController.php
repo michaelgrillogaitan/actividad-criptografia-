@@ -30,7 +30,7 @@ class FacturaController {
     public function aplicarMora(int $facturaId): void {
         Auth::requerir('administrador');
         $factura = $this->facturas->getById($facturaId);
-        if (!$factura) return;
+        if (!$factura) { return; }
 
         $moraAnterior = (float) $factura['mora_acumulada'];
         $moraNueva    = $this->facturas->calcularYAplicarMora($facturaId);
@@ -48,7 +48,7 @@ class FacturaController {
     // Registra un pago y actualiza estado
     public function registrarPago(): void {
         Auth::requerir(['administrador', 'titular']);
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $facturaId = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
@@ -99,7 +99,7 @@ class FacturaController {
 
     public function editarFactura(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $id         = (int)   filter_input(INPUT_POST, 'id',          FILTER_SANITIZE_NUMBER_INT);
@@ -144,7 +144,7 @@ class FacturaController {
 
     public function crearFactura(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $usuarioId  = (int)   filter_input(INPUT_POST, 'usuario_id',     FILTER_SANITIZE_NUMBER_INT);
@@ -181,7 +181,7 @@ class FacturaController {
 
     public function marcarPagado(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
         $facturaId = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
         $factura   = $this->facturas->getById($facturaId);
@@ -196,7 +196,7 @@ class FacturaController {
 
     public function agregarConceptoMulta(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $nombre = trim(filter_input(INPUT_POST, 'nombre_multa', FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
@@ -221,7 +221,7 @@ class FacturaController {
 
     public function editarConceptoMulta(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $id     = (int) filter_input(INPUT_POST, 'concepto_id', FILTER_SANITIZE_NUMBER_INT);
@@ -247,7 +247,7 @@ class FacturaController {
 
     public function actualizarParametro(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $clave = filter_input(INPUT_POST, 'clave', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
@@ -275,7 +275,7 @@ class FacturaController {
 
     public function actualizarConfigFinanciera(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $clavesPermitidas = ['cargo_administracion', 'tasa_interes_mora', 'tope_legal_mora',
@@ -285,9 +285,9 @@ class FacturaController {
         $parametros = $_POST['parametros'] ?? [];
         foreach ($parametros as $clave => $valor) {
             $clave = htmlspecialchars(strip_tags((string)$clave));
-            if (!in_array($clave, $clavesPermitidas)) continue;
+            if (!in_array($clave, $clavesPermitidas)) { continue; }
             $valor = filter_var($valor, FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
-            if ($valor === false || (float)$valor < 0) continue;
+            if ($valor === false || (float)$valor < 0) { continue; }
             $this->facturas->actualizarParametro($clave, (float)$valor);
         }
 
@@ -305,7 +305,7 @@ class FacturaController {
 
     public function eliminarFactura(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
         $id      = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
         $factura = $this->facturas->getById($id);
@@ -330,7 +330,7 @@ class FacturaController {
 
     public function crearCobro(): void {
         Auth::requerir('administrador');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
         $conceptoId  = (int)(filter_input(INPUT_POST, 'concepto_id',    FILTER_SANITIZE_NUMBER_INT) ?? 0);
@@ -348,7 +348,7 @@ class FacturaController {
             exit;
         }
 
-        if (!in_array($alcance, ['todos','torre','apto'], true)) $alcance = 'apto';
+        if (!in_array($alcance, ['todos','torre','apto'], true)) { $alcance = 'apto'; }
 
         if ($alcance === 'apto') {
             if (!$usuarioId || !$aptoId) {

@@ -163,7 +163,9 @@ $pageTitle = 'Mis Solicitudes – Habbit';
                 <form method="POST" action="<?= BASE_URL ?>routes/tickets.php?action=responder" class="flex gap-2">
                     <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
                     <?= Auth::campoCsrf() ?>
-                    <input type="text" name="comentario" placeholder="Escribe tu respuesta..."
+                    <label for="comentario_<?= $t['id'] ?>" class="sr-only">Escribe tu respuesta</label>
+                    <input type="text" id="comentario_<?= $t['id'] ?>" name="comentario"
+                           placeholder="Escribe tu respuesta..."
                            class="flex-1 px-3 py-1.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40"
                            required maxlength="500">
                     <button type="submit"

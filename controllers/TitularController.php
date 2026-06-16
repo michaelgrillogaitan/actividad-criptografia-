@@ -53,7 +53,7 @@ class TitularController {
 
     public function eliminarResidente(): void {
         Auth::requerir('titular');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
         $id         = (int) filter_input(INPUT_POST, 'id',     FILTER_SANITIZE_NUMBER_INT);
         $titular_id = (int) $_SESSION['usuario_id'];

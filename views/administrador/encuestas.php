@@ -465,7 +465,9 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                             <input type="hidden" name="_csrf" value="<?= $csrfToken ?>">
                             <input type="hidden" name="action" value="agregar_opcion">
                             <input type="hidden" name="encuesta_id" value="<?= $enc['id'] ?>">
-                            <input type="text" name="texto" placeholder="Nueva opción…" required
+                            <input type="text" id="nuevaOpcionTexto" name="texto"
+                                   aria-label="Texto de la nueva opción"
+                                   placeholder="Nueva opción…" required
                                    class="flex-1 text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">
                             <button type="submit"
                                     class="text-primary font-semibold text-sm px-3 py-2 rounded-lg border border-primary/30 hover:bg-primary/5 transition">
@@ -570,6 +572,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                 <div id="opcionesContainer" class="space-y-2">
                     <div class="flex items-center gap-2">
                         <input type="text" name="opciones[]" placeholder="Opción 1"
+                               aria-label="Opción 1 de la encuesta"
                                class="flex-1 text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <button type="button" onclick="quitarOpcion(this)" class="text-red-400 hover:text-red-600 p-1">
                             <i class="fa-solid fa-trash-can text-xs"></i>
@@ -577,6 +580,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                     </div>
                     <div class="flex items-center gap-2">
                         <input type="text" name="opciones[]" placeholder="Opción 2"
+                               aria-label="Opción 2 de la encuesta"
                                class="flex-1 text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <button type="button" onclick="quitarOpcion(this)" class="text-red-400 hover:text-red-600 p-1">
                             <i class="fa-solid fa-trash-can text-xs"></i>
@@ -640,6 +644,7 @@ function agregarOpcionModal() {
     div.className = 'flex items-center gap-2';
     div.innerHTML =
         '<input type="text" name="opciones[]" placeholder="Opción ' + n + '" required ' +
+        'aria-label="Opción ' + n + ' de la encuesta" ' +
         'class="flex-1 text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">' +
         '<button type="button" onclick="quitarOpcion(this)" class="text-red-400 hover:text-red-600 p-1">' +
         '<i class="fa-solid fa-trash-can text-xs"></i></button>';

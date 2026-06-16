@@ -79,6 +79,7 @@ $chatbotApiUrl = 'http://localhost:3001/api/chat';
         <form id="chatbotForm" class="flex gap-2">
             <input type="text"
                    id="chatbotInput"
+                   aria-label="Escribe tu pregunta al asistente"
                    placeholder="Escribe tu pregunta..."
                    maxlength="1000"
                    autocomplete="off"
