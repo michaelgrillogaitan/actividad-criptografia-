@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/AuditoriaModel.php';
@@ -7,7 +7,7 @@ Auth::requerir('administrador');
 
 $am   = new AuditoriaModel();
 $logs = $am->getLogs(200);
-$pageTitle = 'Auditoría – Kabash Retail';
+$pageTitle = 'Auditoría – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

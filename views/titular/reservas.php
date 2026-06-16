@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
@@ -9,7 +9,7 @@ Auth::requerir('titular');
 $model       = new ReservaModel();
 $espacios    = $model->getEspaciosActivos();
 $misReservas = $model->getMisReservas((int) $_SESSION['usuario_id']);
-$pageTitle   = 'Mis Reservas – Kabash Retail';
+$pageTitle   = 'Mis Reservas – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
@@ -34,7 +34,7 @@ if ($_SESSION['usuario_rol'] === 'titular') {
     }
 }
 
-$pageTitle = 'Noticias – Kabash Retail';
+$pageTitle = 'Noticias – Habbit';
 
 function renderContenidoNoticia(string $texto): string {
     $lines  = explode("\n", $texto);

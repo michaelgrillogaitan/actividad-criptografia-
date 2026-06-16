@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
@@ -50,7 +50,7 @@ $tarifaMoto  = $fm->getParametro('cargo_parqueadero_moto');
 $tarifaAmbos = $fm->getParametro('cargo_parqueadero_ambos');
 $tasaMora    = $fm->getParametro('tasa_interes_mora');
 
-$pageTitle = 'Panel Financiero – Kabash Retail';
+$pageTitle = 'Panel Financiero – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

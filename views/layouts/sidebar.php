@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $rol    = $_SESSION['usuario_rol']    ?? '';
 $nombre = $_SESSION['usuario_nombre'] ?? 'Usuario';
 
@@ -23,6 +23,7 @@ $menus = [
         ['icon' => 'fa-calendar-check',      'label' => 'Reservas',            'href' => $base . 'administrador/reservas.php'],
         ['icon' => 'fa-newspaper',           'label' => 'Noticias',            'href' => $base . 'administrador/noticias.php'],
         ['icon' => 'fa-file-pen',            'label' => 'Auditoría',           'href' => $base . 'administrador/auditoria.php'],
+        ['icon' => 'fa-robot',               'label' => 'Chatbot',             'href' => $base . 'administrador/chatbot_config.php'],
     ],
     'contador' => [
         ['icon' => 'fa-house',       'label' => 'Inicio',   'href' => $base . 'contador/dashboard.php'],
@@ -64,7 +65,7 @@ $links = $menus[$rol] ?? [];
             <circle cx="26" cy="22" r="6" fill="#22c55e"/>
             <text x="26" y="26" text-anchor="middle" fill="white" font-size="7" font-weight="bold" font-family="sans-serif">R</text>
         </svg>
-        <p class="text-dark font-bold text-sm">Kabash Retail</p>
+        <p class="text-dark font-bold text-sm">Habbit</p>
     </div>
 </div>
 
@@ -108,7 +109,7 @@ $links = $menus[$rol] ?? [];
                 <span class="text-white text-xs font-black leading-none">R</span>
             </div>
         </div>
-        <p class="text-dark font-bold text-base leading-none tracking-tight">Kabash Retail</p>
+        <p class="text-dark font-bold text-base leading-none tracking-tight">Habbit</p>
         <p class="text-slate-400 text-xs mt-1 capitalize"><?= htmlspecialchars($rol) ?></p>
     </div>
 

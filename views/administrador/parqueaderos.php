@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/ParqueaderoModel.php';
@@ -38,7 +38,7 @@ foreach ($zonas as $z) {
     ];
 }
 
-$pageTitle = 'Parqueaderos – Kabash Retail';
+$pageTitle = 'Parqueaderos – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
@@ -23,7 +23,7 @@ $mensual    = $fm->getReporteMensual((int)date('Y', strtotime($desde)));
 
 $totalReporte = (float)($resumen['total_facturado'] ?? 0);
 
-$pageTitle = 'Reportes Financieros – Kabash Retail';
+$pageTitle = 'Reportes Financieros – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
@@ -12,7 +12,7 @@ $facturas = $fm->getByUsuario($_SESSION['usuario_id']);
 $diasDescuento  = (int) $fm->getParametro('dias_descuento_puntual');
 $montoDescuento = $fm->getParametro('descuento_puntual');
 
-$pageTitle = 'Estado de Cuenta – Kabash Retail';
+$pageTitle = 'Estado de Cuenta – Habbit';
 $filtro    = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'todos';
 
 $facturasFiltradas = $filtro === 'todos'

@@ -1,5 +1,5 @@
-<?php
-// ── FrontController: punto de entrada único de Kabash Retail ──────
+﻿<?php
+// ── FrontController: punto de entrada único de Habbit ──────
 require_once __DIR__ . '/config/config.php';
 
 // ── Verificación rápida: imprime mensaje de prueba si se pasa ?test=1
@@ -19,7 +19,7 @@ if (isset($_GET['test'])) {
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Kabash Retail – Test</title>
+        <title>Habbit – Test</title>
         <style>
             * { margin: 0; padding: 0; box-sizing: border-box; }
             body { font-family: 'Segoe UI', sans-serif; background: #f8fafc;
@@ -45,7 +45,7 @@ if (isset($_GET['test'])) {
         <div class="card">
             <span class="badge">v1.0</span>
             <h1>¡Hola Mundo!</h1>
-            <p class="sub">Kabash Retail está funcionando correctamente.</p>
+            <p class="sub">Habbit está funcionando correctamente.</p>
 
             <div class="row">
                 <span>URL Base</span>

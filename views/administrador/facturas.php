@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
@@ -100,7 +100,7 @@ $pendienteDeg = round($pendientePct * 360, 2);
 $csrfToken = Auth::generarCsrf();
 $tipoLabel = ['administracion' => 'Administración', 'multa' => 'Multa', 'parqueadero' => 'Parqueadero'];
 
-$pageTitle = 'Cartera y Finanzas – Kabash Retail';
+$pageTitle = 'Cartera y Finanzas – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

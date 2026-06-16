@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/UsuarioModel.php';
@@ -10,7 +10,7 @@ $usuarios     = $um->getTodos();
 $roles        = $um->getRoles();
 $torres       = $um->getTorres();
 $apartamentos = $um->getApartamentos();
-$pageTitle = 'Usuarios – Kabash Retail';
+$pageTitle = 'Usuarios – Habbit';
 
 $editId = (int)filter_input(INPUT_GET, 'edit', FILTER_SANITIZE_NUMBER_INT);
 $editUser = $editId ? $um->getById($editId) : null;

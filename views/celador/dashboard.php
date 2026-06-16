@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/TicketModel.php';
@@ -12,7 +12,7 @@ $abiertos   = count(array_filter($misTickets, fn($t) => $t['estado'] === 'abiert
 $enProceso  = count(array_filter($misTickets, fn($t) => $t['estado'] === 'en_proceso'));
 $cerrados   = count(array_filter($misTickets, fn($t) => $t['estado'] === 'cerrado'));
 
-$pageTitle = 'Dashboard Celador – Kabash Retail';
+$pageTitle = 'Dashboard Celador – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
@@ -199,7 +199,7 @@ foreach ($torres as $torre) {
     }
 }
 
-$pageTitle = 'Apartamentos – Kabash Retail';
+$pageTitle = 'Apartamentos – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

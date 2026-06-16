@@ -1,6 +1,6 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
-$pageTitle    = 'Iniciar Sesión – Kabash Retail';
+$pageTitle    = 'Iniciar Sesión – Habbit';
 $ocultarFooter = true;
 ?>
 <!DOCTYPE html>
@@ -177,7 +177,7 @@ $ocultarFooter = true;
                         <i class="fa-solid fa-building text-white text-lg"></i>
                     </div>
                     <div>
-                        <p class="font-bold text-dark text-lg leading-tight">Kabash Retail</p>
+                        <p class="font-bold text-dark text-lg leading-tight">Habbit</p>
                         <p class="text-xs text-slate-500">Plataforma para conjuntos residenciales</p>
                     </div>
                 </div>
@@ -406,7 +406,7 @@ $ocultarFooter = true;
 
                     <!-- Footer -->
                     <p class="text-center text-xs text-slate-400 mt-5">
-                        © <?= date('Y') ?> Kabash Retail · Todos los derechos reservados
+                        © <?= date('Y') ?> Habbit · Todos los derechos reservados
                     </p>
                 </div>
             </div>

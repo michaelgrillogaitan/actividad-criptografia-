@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
@@ -23,7 +23,7 @@ $usuarioActual   = $um->getById($_SESSION['usuario_id']);
 $sinPlaca        = ($usuarioActual['tipo_vehiculo'] ?? 'ninguno') !== 'ninguno'
                    && empty($usuarioActual['placa_vehiculo']);
 
-$pageTitle = 'Mi Dashboard – Kabash Retail';
+$pageTitle = 'Mi Dashboard – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

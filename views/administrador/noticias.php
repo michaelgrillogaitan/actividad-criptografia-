@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
@@ -113,7 +113,7 @@ $opcionesMap = [];
 foreach ($encuestas as $enc) {
     $opcionesMap[$enc['id']] = $em->getOpciones((int)$enc['id']);
 }
-$pageTitle = 'Noticias – Kabash Retail';
+$pageTitle = 'Noticias – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
@@ -10,7 +10,7 @@ $model    = new ReservaModel();
 $espacios = $model->getTodosEspacios();
 $reservas = $model->getTodasReservas();
 $tab      = filter_input(INPUT_GET, 'tab', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'espacios';
-$pageTitle = 'Reservas – Kabash Retail';
+$pageTitle = 'Reservas – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

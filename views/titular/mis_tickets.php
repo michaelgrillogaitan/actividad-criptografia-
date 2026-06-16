@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/TicketModel.php';
@@ -14,7 +14,7 @@ $categorias  = $tm->getCategorias('titular');
 $tickets     = $tm->getByUsuario($_SESSION['usuario_id'], $filtros);
 $ticketIds   = array_column($tickets, 'id');
 $comentarios = $tm->getComentariosPorTickets($ticketIds);
-$pageTitle = 'Mis Solicitudes – Kabash Retail';
+$pageTitle = 'Mis Solicitudes – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

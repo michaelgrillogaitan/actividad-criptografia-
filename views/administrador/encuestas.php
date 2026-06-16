@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/EncuestaModel.php';
@@ -47,7 +47,7 @@ $tipoLabel = fn(string $t): string => match($t) {
     default        => 'Opción múltiple',
 };
 
-$pageTitle = 'Encuestas Masivas – Kabash Retail';
+$pageTitle = 'Encuestas Masivas – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

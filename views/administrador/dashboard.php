@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
@@ -78,7 +78,7 @@ try {
     foreach ($rows as $r) { $parqMap[$r['usuario_id']][] = $r; }
 } catch (PDOException) {}
 
-$pageTitle = 'Panel Administrador – Kabash Retail';
+$pageTitle = 'Panel Administrador – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

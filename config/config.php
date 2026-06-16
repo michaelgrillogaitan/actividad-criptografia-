@@ -2,7 +2,7 @@
 // ─── Base de Datos ────────────────────────────────────────────────
 define('DB_HOST', '127.0.0.1');   // IP explícita evita el socket de Unix en XAMPP
 define('DB_PORT', '3306');
-define('DB_NAME', 'kabash_retail');
+define('DB_NAME', 'habbit');
 define('DB_USER', 'root');
 define('DB_PASS', '');             // XAMPP: contraseña vacía por defecto
 

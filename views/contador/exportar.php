@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
@@ -50,7 +50,7 @@ if ($format === 'pdf') {
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Reporte Kabash Retail</title>
+    <title>Reporte Habbit</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Segoe UI', sans-serif; font-size: 12px; color: #1e293b; padding: 30px; }
@@ -134,7 +134,7 @@ if ($format === 'pdf') {
         </tfoot>
     </table>
 
-    <div class="footer">Kabash Retail © <?= date('Y') ?> · Documento generado automáticamente</div>
+    <div class="footer">Habbit © <?= date('Y') ?> · Documento generado automáticamente</div>
 
     <div class="no-print" style="margin-top:20px; text-align:center;">
         <button onclick="window.print()"

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 Auth::requerir('administrador');
@@ -9,7 +9,7 @@ unset($_SESSION['import_resultado'], $_SESSION['import_error']);
 
 require_once __DIR__ . '/../../utils/XlsxReader.php';
 $xlsxDisponible = XlsxReader::disponible();
-$pageTitle = 'Importar Usuarios – Kabash Retail';
+$pageTitle = 'Importar Usuarios – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>

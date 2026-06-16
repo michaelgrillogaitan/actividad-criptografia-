@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/UsuarioModel.php';
@@ -10,7 +10,7 @@ $titular_id  = (int) $_SESSION['usuario_id'];
 $apartamento = $um->getApartamentoTitular($titular_id);
 $residentes  = $apartamento ? $um->getResidentesHogar($titular_id) : [];
 
-$pageTitle = 'Mis Residentes – Kabash Retail';
+$pageTitle = 'Mis Residentes – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
