@@ -61,9 +61,9 @@ $links = $menus[$rol] ?? [];
             <rect x="7"  y="18" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
             <rect x="12" y="18" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
             <path d="M17 17 C18 10 28 9 27 17 C24 23 17 17 17 17Z" fill="#22c55e"/>
-            <!-- Badge R -->
-            <circle cx="26" cy="22" r="6" fill="#22c55e"/>
-            <text x="26" y="26" text-anchor="middle" fill="white" font-size="7" font-weight="bold" font-family="sans-serif">R</text>
+            <!-- Badge H -->
+            <circle cx="26" cy="22" r="6" fill="#38b6ff"/>
+            <text x="26" y="26" text-anchor="middle" fill="white" font-size="7" font-weight="bold" font-family="sans-serif">H</text>
         </svg>
         <p class="text-dark font-bold text-sm">Habbit</p>
     </div>
@@ -105,8 +105,8 @@ $links = $menus[$rol] ?? [];
                 <line x1="33" y1="34" x2="52" y2="36" stroke="#15803d" stroke-width="1.2" stroke-opacity="0.45"/>
             </svg>
             <!-- Badge "R" -->
-            <div class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-green-500 border-2 border-white flex items-center justify-center shadow-sm">
-                <span class="text-white text-xs font-black leading-none">R</span>
+            <div class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-primary border-2 border-white flex items-center justify-center shadow-sm">
+                <span class="text-white text-xs font-black leading-none">H</span>
             </div>
         </div>
         <p class="text-dark font-bold text-base leading-none tracking-tight">Habbit</p>
@@ -150,7 +150,24 @@ $links = $menus[$rol] ?? [];
     </div>
 </aside>
 
-<div class="md:ml-64 pt-14 md:pt-0"><!-- Contenido principal -->
+<div id="habbit-watermark" style="display:none;width:100%;text-align:center;
+     padding:10px 16px;background:#f8fafc;margin-top:32px">
+    <span style="font-size:13px;color:#94a3b8;font-weight:700;
+                 letter-spacing:0.9px;font-family:monospace;user-select:none">
+        DESARROLLADOR: KABASH MEDIA &nbsp;/&nbsp; MICHAEL STEVEN GRILLO GAITÁN
+    </span>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var wm = document.getElementById('habbit-watermark');
+    if (!wm) return;
+    var contenido = document.querySelector('div[class*="ml-64"]') || document.body;
+    contenido.appendChild(wm);
+    wm.style.display = 'block';
+});
+</script>
+
+<div class="md:ml-64 pt-14 md:pt-0 pb-8"><!-- Contenido principal -->
 <script>
 (function () {
     var btn     = document.getElementById('hamburgerBtn');
@@ -167,3 +184,5 @@ $links = $menus[$rol] ?? [];
     });
 }());
 </script>
+
+<?php include_once __DIR__ . '/chatbot_widget.php'; ?>

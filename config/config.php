@@ -159,6 +159,20 @@ if (empty($_SESSION['_migrated_v4'])) {
     $_SESSION['_migrated_v4'] = true;
 }
 
+// ─── SMTP / Correo saliente ───────────────────────────────────────────────────
+// Edita estos valores o expórtelos como variables de entorno del servidor.
+// Para Gmail: activa "Contraseñas de aplicación" en tu cuenta Google.
+// Para Outlook/Office365: usa smtp.office365.com, puerto 587, secure='tls'.
+define('SMTP_HOST',       getenv('SMTP_HOST')       ?: 'smtp.gmail.com');
+define('SMTP_PORT',       (int)(getenv('SMTP_PORT') ?: 587));
+define('SMTP_SECURE',     getenv('SMTP_SECURE')     ?: 'tls');  // 'tls' | 'ssl'
+define('SMTP_USER',       getenv('SMTP_USER')       ?: 'correo@tudominio.com');
+define('SMTP_PASS',       getenv('SMTP_PASS')       ?: '');
+define('SMTP_FROM',       getenv('SMTP_FROM')       ?: 'correo@tudominio.com');
+define('SMTP_FROM_NAME',  getenv('SMTP_FROM_NAME')  ?: 'Habbit – Gestión Residencial');
+// Nombre del conjunto (aparece en cabeceras y pies de todos los correos)
+define('CONJUNTO_NOMBRE', getenv('CONJUNTO_NOMBRE') ?: 'Conjunto Residencial Habbit');
+
 if (empty($_SESSION['_migrated_v5'])) {
     try {
         require_once __DIR__ . '/database.php';

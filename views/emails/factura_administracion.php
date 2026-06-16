@@ -1,0 +1,80 @@
+<?php
+/**
+ * Plantilla: Notificación de cobro de Administración
+ *
+ * Variables esperadas (pasar como $datos a EmailService::renderPlantilla):
+ *   string  $residente_nombre    → "María López"
+ *   string  $apartamento_torre   → "Torre A"
+ *   string  $apartamento_numero  → "101"
+ *   string  $periodo             → "2025-06-01" (o "2025-06")
+ *   float   $monto_base          → 350000
+ *   float   $cargo_gestion       → 1000
+ *   float   $cargo_mora          → 0 (0 si no hay mora)
+ *   float   $total               → 351000
+ *   string  $fecha_limite        → "2025-06-15"
+ *   string  $base_url            → BASE_URL
+ */
+
+require_once __DIR__ . '/_layout.php';
+
+$nombre    = htmlspecialchars($residente_nombre ?? 'Residente');
+$apto      = htmlspecialchars(($apartamento_torre ?? '') . ' – Apto ' . ($apartamento_numero ?? ''));
+$periodo_f = emailFmtPeriodo($periodo ?? date('Y-m-01'));
+$limite_f  = emailFmtFecha($fecha_limite ?? date('Y-m-d'));
+$mBase     = (float)($monto_base   ?? 0);
+$mGestion  = (float)($cargo_gestion ?? 0);
+$mMora     = (float)($cargo_mora    ?? 0);
+$mTotal    = (float)($total         ?? ($mBase + $mGestion + $mMora));
+$url       = rtrim($base_url ?? '', '/') . '/routes/facturas.php?action=estado';
+
+$hasMora   = $mMora > 0;
+
+$filas  = emailFila('Período', $periodo_f);
+$filas .= emailFila('Apartamento', $apto);
+$filas .= emailFila('Cuota de administración', emailFmtCOP($mBase));
+$filas .= emailFila('Cargo de gestión', emailFmtCOP($mGestion));
+if ($hasMora) {
+    $filas .= emailFila('Interés por mora', '<span style="color:#ef4444;font-weight:700">' . emailFmtCOP($mMora) . '</span>');
+}
+$filas .= emailFila('TOTAL A PAGAR', emailFmtCOP($mTotal), true);
+
+$alertaMora = $hasMora ? '
+<div class="alert a-warn">
+  &#9888;&nbsp; Tu factura incluye <strong>interés por mora</strong>. Realiza el pago cuanto antes para evitar cargos adicionales.
+</div>' : '';
+
+$contenido = <<<HTML
+<p class="greeting">Hola, {$nombre},</p>
+<p class="txt">
+  Se ha generado tu cobro de <strong>Administración</strong> correspondiente al período
+  <strong>{$periodo_f}</strong>. A continuación encontrarás el resumen de tu factura.
+</p>
+
+{$alertaMora}
+
+<div class="card">
+  <div class="card-title">Detalle de la factura</div>
+  {$filas}
+</div>
+
+<div class="alert a-info">
+  &#128197;&nbsp; <strong>Fecha límite de pago: {$limite_f}</strong><br>
+  Ingresa a la plataforma para realizar tu pago en línea y descargar el comprobante.
+</div>
+
+<div class="btn-wrap">
+  <a class="btn" href="{$url}">Ver mi estado de cuenta</a>
+</div>
+
+<hr class="hr">
+<p class="txt-sm">
+  Si ya realizaste este pago, por favor ignora este mensaje o comunícate con la administración
+  del conjunto para validar el registro.
+</p>
+HTML;
+
+echo emailLayout(
+    $contenido,
+    "Cobro de Administración – {$periodo_f} | Habbit",
+    "Tu factura de administración por " . emailFmtCOP($mTotal) . " vence el {$limite_f}."
+);
