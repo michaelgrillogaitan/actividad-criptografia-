@@ -322,8 +322,8 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                 <!-- Tipo de cobro -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Tipo de cobro</label>
-                    <select name="concepto_id" required
+                    <label for="cobroConceptoId" class="block text-xs font-medium text-slate-600 mb-1.5">Tipo de cobro</label>
+                    <select id="cobroConceptoId" name="concepto_id" required
                             class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <option value="">— Selecciona —</option>
                         <?php foreach ($conceptos as $c): ?>
@@ -336,7 +336,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 </div>
                 <!-- Aplicar a -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Aplicar a</label>
+                    <label for="selectAlcance" class="block text-xs font-medium text-slate-600 mb-1.5">Aplicar a</label>
                     <select name="alcance" id="selectAlcance" required
                             onchange="cambiarAlcance(this.value)"
                             class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
@@ -383,7 +383,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 </div>
                 <!-- Valor -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Valor del cobro</label>
+                    <label for="montoCobro" class="block text-xs font-medium text-slate-600 mb-1.5">Valor del cobro</label>
                     <div class="relative">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">$</span>
                         <input type="number" name="monto_base" id="montoCobro" required min="1" step="0.01"
@@ -393,8 +393,8 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 </div>
                 <!-- Fecha límite -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Fecha límite</label>
-                    <input type="date" name="fecha_limite" required value="<?= date('Y-m-t') ?>"
+                    <label for="cobroFechaLimite" class="block text-xs font-medium text-slate-600 mb-1.5">Fecha límite</label>
+                    <input type="date" id="cobroFechaLimite" name="fecha_limite" required value="<?= date('Y-m-t') ?>"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <!-- Botón -->
@@ -422,17 +422,17 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Pagos recibidos por periodo</p>
                 <div class="space-y-3">
                     <div>
-                        <label class="block text-xs text-slate-400 mb-1">Fecha inicial</label>
+                        <label for="rptDesde" class="block text-xs text-slate-400 mb-1">Fecha inicial</label>
                         <input type="date" id="rptDesde" value="<?= date('Y-m-01') ?>"
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                     <div>
-                        <label class="block text-xs text-slate-400 mb-1">Fecha final</label>
+                        <label for="rptHasta" class="block text-xs text-slate-400 mb-1">Fecha final</label>
                         <input type="date" id="rptHasta" value="<?= date('Y-m-d') ?>"
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                     <div>
-                        <label class="block text-xs text-slate-400 mb-1">Estado del pago</label>
+                        <label for="rptEstado" class="block text-xs text-slate-400 mb-1">Estado del pago</label>
                         <select id="rptEstado"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                             <option value="">Todos</option>
@@ -483,7 +483,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Estado de cartera por apartamento</p>
                 <div class="space-y-3">
                     <div>
-                        <label class="block text-xs text-slate-400 mb-1">Torre</label>
+                        <label for="rptTorre" class="block text-xs text-slate-400 mb-1">Torre</label>
                         <select id="rptTorre" onchange="cargarAptosReporte(this.value)"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                             <option value="">Seleccione torre</option>
@@ -493,7 +493,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs text-slate-400 mb-1">Apartamento</label>
+                        <label for="rptApto" class="block text-xs text-slate-400 mb-1">Apartamento</label>
                         <select id="rptApto"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                             <option value="">Seleccione apto</option>
@@ -504,8 +504,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                             <span class="text-xs text-slate-600">Incluir historial de pagos</span>
                             <div class="relative">
                                 <input type="checkbox" id="chkHistorial" checked class="sr-only peer">
-                                <div class="w-9 h-5 bg-slate-200 peer-checked:bg-primary rounded-full transition cursor-pointer"
-                                     onclick="document.getElementById('chkHistorial').click()"></div>
+                                <div class="w-9 h-5 bg-slate-200 peer-checked:bg-primary rounded-full transition cursor-pointer"></div>
                                 <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-4 transition pointer-events-none"></div>
                             </div>
                         </label>
@@ -513,8 +512,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                             <span class="text-xs text-slate-600">Incluir cobros pendientes</span>
                             <div class="relative">
                                 <input type="checkbox" id="chkPendientes" checked class="sr-only peer">
-                                <div class="w-9 h-5 bg-slate-200 peer-checked:bg-primary rounded-full transition cursor-pointer"
-                                     onclick="document.getElementById('chkPendientes').click()"></div>
+                                <div class="w-9 h-5 bg-slate-200 peer-checked:bg-primary rounded-full transition cursor-pointer"></div>
                                 <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-4 transition pointer-events-none"></div>
                             </div>
                         </label>
@@ -701,53 +699,53 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
         <div class="p-6 space-y-5">
             <!-- Días para pagar -->
             <div class="pb-4 border-b border-slate-100">
-                <label class="block text-xs font-semibold text-slate-600 mb-2">
+                <label for="pDiasPago" class="block text-xs font-semibold text-slate-600 mb-2">
                     <i class="fa-solid fa-calendar-days text-primary mr-1"></i>Días para pagar la factura
                 </label>
                 <div class="flex gap-2 items-center">
-                    <input type="number" name="parametros[dias_pago]" value="<?= $diasPago ?>" min="1" max="365" required
+                    <input id="pDiasPago" type="number" name="parametros[dias_pago]" value="<?= $diasPago ?>" min="1" max="365" required
                            class="w-28 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <span class="text-sm text-slate-400">días · actual: <strong><?= $diasPago ?> días</strong></span>
                 </div>
             </div>
             <!-- Descuento puntual -->
             <div class="pb-4 border-b border-slate-100">
-                <label class="block text-xs font-semibold text-slate-600 mb-2">
+                <p class="block text-xs font-semibold text-slate-600 mb-2">
                     <i class="fa-solid fa-tag text-green-500 mr-1"></i>Descuento por pago puntual
-                </label>
+                </p>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs text-slate-500 mb-1">Días plazo para descuento</label>
-                        <input type="number" name="parametros[dias_descuento_puntual]" value="<?= $diasDescuento ?>" min="0" max="60" required
+                        <label for="pDiasDescuento" class="block text-xs text-slate-500 mb-1">Días plazo para descuento</label>
+                        <input id="pDiasDescuento" type="number" name="parametros[dias_descuento_puntual]" value="<?= $diasDescuento ?>" min="0" max="60" required
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                     <div>
-                        <label class="block text-xs text-slate-500 mb-1">Monto a descontar ($)</label>
-                        <input type="number" name="parametros[descuento_puntual]" value="<?= $montoDescuento ?>" min="0" step="0.01" required
+                        <label for="pMontoDescuento" class="block text-xs text-slate-500 mb-1">Monto a descontar ($)</label>
+                        <input id="pMontoDescuento" type="number" name="parametros[descuento_puntual]" value="<?= $montoDescuento ?>" min="0" step="0.01" required
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                 </div>
             </div>
             <!-- Cuota admin -->
             <div class="pb-4 border-b border-slate-100">
-                <label class="block text-xs font-semibold text-slate-600 mb-2">
+                <label for="pCargoAdmin" class="block text-xs font-semibold text-slate-600 mb-2">
                     <i class="fa-solid fa-building text-primary mr-1"></i>Cuota de administración mensual ($)
                 </label>
-                <input type="number" name="parametros[cargo_administracion]" value="<?= $cargoAdmin ?>" min="0" step="0.01" required
+                <input id="pCargoAdmin" type="number" name="parametros[cargo_administracion]" value="<?= $cargoAdmin ?>" min="0" step="0.01" required
                        class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($cargoAdmin,0,',','.') ?>/mes</p>
             </div>
             <!-- Mora -->
             <div class="pb-4 border-b border-slate-100 grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-2">Tasa mora mensual (decimal)</label>
-                    <input type="number" name="parametros[tasa_interes_mora]" value="<?= $tasaInteresMora ?>" min="0" max="1" step="0.0001" required
+                    <label for="pTasaMora" class="block text-xs font-semibold text-slate-600 mb-2">Tasa mora mensual (decimal)</label>
+                    <input id="pTasaMora" type="number" name="parametros[tasa_interes_mora]" value="<?= $tasaInteresMora ?>" min="0" max="1" step="0.0001" required
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <p class="text-xs text-slate-400 mt-1">Actual: <?= number_format($tasaInteresMora*100,2) ?>%</p>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-2">Tope legal diario (decimal)</label>
-                    <input type="number" name="parametros[tope_legal_mora]" value="<?= $topeLegal ?>" min="0" max="1" step="0.0001" required
+                    <label for="pTopeLegal" class="block text-xs font-semibold text-slate-600 mb-2">Tope legal diario (decimal)</label>
+                    <input id="pTopeLegal" type="number" name="parametros[tope_legal_mora]" value="<?= $topeLegal ?>" min="0" max="1" step="0.0001" required
                            class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <p class="text-xs text-slate-400 mt-1">Actual: <?= number_format($topeLegal*100,3) ?>%</p>
                 </div>
@@ -759,18 +757,18 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 </p>
                 <div class="grid grid-cols-3 gap-4">
                     <div>
-                        <label class="block text-xs text-slate-500 mb-1"><i class="fa-solid fa-car mr-1"></i>Carro ($/mes)</label>
-                        <input type="number" name="parametros[cargo_parqueadero_carro]" value="<?= $tarifaCarro ?>" min="0" step="0.01" required
+                        <label for="pCargoCarro" class="block text-xs text-slate-500 mb-1"><i class="fa-solid fa-car mr-1"></i>Carro ($/mes)</label>
+                        <input id="pCargoCarro" type="number" name="parametros[cargo_parqueadero_carro]" value="<?= $tarifaCarro ?>" min="0" step="0.01" required
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                     <div>
-                        <label class="block text-xs text-slate-500 mb-1"><i class="fa-solid fa-motorcycle mr-1"></i>Moto ($/mes)</label>
-                        <input type="number" name="parametros[cargo_parqueadero_moto]" value="<?= $tarifaMoto ?>" min="0" step="0.01" required
+                        <label for="pCargoMoto" class="block text-xs text-slate-500 mb-1"><i class="fa-solid fa-motorcycle mr-1"></i>Moto ($/mes)</label>
+                        <input id="pCargoMoto" type="number" name="parametros[cargo_parqueadero_moto]" value="<?= $tarifaMoto ?>" min="0" step="0.01" required
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                     <div>
-                        <label class="block text-xs text-slate-500 mb-1">Carro + Moto ($/mes)</label>
-                        <input type="number" name="parametros[cargo_parqueadero_ambos]" value="<?= $tarifaAmbos ?>" min="0" step="0.01" required
+                        <label for="pCargoAmbos" class="block text-xs text-slate-500 mb-1">Carro + Moto ($/mes)</label>
+                        <input id="pCargoAmbos" type="number" name="parametros[cargo_parqueadero_ambos]" value="<?= $tarifaAmbos ?>" min="0" step="0.01" required
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                 </div>
@@ -804,7 +802,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 <p id="editFacturaResidente" class="font-medium text-dark"></p>
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Concepto *</label>
+                <label for="editConceptoId" class="block text-xs font-medium text-slate-600 mb-1">Concepto *</label>
                 <select name="concepto_id" id="editConceptoId" required
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <?php foreach ($conceptos as $c): ?>
@@ -814,29 +812,29 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Valor del cobro * ($)</label>
+                    <label for="editMontoBase" class="block text-xs font-medium text-slate-600 mb-1">Valor del cobro * ($)</label>
                     <input type="number" name="monto_base" id="editMontoBase" required min="1" step="0.01"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Cargo gestión ($)</label>
+                    <p class="block text-xs font-medium text-slate-600 mb-1">Cargo gestión ($)</p>
                     <p id="editCargoGestionDisplay" class="px-3 py-2.5 border border-slate-100 bg-slate-50 rounded-xl text-sm text-slate-500 font-medium">—</p>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Período *</label>
+                    <label for="editPeriodo" class="block text-xs font-medium text-slate-600 mb-1">Período *</label>
                     <input type="month" name="periodo" id="editPeriodo" required
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Fecha límite *</label>
+                    <label for="editFechaLimite" class="block text-xs font-medium text-slate-600 mb-1">Fecha límite *</label>
                     <input type="date" name="fecha_limite" id="editFechaLimite" required
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Estado</label>
+                <label for="editEstado" class="block text-xs font-medium text-slate-600 mb-1">Estado</label>
                 <select name="estado" id="editEstado"
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="pendiente">Pendiente</option>
@@ -867,7 +865,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
             <input type="hidden" name="action" value="crear">
             <?= Auth::campoCsrf() ?>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Concepto *</label>
+                <label for="selectConcepto" class="block text-xs font-medium text-slate-600 mb-1">Concepto *</label>
                 <select name="concepto_id" id="selectConcepto" required onchange="filtrarResidentesPorConcepto(this)"
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">— Tipo de cobro —</option>
@@ -880,7 +878,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Residente *</label>
+                <label for="selectResidente" class="block text-xs font-medium text-slate-600 mb-1">Residente *</label>
                 <select name="usuario_id" id="selectResidente" required onchange="autoApartamento(this)"
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">— Selecciona un residente —</option>
@@ -893,7 +891,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Apartamento *</label>
+                <label for="selectApartamento" class="block text-xs font-medium text-slate-600 mb-1">Apartamento *</label>
                 <select name="apartamento_id" id="selectApartamento" required
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">— Selecciona o auto-completa —</option>
@@ -904,7 +902,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Valor del cobro * ($)</label>
+                    <label for="crearMontoBase" class="block text-xs font-medium text-slate-600 mb-1">Valor del cobro * ($)</label>
                     <input type="number" name="monto_base" id="crearMontoBase" required min="1" step="0.01"
                            placeholder="Ej: 350000"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
@@ -913,19 +911,19 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                     </p>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Cargo gestión ($)</label>
+                    <p class="block text-xs font-medium text-slate-600 mb-1">Cargo gestión ($)</p>
                     <p class="px-3 py-2.5 border border-slate-100 bg-slate-50 rounded-xl text-sm text-slate-500 font-medium">$1.000</p>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Período *</label>
-                    <input type="month" name="periodo" required value="<?= date('Y-m') ?>"
+                    <label for="crearPeriodo" class="block text-xs font-medium text-slate-600 mb-1">Período *</label>
+                    <input id="crearPeriodo" type="month" name="periodo" required value="<?= date('Y-m') ?>"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Fecha límite *</label>
-                    <input type="date" name="fecha_limite" required value="<?= date('Y-m-t') ?>"
+                    <label for="crearFechaLimite" class="block text-xs font-medium text-slate-600 mb-1">Fecha límite *</label>
+                    <input id="crearFechaLimite" type="date" name="fecha_limite" required value="<?= date('Y-m-t') ?>"
                            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
             </div>
@@ -953,12 +951,12 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
             <input type="hidden" name="concepto_id" id="editMultaId">
             <?= Auth::campoCsrf() ?>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Nombre *</label>
+                <label for="editMultaNombre" class="block text-xs font-medium text-slate-600 mb-1">Nombre *</label>
                 <input type="text" name="nombre_multa" id="editMultaNombre" required maxlength="80"
                        class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Precio por defecto ($)</label>
+                <label for="editMultaValor" class="block text-xs font-medium text-slate-600 mb-1">Precio por defecto ($)</label>
                 <input type="number" name="valor_multa" id="editMultaValor" min="1" step="0.01" placeholder="Opcional"
                        class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
             </div>
