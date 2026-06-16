@@ -15,14 +15,18 @@ function setTxt(id, text) {
 }
 
 function escHtml(str) {
-    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(str ?? '')
+        .replaceAll('&',  '&amp;')
+        .replaceAll('<',  '&lt;')
+        .replaceAll('>',  '&gt;')
+        .replaceAll('"',  '&quot;');
 }
 
 // Alias corto usado en algunos módulos
 var esc = escHtml;
 
 function fmt(n) {
-    return '$' + parseFloat(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+    return '$' + Number.parseFloat(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
 }
 
 // ─── Paginación de tablas de tickets ──────────────────────────────────────
@@ -31,7 +35,7 @@ var allRows = [];
 var curPage = 1;
 
 function getPerPage() {
-    return parseInt(document.getElementById('perPageSelect')?.value ?? '10', 10);
+    return Number.parseInt(document.getElementById('perPageSelect')?.value ?? '10', 10);
 }
 
 function renderPage(page) {
@@ -87,7 +91,7 @@ function buildNav(cur, total) {
         pages.push(total);
     }
     pages.forEach(p => {
-        if (p === '…') {
+        if (typeof p !== 'number') {
             const s = document.createElement('span');
             s.textContent = '...';
             s.className = 'text-slate-400 text-xs px-1';

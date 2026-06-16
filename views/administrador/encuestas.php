@@ -23,8 +23,7 @@ $encuestas        = $filtros['estado'] === 'cerrada'
 /* split activas vs cerradas para la sección inferior */
 $listaActivas  = array_values(array_filter($encuestasActivas, fn($e) => $e['estado'] !== 'cerrada'));
 $listaCerradas = array_values(array_filter($encuestasActivas, fn($e) => $e['estado'] === 'cerrada'));
-$listaTabla    = $filtros['estado'] === 'cerrada' ? $listaCerradas
-               : ($filtros['estado'] ? $listaActivas : $listaActivas);
+$listaTabla    = $filtros['estado'] === 'cerrada' ? $listaCerradas : $listaActivas;
 
 /* ── Detalle encuesta seleccionada ── */
 $verId  = (int)(filter_input(INPUT_GET, 'ver', FILTER_SANITIZE_NUMBER_INT) ?? 0);
@@ -64,7 +63,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
 
 <main class="p-6 min-h-screen">
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- ── Encabezado ── -->
     <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
@@ -82,18 +81,18 @@ $pageTitle = 'Encuestas Masivas – Habbit';
     <form method="GET" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-6">
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 items-end">
             <div>
-                <label class="text-xs text-slate-500 font-medium mb-1 block">Fecha inicial</label>
-                <input type="date" name="fecha_desde" value="<?= htmlspecialchars($filtros['fecha_desde']) ?>"
+                <label for="filtroFechaDesde" class="text-xs text-slate-500 font-medium mb-1 block">Fecha inicial</label>
+                <input type="date" id="filtroFechaDesde" name="fecha_desde" value="<?= htmlspecialchars($filtros['fecha_desde']) ?>"
                        class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="text-xs text-slate-500 font-medium mb-1 block">Fecha final</label>
-                <input type="date" name="fecha_hasta" value="<?= htmlspecialchars($filtros['fecha_hasta']) ?>"
+                <label for="filtroFechaHasta" class="text-xs text-slate-500 font-medium mb-1 block">Fecha final</label>
+                <input type="date" id="filtroFechaHasta" name="fecha_hasta" value="<?= htmlspecialchars($filtros['fecha_hasta']) ?>"
                        class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label class="text-xs text-slate-500 font-medium mb-1 block">Estado</label>
-                <select name="estado" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <label for="filtroEstado" class="text-xs text-slate-500 font-medium mb-1 block">Estado</label>
+                <select id="filtroEstado" name="estado" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <option value="activa"     <?= $filtros['estado']==='activa'     ? 'selected':'' ?>>Activa</option>
                     <option value="programada" <?= $filtros['estado']==='programada' ? 'selected':'' ?>>Programada</option>
@@ -101,8 +100,8 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                 </select>
             </div>
             <div>
-                <label class="text-xs text-slate-500 font-medium mb-1 block">Tipo</label>
-                <select name="tipo" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <label for="filtroTipo" class="text-xs text-slate-500 font-medium mb-1 block">Tipo</label>
+                <select id="filtroTipo" name="tipo" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todos</option>
                     <option value="opcion_multiple" <?= $filtros['tipo']==='opcion_multiple' ? 'selected':'' ?>>Opción múltiple</option>
                     <option value="si_no"           <?= $filtros['tipo']==='si_no'           ? 'selected':'' ?>>Sí / No</option>
@@ -363,16 +362,16 @@ $pageTitle = 'Encuestas Masivas – Habbit';
 
                         <!-- Título -->
                         <div class="mb-4">
-                            <label class="text-xs text-slate-500 font-medium mb-1 block">Título de la encuesta *</label>
-                            <input type="text" name="titulo" required
+                            <label for="editTitulo" class="text-xs text-slate-500 font-medium mb-1 block">Título de la encuesta *</label>
+                            <input type="text" id="editTitulo" name="titulo" required
                                    value="<?= htmlspecialchars($enc['titulo']) ?>"
                                    class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                         </div>
 
                         <!-- Pregunta -->
                         <div class="mb-4">
-                            <label class="text-xs text-slate-500 font-medium mb-1 block">Pregunta principal *</label>
-                            <textarea name="pregunta" required rows="3"
+                            <label for="editPregunta" class="text-xs text-slate-500 font-medium mb-1 block">Pregunta principal *</label>
+                            <textarea id="editPregunta" name="pregunta" required rows="3"
                                       class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"><?= htmlspecialchars($enc['pregunta']) ?></textarea>
                         </div>
 
@@ -501,14 +500,14 @@ $pageTitle = 'Encuestas Masivas – Habbit';
             <input type="hidden" name="action" value="crear">
 
             <div>
-                <label class="text-xs text-slate-500 font-medium mb-1 block">Título de la encuesta *</label>
-                <input type="text" name="titulo" required placeholder="Ej. Mejoras en el parque principal"
+                <label for="modalTitulo" class="text-xs text-slate-500 font-medium mb-1 block">Título de la encuesta *</label>
+                <input type="text" id="modalTitulo" name="titulo" required placeholder="Ej. Mejoras en el parque principal"
                        class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
 
             <div>
-                <label class="text-xs text-slate-500 font-medium mb-1 block">Pregunta principal *</label>
-                <textarea name="pregunta" required rows="3" placeholder="¿Cuál es la pregunta principal de esta encuesta?"
+                <label for="modalPregunta" class="text-xs text-slate-500 font-medium mb-1 block">Pregunta principal *</label>
+                <textarea id="modalPregunta" name="pregunta" required rows="3" placeholder="¿Cuál es la pregunta principal de esta encuesta?"
                           class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"></textarea>
             </div>
 
