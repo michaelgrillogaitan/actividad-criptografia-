@@ -979,19 +979,21 @@ const BASE_URL = '<?= addslashes(BASE_URL) ?>';
 
 // Modales
 ['modalCrearFactura','modalEditarFactura','modalEditarMulta','modalConfigFinanciera'].forEach(id => {
-    document.getElementById(id).addEventListener('click', e => { if (e.target === document.getElementById(id)) toggleModal(id); });
+    document.getElementById(id)?.addEventListener('click', e => { if (e.target === document.getElementById(id)) toggleModal(id); });
 });
 
 // Editar factura
 function abrirEditarFactura(f) {
-    document.getElementById('editFacturaId').value   = f.id;
-    document.getElementById('editConceptoId').value  = f.concepto_id;
-    document.getElementById('editMontoBase').value   = f.monto_base;
-    document.getElementById('editPeriodo').value     = f.periodo.substring(0, 7);
-    document.getElementById('editFechaLimite').value = f.fecha_limite;
-    document.getElementById('editEstado').value      = f.estado;
-    document.getElementById('editCargoGestionDisplay').textContent = '$' + parseFloat(f.cargo_gestion).toLocaleString('es-CO');
-    document.getElementById('editFacturaResidente').textContent    = f.nombre + ' ' + f.apellido + ' · ' + f.torre + ' – Apto ' + f.apartamento;
+    const el = document.getElementById('editFacturaId');
+    if (!el) return;
+    el.value = f.id;
+    setVal('editConceptoId',  f.concepto_id);
+    setVal('editMontoBase',   f.monto_base);
+    setVal('editPeriodo',     f.periodo.substring(0, 7));
+    setVal('editFechaLimite', f.fecha_limite);
+    setVal('editEstado',      f.estado);
+    setTxt('editCargoGestionDisplay', '$' + parseFloat(f.cargo_gestion).toLocaleString('es-CO'));
+    setTxt('editFacturaResidente',    f.nombre + ' ' + f.apellido + ' · ' + f.torre + ' – Apto ' + f.apartamento);
     toggleModal('modalEditarFactura');
 }
 
@@ -1001,6 +1003,7 @@ function filtrarResidentesPorConcepto(sel) {
     const valor = opt?.dataset.valor ?? '';
     const aviso = document.getElementById('avisoValorMulta');
     const monto = document.getElementById('crearMontoBase');
+    if (!aviso || !monto) return;
     if (opt?.dataset.tipo === 'multa' && valor) {
         monto.value = valor;
         aviso.classList.remove('hidden');
@@ -1010,21 +1013,23 @@ function filtrarResidentesPorConcepto(sel) {
 }
 function autoApartamento(sel) {
     const aptoId = sel.options[sel.selectedIndex].dataset.apto;
-    if (aptoId) document.getElementById('selectApartamento').value = aptoId;
+    if (aptoId) setVal('selectApartamento', aptoId);
 }
 
 // Editar multa
 function abrirEditarMulta(id, nombre, valor) {
-    document.getElementById('editMultaId').value     = id;
-    document.getElementById('editMultaNombre').value = nombre;
-    document.getElementById('editMultaValor').value  = valor !== null ? valor : '';
+    const el = document.getElementById('editMultaId');
+    if (!el) return;
+    el.value = id;
+    setVal('editMultaNombre', nombre);
+    setVal('editMultaValor',  valor !== null ? valor : '');
     toggleModal('modalEditarMulta');
 }
 
 // ── Agregar cobro: alcance dinámico ──
 function cambiarAlcance(val) {
-    document.getElementById('selectorTorre').classList.toggle('hidden', val !== 'torre');
-    document.getElementById('selectorApto').classList.toggle('hidden', val !== 'apto');
+    document.getElementById('selectorTorre')?.classList.toggle('hidden', val !== 'torre');
+    document.getElementById('selectorApto')?.classList.toggle('hidden', val !== 'apto');
 }
 
 function cargarAptosCobro(torreId) {
@@ -1033,30 +1038,32 @@ function cargarAptosCobro(torreId) {
 
 function cargarResidentesCobro(torreId) {
     const sel = document.getElementById('residenteCobro');
+    if (!sel) return;
     Array.from(sel.options).forEach(opt => {
         if (opt.value === '') { opt.hidden = false; return; }
-        opt.hidden = torreId ? opt.dataset.torre !== document.getElementById('torreIdApto').options[document.getElementById('torreIdApto').selectedIndex]?.text : false;
+        const torre = document.getElementById('torreIdApto');
+        opt.hidden = torreId ? opt.dataset.torre !== torre?.options[torre?.selectedIndex]?.text : false;
     });
     sel.value = '';
-    document.getElementById('aptoCobro').value = '';
+    setVal('aptoCobro', '');
 }
 
 document.getElementById('residenteCobro')?.addEventListener('change', function() {
     const opt = this.options[this.selectedIndex];
-    document.getElementById('aptoCobro').value = opt.dataset.apto ?? '';
+    setVal('aptoCobro', opt.dataset.apto ?? '');
 });
 
 // Pre-llenar monto si el concepto tiene valor por defecto
 document.getElementById('formNuevoCobro')?.querySelector('[name="concepto_id"]')?.addEventListener('change', function() {
     const val = this.options[this.selectedIndex]?.dataset.valor;
-    if (val) document.getElementById('montoCobro').value = val;
+    if (val) setVal('montoCobro', val);
 });
 
 // ── Reportes: descargar CSV por periodo ──
 function descargarReportePeriodo() {
-    const desde  = document.getElementById('rptDesde').value;
-    const hasta  = document.getElementById('rptHasta').value;
-    const estado = document.getElementById('rptEstado').value;
+    const desde  = document.getElementById('rptDesde')?.value ?? '';
+    const hasta  = document.getElementById('rptHasta')?.value ?? '';
+    const estado = document.getElementById('rptEstado')?.value ?? '';
     let url = BASE_URL + 'views/contador/exportar.php?format=csv&desde=' + desde + '&hasta=' + hasta;
     if (estado) url += '&estado=' + estado;
     window.location.href = url;
@@ -1065,6 +1072,7 @@ function descargarReportePeriodo() {
 // ── Reporte: cargar aptos según torre ──
 function cargarAptosReporte(torreId) {
     const sel = document.getElementById('rptApto');
+    if (!sel) return;
     sel.innerHTML = '<option value="">Seleccione apto</option>';
     if (!torreId) return;
     // Filtrar desde los apartamentos ya cargados en JS

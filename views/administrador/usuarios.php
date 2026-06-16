@@ -295,9 +295,9 @@ function abrirEditar(u) {
 }
 
 function filtrarUsuarios() {
-    const texto  = document.getElementById('buscarUsuario').value.toLowerCase().trim();
-    const rol    = document.getElementById('filtroRol').value;
-    const estado = document.getElementById('filtroEstado').value;
+    const texto  = (document.getElementById('buscarUsuario')?.value ?? '').toLowerCase().trim();
+    const rol    = document.getElementById('filtroRol')?.value ?? '';
+    const estado = document.getElementById('filtroEstado')?.value ?? '';
     const filas  = document.querySelectorAll('.fila-usuario');
     let visibles = 0;
 

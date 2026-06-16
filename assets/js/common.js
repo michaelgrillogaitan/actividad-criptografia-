@@ -1,7 +1,17 @@
 // ─── Utilidades globales Kabash ────────────────────────────────────────────
 
 function toggleModal(id) {
-    document.getElementById(id).classList.toggle('hidden');
+    document.getElementById(id)?.classList.toggle('hidden');
+}
+
+function setVal(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+}
+
+function setTxt(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
 }
 
 function escHtml(str) {
@@ -21,7 +31,7 @@ var allRows = [];
 var curPage = 1;
 
 function getPerPage() {
-    return parseInt(document.getElementById('perPageSelect').value, 10);
+    return parseInt(document.getElementById('perPageSelect')?.value ?? '10', 10);
 }
 
 function renderPage(page) {
@@ -35,14 +45,17 @@ function renderPage(page) {
 
     allRows.forEach((r, i) => { r.style.display = i >= start && i < end ? '' : 'none'; });
 
-    document.getElementById('showingCount').textContent = end - start;
-    document.getElementById('pageInfo').textContent     = `${start + 1}–${end}`;
+    const showingCount = document.getElementById('showingCount');
+    const pageInfo     = document.getElementById('pageInfo');
+    if (showingCount) showingCount.textContent = end - start;
+    if (pageInfo)     pageInfo.textContent     = `${start + 1}–${end}`;
 
     buildNav(curPage, pages);
 }
 
 function buildNav(cur, total) {
     const nav = document.getElementById('paginationNav');
+    if (!nav) return;
     nav.innerHTML = '';
 
     const mkBtn = (label, target) => {

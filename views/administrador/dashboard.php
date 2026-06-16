@@ -497,11 +497,13 @@ function abrirDetalleApto(id) {
     const d = aptoMapDash[id];
     if (!d) return;
 
-    document.getElementById('da-titulo').textContent = d.torre + ' – Apto ' + d.numero;
+    setTxt('da-titulo', d.torre + ' – Apto ' + d.numero);
     const ei    = estadoInfo[d.estado] ?? estadoInfo.vacio;
     const badge = document.getElementById('da-estado-badge');
-    badge.textContent = ei.texto;
-    badge.className   = 'text-[10px] font-semibold px-2 py-0.5 rounded-full mt-0.5 inline-block ' + ei.clase;
+    if (badge) {
+        badge.textContent = ei.texto;
+        badge.className   = 'text-[10px] font-semibold px-2 py-0.5 rounded-full mt-0.5 inline-block ' + ei.clase;
+    }
 
     // ── Titular ─────────────────────────────────────────────────
     const titEl = document.getElementById('da-titular');
@@ -632,17 +634,17 @@ function abrirDetalleApto(id) {
             </div>`);
     }
 
-    document.getElementById('modalDetalleApto').classList.remove('hidden');
+    document.getElementById('modalDetalleApto')?.classList.remove('hidden');
 }
 
 ['modalMapaTorres','modalTickets','modalMorosidad'].forEach(id => {
-    document.getElementById(id).addEventListener('click', e => {
+    document.getElementById(id)?.addEventListener('click', e => {
         if (e.target === document.getElementById(id)) toggleModal(id);
     });
 });
-document.getElementById('modalDetalleApto').addEventListener('click', e => {
+document.getElementById('modalDetalleApto')?.addEventListener('click', e => {
     if (e.target === document.getElementById('modalDetalleApto'))
-        document.getElementById('modalDetalleApto').classList.add('hidden');
+        document.getElementById('modalDetalleApto')?.classList.add('hidden');
 });
 </script>
 

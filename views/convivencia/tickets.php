@@ -441,8 +441,9 @@ function abrirDetalle(t, rowEl) {
         </div>`
     ].join('');
 
-    document.getElementById('detailPlaceholder').classList.add('hidden');
+    document.getElementById('detailPlaceholder')?.classList.add('hidden');
     const panel = document.getElementById('detailContent');
+    if (!panel) return;
     panel.classList.remove('hidden');
     panel.innerHTML = `
     <!-- Panel header -->

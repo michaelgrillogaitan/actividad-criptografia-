@@ -256,10 +256,12 @@ $pageTitle = 'Reservas – Habbit';
 
 <script>
 function abrirEditar(id, nombre, descripcion) {
-    document.getElementById('editId').value          = id;
-    document.getElementById('editNombre').value      = nombre;
-    document.getElementById('editDescripcion').value = descripcion;
-    document.getElementById('modalEditarEspacio').classList.remove('hidden');
+    const el = document.getElementById('editId');
+    if (!el) return;
+    el.value = id;
+    setVal('editNombre',      nombre);
+    setVal('editDescripcion', descripcion);
+    document.getElementById('modalEditarEspacio')?.classList.remove('hidden');
 }
 </script>
 

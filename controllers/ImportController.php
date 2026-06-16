@@ -25,6 +25,7 @@ class ImportController {
         // BOM UTF-8 para que Excel lo abra correctamente
         echo "\xEF\xBB\xBF";
         $out = fopen('php://output', 'w');
+        if ($out === false) { exit; }
         fputcsv($out, ['nombre','apellido','documento_identidad','email','telefono',
                        'rol','password','torre','apartamento','tipo_vehiculo','dia_cobro']);
         fputcsv($out, ['Juan','Pérez','12345678','juan@email.com','3001234567',

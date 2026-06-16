@@ -19,6 +19,7 @@ if ($format === 'csv') {
     header('Pragma: no-cache');
 
     $out = fopen('php://output', 'w');
+    if ($out === false) { exit; }
     // BOM para Excel en español
     fputs($out, "\xEF\xBB\xBF");
     fputcsv($out, ['Concepto', 'Tipo', 'Facturas', 'Base ($)', 'Mora ($)', 'Total ($)'], ';');

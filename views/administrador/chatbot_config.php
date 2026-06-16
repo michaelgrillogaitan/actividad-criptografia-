@@ -118,7 +118,7 @@ $chatbotBase = 'http://localhost:3001/api';
     // ── Upload del manual ───────────────────────────────────────────────────
     FORM.addEventListener('submit', async function (e) {
         e.preventDefault();
-        const file = document.getElementById('manualFile').files[0];
+        const file = document.getElementById('manualFile')?.files[0];
         if (!file) {
             showFeedback('error', 'Selecciona un archivo PDF o TXT primero.');
             return;

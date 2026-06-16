@@ -105,8 +105,8 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
 function mostrarNombre(input) {
     const file = input.files[0];
     if (!file) return;
-    document.getElementById('fileName').textContent = file.name;
-    document.getElementById('fileName').classList.remove('hidden');
+    setTxt('fileName', file.name);
+    document.getElementById('fileName')?.classList.remove('hidden');
 
     if (file.type.startsWith('image/')) {
         const reader = new FileReader();

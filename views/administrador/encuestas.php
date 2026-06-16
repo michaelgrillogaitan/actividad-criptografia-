@@ -603,35 +603,35 @@ $pageTitle = 'Encuestas Masivas – Habbit';
 <script>
 /* ── Modal ── */
 function cerrarModal() {
-    document.getElementById('modalNuevaEncuesta').classList.add('hidden');
+    document.getElementById('modalNuevaEncuesta')?.classList.add('hidden');
 }
-document.getElementById('modalNuevaEncuesta').addEventListener('click', function(e) {
+document.getElementById('modalNuevaEncuesta')?.addEventListener('click', function(e) {
     if (e.target === this) cerrarModal();
 });
 
 /* ── Destinatario modal ── */
 function toggleModalTorre() {
-    var dest  = document.getElementById('modalDest').value;
+    var dest  = document.getElementById('modalDest')?.value;
     var wrap  = document.getElementById('modalTorreWrap');
     var fecha = document.getElementById('modalFechaCols');
     if (dest === 'torre') {
-        wrap.classList.remove('hidden');
-        fecha.classList.add('col-span-full');
+        wrap?.classList.remove('hidden');
+        fecha?.classList.add('col-span-full');
     } else {
-        wrap.classList.add('hidden');
+        wrap?.classList.add('hidden');
     }
 }
 
 /* ── Destinatario edición ── */
 function toggleEditTorre() {
-    var dest = document.getElementById('editDest').value;
-    document.getElementById('editTorreWrap').classList.toggle('hidden', dest !== 'torre');
+    var dest = document.getElementById('editDest')?.value;
+    document.getElementById('editTorreWrap')?.classList.toggle('hidden', dest !== 'torre');
 }
 
 /* ── Opciones dinámicas modal ── */
 function toggleOpciones() {
-    var tipo = document.getElementById('modalTipo').value;
-    document.getElementById('seccionOpciones').classList.toggle('hidden', tipo !== 'opcion_multiple');
+    var tipo = document.getElementById('modalTipo')?.value;
+    document.getElementById('seccionOpciones')?.classList.toggle('hidden', tipo !== 'opcion_multiple');
 }
 
 function agregarOpcionModal() {
@@ -649,6 +649,7 @@ function agregarOpcionModal() {
 
 function quitarOpcion(btn) {
     var cont = document.getElementById('opcionesContainer');
+    if (!cont) return;
     if (cont.children.length <= 1) return;
     btn.closest('div').remove();
 }
@@ -666,14 +667,15 @@ function quitarOpcion(btn) {
         rows.forEach(function(r, i) {
             r.style.display = (i >= (page-1)*PER && i < page*PER) ? '' : 'none';
         });
-        document.getElementById('paginInfo').textContent =
+        setTxt('paginInfo',
             'Mostrando ' + ((page-1)*PER+1) + ' a ' + Math.min(page*PER, rows.length) +
-            ' de ' + rows.length + ' encuestas';
+            ' de ' + rows.length + ' encuestas');
         buildNav();
     }
 
     function buildNav() {
         var nav = document.getElementById('paginNav');
+        if (!nav) return;
         nav.innerHTML = '';
         for (var i = 1; i <= total; i++) {
             var btn = document.createElement('button');

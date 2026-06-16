@@ -402,7 +402,7 @@ let zonaActual = null;
 let spotSeleccionado = null;
 
 function cerrarModalZona() {
-    document.getElementById('modalZona').classList.add('hidden');
+    document.getElementById('modalZona')?.classList.add('hidden');
     zonaActual = null;
     spotSeleccionado = null;
 }
@@ -416,15 +416,18 @@ function abrirZona(zonaId) {
     // Cabecera
     const icono = document.getElementById('zonaIcono');
     const esCarro = z.tipo === 'carro';
-    icono.className = `w-10 h-10 rounded-xl flex items-center justify-center ${esCarro ? 'bg-blue-50' : 'bg-indigo-50'}`;
-    icono.innerHTML = `<i class="fa-solid ${esCarro ? 'fa-car text-blue-500' : 'fa-motorcycle text-indigo-500'}"></i>`;
-    document.getElementById('zonaNombre').textContent = z.nombre;
+    if (icono) {
+        icono.className = `w-10 h-10 rounded-xl flex items-center justify-center ${esCarro ? 'bg-blue-50' : 'bg-indigo-50'}`;
+        icono.innerHTML = `<i class="fa-solid ${esCarro ? 'fa-car text-blue-500' : 'fa-motorcycle text-indigo-500'}"></i>`;
+    }
     const ocupados = z.spots.filter(p => p.asignacion_id).length;
-    document.getElementById('zonaStats').textContent = `${ocupados}/${z.spots.length} ocupados`;
-    document.getElementById('agregarZonaId').value = zonaId;
+    setTxt('zonaNombre',  z.nombre);
+    setTxt('zonaStats',   `${ocupados}/${z.spots.length} ocupados`);
+    setVal('agregarZonaId', zonaId);
 
     // Grid de spots
     const grid = document.getElementById('zonaGrid');
+    if (!grid) return;
     grid.innerHTML = '';
     z.spots.forEach(spot => {
         const ocupado = !!spot.asignacion_id;
@@ -441,8 +444,8 @@ function abrirZona(zonaId) {
         grid.appendChild(div);
     });
 
-    document.getElementById('panelAccion').classList.add('hidden');
-    document.getElementById('modalZona').classList.remove('hidden');
+    document.getElementById('panelAccion')?.classList.add('hidden');
+    document.getElementById('modalZona')?.classList.remove('hidden');
 }
 
 function seleccionarSpot(spot, el) {
@@ -560,10 +563,10 @@ function prevZona(input) {
 }
 
 // Cerrar modales al pulsar backdrop
-document.getElementById('modalNuevaZona').addEventListener('click', function(e) {
+document.getElementById('modalNuevaZona')?.addEventListener('click', function(e) {
     if (e.target === this) toggleModal('modalNuevaZona');
 });
-document.getElementById('modalZona').addEventListener('click', function(e) {
+document.getElementById('modalZona')?.addEventListener('click', function(e) {
     if (e.target === this) cerrarModalZona();
 });
 </script>

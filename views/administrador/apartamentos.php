@@ -483,8 +483,8 @@ function abrirDetalle(id) {
     if (!d) return;
 
     // Cabecera
-    document.getElementById('det-titulo').textContent    = d.torre + ' – Apto ' + d.numero;
-    document.getElementById('det-subtitulo').textContent = d.area ? d.area + ' m²' : '';
+    setTxt('det-titulo',    d.torre + ' – Apto ' + d.numero);
+    setTxt('det-subtitulo', d.area ? d.area + ' m²' : '');
 
     // ── Titular ──────────────────────────────────────────────────────
     const titBloque = document.getElementById('det-titular-bloque');
@@ -553,7 +553,7 @@ function abrirDetalle(id) {
     // ── Residentes del hogar ─────────────────────────────────────────
     const resBloque = document.getElementById('det-residentes-bloque');
     const resCnt    = document.getElementById('det-residentes-count');
-    resCnt.textContent = d.residentes.length ? `${d.residentes.length}` : '';
+    if (resCnt) resCnt.textContent = d.residentes.length ? `${d.residentes.length}` : '';
 
     if (d.residentes.length === 0) {
         resBloque.innerHTML = d.titular
@@ -622,23 +622,26 @@ function abrirDetalle(id) {
         facBloque.querySelectorAll('tbody td:first-child').forEach(td => td.classList.add('pl-4'));
     }
 
-    document.getElementById('modalDetalle').classList.remove('hidden');
+    document.getElementById('modalDetalle')?.classList.remove('hidden');
 }
 
 function abrirEditarTorre(id, nombre, pisos) {
-    document.getElementById('editTorreId').value        = id;
-    document.getElementById('editTorreNombre').value    = nombre;
-    document.getElementById('editTorrePisos').value     = pisos;
-    document.getElementById('editTorreAptosPiso').value = 0;
-    document.getElementById('torre-edit-preview').innerHTML = '';
+    const el = document.getElementById('editTorreId');
+    if (!el) return;
+    el.value = id;
+    setVal('editTorreNombre',    nombre);
+    setVal('editTorrePisos',     pisos);
+    setVal('editTorreAptosPiso', 0);
+    const editPrev = document.getElementById('torre-edit-preview');
+    if (editPrev) editPrev.innerHTML = '';
     toggleModal('modalEditarTorre');
 }
 
 function actualizarPreviewEditarTorre() {
-    const pisos   = parseInt(document.getElementById('editTorrePisos').value) || 0;
-    const porPiso = parseInt(document.getElementById('editTorreAptosPiso').value) || 0;
+    const pisos   = parseInt(document.getElementById('editTorrePisos')?.value ?? '0') || 0;
+    const porPiso = parseInt(document.getElementById('editTorreAptosPiso')?.value ?? '0') || 0;
     const preview = document.getElementById('torre-edit-preview');
-    if (porPiso === 0 || pisos === 0) { preview.innerHTML = ''; return; }
+    if (porPiso === 0 || pisos === 0) { if (preview) preview.innerHTML = ''; return; }
     const total = pisos * porPiso;
     let html = `<p class="font-medium text-slate-600">Se agregarán hasta <strong>${total}</strong> apartamento(s) nuevos:</p>`;
     for (let p = 1; p <= Math.min(pisos, 3); p++) {
@@ -653,10 +656,10 @@ function actualizarPreviewEditarTorre() {
 
 
 function actualizarPreviewTorre() {
-    const pisos   = parseInt(document.getElementById('torre-pisos').value) || 0;
-    const porPiso = parseInt(document.getElementById('torre-aptos-piso').value) || 0;
+    const pisos   = parseInt(document.getElementById('torre-pisos')?.value ?? '0') || 0;
+    const porPiso = parseInt(document.getElementById('torre-aptos-piso')?.value ?? '0') || 0;
     const preview = document.getElementById('torre-preview');
-    if (porPiso === 0 || pisos === 0) { preview.innerHTML = ''; return; }
+    if (porPiso === 0 || pisos === 0) { if (preview) preview.innerHTML = ''; return; }
     const total = pisos * porPiso;
     let html = `<p class="font-medium text-slate-600">Se crearán <strong>${total}</strong> apartamento(s):</p>`;
     for (let p = 1; p <= Math.min(pisos, 3); p++) {

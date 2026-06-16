@@ -415,8 +415,8 @@ document.addEventListener('DOMContentLoaded', function() {
 // ── Vehículo ────────────────────────────────────────────────────────────
 function togglePlacaPerfil(tipo) {
     const field = document.getElementById('placaPerfilField');
-    field.classList.toggle('hidden', tipo === 'ninguno');
-    if (tipo === 'ninguno') document.getElementById('placaPerfilInput').value = '';
+    field?.classList.toggle('hidden', tipo === 'ninguno');
+    if (tipo === 'ninguno') setVal('placaPerfilInput', '');
 }
 
 function togglePw(inputId, btn) {

@@ -228,31 +228,33 @@ $totalDeuda = array_sum(array_map(
 <script>
 function abrirModal(id, total, concepto, descuento = 0) {
     const montoPagar = total - descuento;
-    document.getElementById('modalFacturaId').value      = id;
-    document.getElementById('modalMonto').value          = montoPagar;
-    document.getElementById('modalConcepto').textContent = concepto;
-    document.getElementById('modalTotal').textContent    = '$' + montoPagar.toLocaleString('es-CO');
+    const el = document.getElementById('modalFacturaId');
+    if (!el) return;
+    el.value = id;
+    setVal('modalMonto',   montoPagar);
+    setTxt('modalConcepto', concepto);
+    setTxt('modalTotal',    '$' + montoPagar.toLocaleString('es-CO'));
 
     const descBox      = document.getElementById('modalDescuentoBox');
     const descMonto    = document.getElementById('modalDescuentoMonto');
     const totalOrigEl  = document.getElementById('modalTotalOriginal');
 
-    if (descuento > 0) {
+    if (descuento > 0 && descMonto && totalOrigEl && descBox) {
         descMonto.textContent   = '-$' + descuento.toLocaleString('es-CO');
         totalOrigEl.textContent = 'Precio original: $' + total.toLocaleString('es-CO');
         descBox.classList.remove('hidden');
         totalOrigEl.classList.remove('hidden');
-    } else {
+    } else if (descBox && totalOrigEl) {
         descBox.classList.add('hidden');
         totalOrigEl.classList.add('hidden');
     }
 
-    document.getElementById('modalPago').classList.remove('hidden');
+    document.getElementById('modalPago')?.classList.remove('hidden');
 }
 function cerrarModal() {
-    document.getElementById('modalPago').classList.add('hidden');
+    document.getElementById('modalPago')?.classList.add('hidden');
 }
-document.getElementById('modalPago').addEventListener('click', function(e) {
+document.getElementById('modalPago')?.addEventListener('click', function(e) {
     if (e.target === this) cerrarModal();
 });
 </script>

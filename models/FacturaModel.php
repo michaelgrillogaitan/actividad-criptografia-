@@ -361,7 +361,7 @@ class FacturaModel extends BaseModel {
         $pagos = $this->query(
             "SELECT COUNT(*) AS total FROM pagos WHERE factura_id = ?", [$id]
         )->fetch();
-        if ((int)$pagos['total'] > 0) {
+        if ((int)($pagos['total'] ?? 0) > 0) {
             return false;
         }
         $this->query("DELETE FROM facturas WHERE id = ?", [$id]);

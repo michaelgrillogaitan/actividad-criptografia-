@@ -234,9 +234,9 @@ zona.addEventListener('drop', e => {
     mostrarNombre(input);
 });
 
-document.getElementById('formImport').addEventListener('submit', () => {
-    document.getElementById('btnImportar').innerHTML =
-        '<i class="fa-solid fa-spinner fa-spin"></i> Procesando…';
+document.getElementById('formImport')?.addEventListener('submit', () => {
+    const btn = document.getElementById('btnImportar');
+    if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Procesando…';
 });
 </script>
 

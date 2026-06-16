@@ -166,7 +166,9 @@ class TicketController {
 
         $nombre = uniqid('ev_', true) . '.' . $ext;
         $dest   = UPLOAD_DIR . $nombre;
-        move_uploaded_file($file['tmp_name'], $dest);
+        if (!move_uploaded_file($file['tmp_name'], $dest)) {
+            return null;
+        }
         return 'uploads/' . $nombre;
     }
 }

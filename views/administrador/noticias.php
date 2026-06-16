@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'crear') {
         $titulo    = filter_input(INPUT_POST, 'titulo',    FILTER_SANITIZE_SPECIAL_CHARS);
-        $contenido = filter_input(INPUT_POST, 'contenido', FILTER_DEFAULT);
+        $contenido = filter_input(INPUT_POST, 'contenido', FILTER_UNSAFE_RAW);
 
         if ($titulo && $contenido) {
             $imagenUrl = null;
@@ -364,9 +364,10 @@ function previsualizarImagen(input) {
     if (!input.files || !input.files[0]) return;
     const reader = new FileReader();
     reader.onload = e => {
-        document.getElementById('previewImg').src = e.target.result;
-        document.getElementById('previewContainer').classList.remove('hidden');
-        document.getElementById('placeholderImagen').classList.add('hidden');
+        const img = document.getElementById('previewImg');
+        if (img) img.src = e.target.result;
+        document.getElementById('previewContainer')?.classList.remove('hidden');
+        document.getElementById('placeholderImagen')?.classList.add('hidden');
     };
     reader.readAsDataURL(input.files[0]);
 }
@@ -375,9 +376,9 @@ function limpiarImagen(e) {
     e.preventDefault();
     e.stopPropagation();
     const input = document.getElementById('inputImagen');
-    input.value = '';
-    document.getElementById('previewContainer').classList.add('hidden');
-    document.getElementById('placeholderImagen').classList.remove('hidden');
+    if (input) input.value = '';
+    document.getElementById('previewContainer')?.classList.add('hidden');
+    document.getElementById('placeholderImagen')?.classList.remove('hidden');
 }
 </script>
 
