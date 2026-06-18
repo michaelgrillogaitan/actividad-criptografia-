@@ -27,11 +27,14 @@ class ParqueaderoModel extends BaseModel {
             )->fetchAll();
             if (!$tieneVehiculo) {
                 foreach ($z['parqueaderos'] as &$p) { $p['tipo_vehiculo'] = 'ninguno'; }
+                unset($p);
             }
             if (!$tienePlaca) {
                 foreach ($z['parqueaderos'] as &$p) { $p['placa_vehiculo'] = null; }
+                unset($p);
             }
         }
+        unset($z);
         return $zonas;
     }
 

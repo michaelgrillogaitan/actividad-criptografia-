@@ -87,6 +87,7 @@ $pageTitle = 'Solicitudes – Habbit';
                     <i class="fa-solid fa-chevron-down text-slate-400 text-xs"></i>
                 </div>
                 <input type="month" id="mesInput"
+                       aria-label="Seleccionar mes del reporte"
                        value="<?= date('Y-m', strtotime($fechaDesde)) ?>"
                        class="absolute inset-0 opacity-0 cursor-pointer w-full"
                        onchange="cambiarMes(this.value)">
@@ -100,7 +101,7 @@ $pageTitle = 'Solicitudes – Habbit';
     </div>
 
     <!-- ═══ STATS CARDS ═══ -->
-    <?php include __DIR__ . '/../layouts/_ticket_kpis.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_ticket_kpis.php'; ?>
 
     <!-- ═══ FILTERS ═══ -->
     <form method="GET" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-5 no-print">
@@ -292,7 +293,7 @@ $pageTitle = 'Solicitudes – Habbit';
                                         <?= (int)date('H', strtotime($t['creado_en'])) < 12 ? 'a.m.' : 'p.m.' ?>
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-center" onclick="event.stopPropagation()">
+                                <td class="px-4 py-3 text-center" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
                                     <button type="button"
                                             onclick="abrirDetalle(JSON.parse(this.closest('tr').dataset.ticket), this.closest('tr'))"
                                             class="bg-slate-100 hover:bg-primary hover:text-white text-slate-600 text-xs font-semibold px-3 py-1.5 rounded-lg transition">

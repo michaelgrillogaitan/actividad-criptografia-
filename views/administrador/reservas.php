@@ -30,7 +30,7 @@ $pageTitle = 'Reservas – Habbit';
         <?php endif; ?>
     </div>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- Tabs -->
     <div class="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit mb-6">

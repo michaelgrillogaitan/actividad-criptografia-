@@ -226,7 +226,9 @@ $pageTitle = 'Panel Administrador – Habbit';
                         };
                     ?>
                     <div class="h-9 rounded-lg <?= $color ?> flex items-center justify-center cursor-pointer transition-transform hover:scale-110 hover:brightness-110"
+                         role="button" tabindex="0"
                          onclick="abrirDetalleApto(<?= $apto['apartamento_id'] ?>)"
+                         onkeydown="if(event.key==='Enter'||event.key===' ')abrirDetalleApto(<?= $apto['apartamento_id'] ?>)"
                          title="Apto <?= htmlspecialchars($apto['numero']) ?>">
                         <span class="text-[10px] font-bold text-white drop-shadow-sm leading-none">
                             <?= htmlspecialchars($apto['numero']) ?>

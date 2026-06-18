@@ -159,7 +159,7 @@ $pageTitle = 'Noticias – Habbit';
         </button>
     </div>
 
-    <?php include __DIR__ . '/../layouts/_alert.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <?php if (empty($noticias)): ?>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">
@@ -210,7 +210,7 @@ $pageTitle = 'Noticias – Habbit';
             <div id="body-<?= $i ?>" class="hidden border-t border-slate-100">
                 <?php if ($n['imagen_url']): ?>
                 <img src="<?= BASE_URL ?>uploads/<?= htmlspecialchars($n['imagen_url']) ?>"
-                     alt="Imagen del comunicado"
+                     alt="Comunicado"
                      class="w-full max-h-56 object-cover">
                 <?php endif; ?>
                 <div class="px-6 py-4 space-y-1">
