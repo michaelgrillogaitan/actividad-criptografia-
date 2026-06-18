@@ -163,6 +163,18 @@ class TicketModel extends BaseModel {
         return $map;
     }
 
+    public function getConPropietario(int $ticketId): array|false {
+        return $this->query(
+            "SELECT t.*, u.nombre AS owner_nombre, u.apellido AS owner_apellido,
+                    u.email AS owner_email, ct.nombre AS categoria_nombre
+             FROM tickets t
+             JOIN usuarios u ON u.id = t.creado_por
+             LEFT JOIN categorias_ticket ct ON ct.id = t.categoria_id
+             WHERE t.id = ?",
+            [$ticketId]
+        )->fetch();
+    }
+
     public function perteneceAUsuario(int $ticketId, int $usuarioId): bool {
         $row = $this->query(
             "SELECT id FROM tickets WHERE id = ? AND creado_por = ?",

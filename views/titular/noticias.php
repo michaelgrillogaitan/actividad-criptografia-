@@ -16,6 +16,12 @@ class NoticiaModel extends BaseModel {
              WHERE n.publicado = 1 ORDER BY n.creado_en DESC LIMIT 30"
         )->fetchAll();
     }
+    public function getNotifNoticias(int $usuarioId): bool {
+        $row = $this->query(
+            "SELECT notif_noticias FROM usuarios WHERE id = ?", [$usuarioId]
+        )->fetch();
+        return (bool)(int)($row['notif_noticias'] ?? 1);
+    }
 }
 
 $nm        = new NoticiaModel();
@@ -23,7 +29,8 @@ $noticias  = $nm->getPublicadas();
 $rm        = new ReservaModel();
 $reservas  = $rm->getReservasActivasProximas();
 
-$usuarioId = (int) $_SESSION['usuario_id'];
+$usuarioId     = (int) $_SESSION['usuario_id'];
+$notifNoticias = $nm->getNotifNoticias($usuarioId);
 $em        = new EncuestaModel();
 $encuestas = [];
 if ($_SESSION['usuario_rol'] === 'titular') {
@@ -58,9 +65,25 @@ function renderContenidoNoticia(string $texto): string {
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold text-dark">Noticias y Comunicados</h1>
-        <p class="text-slate-500">Mantente informado sobre el conjunto.</p>
+    <div class="mb-6 flex items-start justify-between gap-4 flex-wrap">
+        <div>
+            <h1 class="text-2xl font-bold text-dark">Noticias y Comunicados</h1>
+            <p class="text-slate-500">Mantente informado sobre el conjunto.</p>
+        </div>
+        <?php if ($_SESSION['usuario_rol'] === 'titular'): ?>
+        <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php">
+            <?= Auth::campoCsrf() ?>
+            <input type="hidden" name="action" value="toggle_notif_noticias">
+            <button type="submit"
+                    class="flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-medium transition
+                           <?= $notifNoticias
+                               ? 'bg-primary/10 border-primary/30 text-primary hover:bg-primary/20'
+                               : 'bg-slate-100 border-slate-200 text-slate-500 hover:bg-slate-200' ?>">
+                <i class="fa-solid <?= $notifNoticias ? 'fa-bell' : 'fa-bell-slash' ?>"></i>
+                <?= $notifNoticias ? 'Notificaciones activas' : 'Notificaciones desactivadas' ?>
+            </button>
+        </form>
+        <?php endif; ?>
     </div>
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>

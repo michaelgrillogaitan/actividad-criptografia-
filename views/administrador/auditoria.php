@@ -40,8 +40,13 @@ $pageTitle = 'Auditoría – Habbit';
                     <?php endif; ?>
                     <?php foreach ($logs as $l): ?>
                     <?php
-                    $esSistema   = empty($l['id_admin']);
-                    $accionColor = match(true) {
+                    $esSistema    = empty($l['id_admin']);
+                    $esCobro      = $l['accion'] === 'cobro_masivo';
+                    $extraJson    = $esCobro && !empty($l['datos_json'])
+                                    ? json_decode($l['datos_json'], true)
+                                    : [];
+                    $accionColor  = match(true) {
+                        $esCobro                                  => 'bg-purple-100 text-purple-700',
                         str_contains($l['accion'], 'automatico')  => 'bg-indigo-100 text-indigo-700',
                         str_contains($l['accion'], 'crear')       => 'bg-blue-100 text-blue-700',
                         str_contains($l['accion'], 'eliminar'),
@@ -51,7 +56,7 @@ $pageTitle = 'Auditoría – Habbit';
                         default                                   => 'bg-slate-100 text-slate-600',
                     };
                     ?>
-                    <tr class="hover:bg-slate-50 transition <?= $esSistema ? 'bg-indigo-50/40' : '' ?>">
+                    <tr class="hover:bg-slate-50 transition <?= $esCobro ? 'bg-purple-50/40' : ($esSistema ? 'bg-indigo-50/40' : '') ?>">
                         <td class="px-5 py-3 text-slate-500 text-xs whitespace-nowrap">
                             <?= date('d/m/Y H:i:s', strtotime($l['fecha'])) ?>
                         </td>
@@ -69,16 +74,44 @@ $pageTitle = 'Auditoría – Habbit';
                                 <?= htmlspecialchars(str_replace('_', ' ', $l['accion'])) ?>
                             </span>
                         </td>
-                        <td class="px-5 py-3 text-slate-400 text-xs"><?= htmlspecialchars($l['tabla_afectada'] ?? '—') ?></td>
-                        <td class="px-5 py-3 text-right text-xs <?= $l['monto_anterior'] !== null ? 'text-slate-600' : 'text-slate-300' ?>">
-                            <?= $l['monto_anterior'] !== null ? '$' . number_format($l['monto_anterior'], 0, ',', '.') : '—' ?>
+                        <td class="px-5 py-3 text-xs">
+                            <?php if ($esCobro): ?>
+                                <p class="font-medium text-purple-700"><?= htmlspecialchars($l['tabla_afectada'] ?? '—') ?></p>
+                                <?php if (!empty($extraJson['alcance'])): ?>
+                                <p class="text-slate-400 mt-0.5">
+                                    Alcance: <?= htmlspecialchars($extraJson['alcance']) ?>
+                                    <?php if (!empty($extraJson['periodo'])): ?>
+                                    · <?= date('M Y', strtotime($extraJson['periodo'])) ?>
+                                    <?php endif; ?>
+                                </p>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <span class="text-slate-400"><?= htmlspecialchars($l['tabla_afectada'] ?? '—') ?></span>
+                            <?php endif; ?>
                         </td>
-                        <td class="px-5 py-3 text-right text-xs <?= $l['monto_nuevo'] !== null ? 'text-dark font-medium' : 'text-slate-300' ?>">
-                            <?php if ($l['monto_nuevo'] !== null): ?>
-                                <?= $esSistema
-                                    ? (int)$l['monto_nuevo'] . ' factura(s)'
-                                    : '$' . number_format($l['monto_nuevo'], 0, ',', '.') ?>
-                            <?php else: ?>—<?php endif; ?>
+                        <td class="px-5 py-3 text-right text-xs">
+                            <?php if ($esCobro && $l['monto_anterior'] !== null): ?>
+                                <span class="font-semibold text-purple-700"><?= (int)$l['monto_anterior'] ?></span>
+                                <span class="text-slate-400"> usuario(s)</span>
+                            <?php elseif ($l['monto_anterior'] !== null): ?>
+                                <span class="text-slate-600">$<?= number_format($l['monto_anterior'], 0, ',', '.') ?></span>
+                            <?php else: ?>
+                                <span class="text-slate-300">—</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="px-5 py-3 text-right text-xs">
+                            <?php if ($esCobro && $l['monto_nuevo'] !== null): ?>
+                                <span class="font-semibold text-dark">$<?= number_format($l['monto_nuevo'], 0, ',', '.') ?></span>
+                                <span class="text-slate-400"> c/u</span>
+                            <?php elseif ($l['monto_nuevo'] !== null): ?>
+                                <span class="font-medium text-dark">
+                                    <?= $esSistema
+                                        ? (int)$l['monto_nuevo'] . ' factura(s)'
+                                        : '$' . number_format($l['monto_nuevo'], 0, ',', '.') ?>
+                                </span>
+                            <?php else: ?>
+                                <span class="text-slate-300">—</span>
+                            <?php endif; ?>
                         </td>
                         <td class="px-5 py-3 text-slate-400 text-xs font-mono"><?= htmlspecialchars($l['ip_origen'] ?? '') ?></td>
                     </tr>

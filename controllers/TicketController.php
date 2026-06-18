@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../models/TicketModel.php';
 require_once __DIR__ . '/../config/auth.php';
+require_once __DIR__ . '/../services/EmailService.php';
 
 class TicketController {
     private TicketModel $tickets;
@@ -26,9 +27,46 @@ class TicketController {
                 'evidencia_url'  => $evidenciaUrl,
             ];
 
-            $this->tickets->crear($data);
+            $ticketId = $this->tickets->crear($data);
             $_SESSION['success'] = 'Solicitud creada exitosamente.';
-            header('Location: ' . BASE_URL . 'views/celador/mis_tickets.php');
+
+            // Email a los administradores
+            try {
+                $db      = Database::getConnection();
+                $catRow  = $db->prepare("SELECT nombre FROM categorias_ticket WHERE id = ?");
+                $catRow->execute([$data['categoria_id']]);
+                $catNombre = $catRow->fetchColumn() ?: 'Sin categoría';
+
+                $admins = $db->query(
+                    "SELECT u.email, u.nombre FROM usuarios u
+                     JOIN roles r ON r.id = u.rol_id AND r.nombre = 'administrador'
+                     WHERE u.activo = 1 AND u.email IS NOT NULL AND u.email != ''"
+                )->fetchAll(PDO::FETCH_ASSOC);
+
+                if (!empty($admins)) {
+                    $mailer = new EmailService();
+                    foreach ($admins as $admin) {
+                        $html = EmailService::renderPlantilla('ticket_nueva_solicitud', [
+                            'admin_nombre'   => $admin['nombre'],
+                            'creador_nombre' => $_SESSION['usuario_nombre'],
+                            'creador_rol'    => ucfirst($_SESSION['usuario_rol'] ?? ''),
+                            'ticket_id'      => $ticketId,
+                            'titulo'         => $data['titulo'],
+                            'descripcion'    => $data['descripcion'],
+                            'categoria'      => $catNombre,
+                            'prioridad'      => $data['prioridad'] ?? 'media',
+                            'fecha_creacion' => date('Y-m-d H:i:s'),
+                            'base_url'       => BASE_URL,
+                        ]);
+                        $mailer->enviar($admin['email'], 'Nueva solicitud #' . $ticketId . ' – Habbit', $html);
+                    }
+                }
+            } catch (\Throwable) {}
+
+            $destino = ($_SESSION['usuario_rol'] === 'titular')
+                ? BASE_URL . 'views/titular/mis_tickets.php'
+                : BASE_URL . 'views/celador/mis_tickets.php';
+            header('Location: ' . $destino);
             exit;
         }
 
@@ -126,6 +164,31 @@ class TicketController {
         if ($ticketId && $comentario !== '') {
             $this->tickets->agregarComentario($ticketId, $_SESSION['usuario_id'], $comentario);
             $_SESSION['success'] = 'Respuesta enviada.';
+
+            // Email al titular solo cuando responde admin o convivencia
+            if ($rol !== 'titular') {
+                try {
+                    $ticket = $this->tickets->getConPropietario($ticketId);
+                    if ($ticket && !empty($ticket['owner_email'])) {
+                        $mailer = new EmailService();
+                        $html   = EmailService::renderPlantilla('ticket_respuesta', [
+                            'residente_nombre' => $ticket['owner_nombre'],
+                            'ticket_id'        => $ticket['id'],
+                            'titulo_ticket'    => $ticket['titulo'],
+                            'respuesta_admin'  => $comentario,
+                            'estado_nuevo'     => $ticket['estado'],
+                            'admin_nombre'     => $_SESSION['usuario_nombre'],
+                            'fecha_respuesta'  => date('Y-m-d H:i:s'),
+                            'base_url'         => BASE_URL,
+                        ]);
+                        $mailer->enviar(
+                            $ticket['owner_email'],
+                            'Respuesta a tu solicitud #' . $ticket['id'] . ' – Habbit',
+                            $html
+                        );
+                    }
+                } catch (\Throwable) {}
+            }
         }
 
         if ($rol === 'titular') {

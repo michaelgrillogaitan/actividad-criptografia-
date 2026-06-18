@@ -6,7 +6,7 @@ include_once __DIR__ . '/../layouts/head.php';
 include_once __DIR__ . '/../layouts/sidebar.php';
 
 // Token de admin leído desde variable de entorno o config
-$adminToken = getenv('CHATBOT_ADMIN_TOKEN') ?: 'configura_CHATBOT_ADMIN_TOKEN';
+$adminToken = defined('CHATBOT_ADMIN_TOKEN') ? CHATBOT_ADMIN_TOKEN : 'configura_CHATBOT_ADMIN_TOKEN';
 $chatbotBase = 'http://localhost:3001/api';
 ?>
 

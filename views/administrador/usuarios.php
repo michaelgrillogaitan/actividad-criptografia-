@@ -191,7 +191,7 @@ $editUser = $editId ? $um->getById($editId) : null;
                 <i class="fa-solid fa-xmark text-xl"></i>
             </button>
         </div>
-        <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php" class="space-y-4">
+        <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php" class="space-y-4" data-modo="crear">
             <input type="hidden" name="action" value="crear">
             <?= Auth::campoCsrf() ?>
             <?php $formModo = 'crear'; include_once __DIR__ . '/partials/form_usuario.php'; ?>
@@ -218,11 +218,11 @@ $editUser = $editId ? $um->getById($editId) : null;
                 <i class="fa-solid fa-xmark text-xl"></i>
             </button>
         </div>
-        <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php" class="space-y-4">
+        <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php" class="space-y-4" data-modo="editar">
             <input type="hidden" name="action" value="actualizar">
             <input type="hidden" name="id"     id="editId">
             <?= Auth::campoCsrf() ?>
-            <?php $formModo = 'editar'; include_once __DIR__ . '/partials/form_usuario.php'; ?>
+            <?php $formModo = 'editar'; include __DIR__ . '/partials/form_usuario.php'; ?>
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalEditar')"
                         class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50">
@@ -255,11 +255,12 @@ function toggleVivienda(select) {
     const seccion   = form.querySelector('.seccion-vivienda');
     const esTitular = rolNombre === 'titular' || rolNombre === 'residente';
     const esAdmin   = rolNombre === 'administrador';
+    const esEditar  = form.dataset.modo === 'editar';
     seccion.style.display = esTitular ? '' : 'none';
     const aptoSelect = seccion.querySelector('[name="apartamento_id"]');
     const diaInput   = seccion.querySelector('[name="dia_cobro"]');
-    aptoSelect.required = esTitular;
-    if (diaInput) diaInput.required = esTitular;
+    aptoSelect.required = esTitular && !esEditar;
+    if (diaInput) diaInput.required = esTitular && !esEditar;
     if (!esTitular) {
         seccion.querySelector('[name="torre_id"]').value = '';
         aptoSelect.value = '';

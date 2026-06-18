@@ -8,6 +8,15 @@ require_once __DIR__ . '/../../models/EncuestaModel.php';
 Auth::requerir('administrador');
 
 class NoticiaAdminModel extends BaseModel {
+    public function getEmailsTitulares(): array {
+        return $this->query(
+            "SELECT u.email, u.nombre FROM usuarios u
+             JOIN roles r ON r.id = u.rol_id AND r.nombre = 'titular'
+             WHERE u.activo = 1 AND u.email IS NOT NULL AND u.email != ''
+               AND (u.notif_noticias IS NULL OR u.notif_noticias = 1)"
+        )->fetchAll();
+    }
+
     public function getTodas(): array {
         return $this->query(
             "SELECT n.*, u.nombre AS autor FROM noticias n
@@ -84,6 +93,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $nm->crear($_SESSION['usuario_id'], $titulo, strip_tags($contenido), $imagenUrl);
             $_SESSION['success'] = 'Comunicado publicado.';
+
+            // Enviar email a todos los titulares
+            try {
+                require_once __DIR__ . '/../../services/EmailService.php';
+                $titulares = $nm->getEmailsTitulares();
+                if (!empty($titulares)) {
+                    $mailer = new EmailService();
+                    foreach ($titulares as $t) {
+                        $html = EmailService::renderPlantilla('noticia_circular', [
+                            'titulo'            => $titulo,
+                            'contenido_noticia' => strip_tags($contenido),
+                            'fecha_publicacion' => date('Y-m-d'),
+                            'autor_nombre'      => $_SESSION['usuario_nombre'],
+                            'etiqueta'          => 'Comunicado',
+                            'base_url'          => BASE_URL,
+                        ]);
+                        $mailer->enviar($t['email'], $titulo . ' – Habbit', $html);
+                    }
+                }
+            } catch (\Throwable) {}
         }
 
     } elseif ($action === 'toggle') {

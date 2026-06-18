@@ -17,9 +17,10 @@
 
 require_once __DIR__ . '/_layout.php';
 
-$nombre    = htmlspecialchars($residente_nombre ?? 'Residente');
-$apto      = htmlspecialchars(($apartamento_torre ?? '') . ' – Apto ' . ($apartamento_numero ?? ''));
-$periodo_f = emailFmtPeriodo($periodo ?? date('Y-m-01'));
+$nombre     = htmlspecialchars($residente_nombre ?? 'Residente');
+$conceptoN  = htmlspecialchars($concepto_nombre ?? 'Administración');
+$apto       = htmlspecialchars(($apartamento_torre ?? '') . ' – Apto ' . ($apartamento_numero ?? ''));
+$periodo_f  = emailFmtPeriodo($periodo ?? date('Y-m-01'));
 $limite_f  = emailFmtFecha($fecha_limite ?? date('Y-m-d'));
 $mBase     = (float)($monto_base   ?? 0);
 $mGestion  = (float)($cargo_gestion ?? 0);
@@ -31,7 +32,7 @@ $hasMora   = $mMora > 0;
 
 $filas  = emailFila('Período', $periodo_f);
 $filas .= emailFila('Apartamento', $apto);
-$filas .= emailFila('Cuota de administración', emailFmtCOP($mBase));
+$filas .= emailFila($conceptoN, emailFmtCOP($mBase));
 $filas .= emailFila('Cargo de gestión', emailFmtCOP($mGestion));
 if ($hasMora) {
     $filas .= emailFila('Interés por mora', '<span style="color:#ef4444;font-weight:700">' . emailFmtCOP($mMora) . '</span>');
@@ -46,7 +47,7 @@ $alertaMora = $hasMora ? '
 $contenido = <<<HTML
 <p class="greeting">Hola, {$nombre},</p>
 <p class="txt">
-  Se ha generado tu cobro de <strong>Administración</strong> correspondiente al período
+  Se ha generado tu cobro de <strong>{$conceptoN}</strong> correspondiente al período
   <strong>{$periodo_f}</strong>. A continuación encontrarás el resumen de tu factura.
 </p>
 
@@ -75,6 +76,6 @@ HTML;
 
 echo emailLayout(
     $contenido,
-    "Cobro de Administración – {$periodo_f} | Habbit",
-    "Tu factura de administración por " . emailFmtCOP($mTotal) . " vence el {$limite_f}."
+    "{$conceptoN} – {$periodo_f} | Habbit",
+    "Tu factura de {$conceptoN} por " . emailFmtCOP($mTotal) . " vence el {$limite_f}."
 );

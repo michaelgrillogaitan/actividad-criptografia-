@@ -13,7 +13,7 @@ $datos  = $fm->getReporteFinanciero($desde, $hasta);
 
 // ── CSV ─────────────────────────────────────────────────────────────
 if ($format === 'csv') {
-    $filename = 'reporte_kabash_' . $desde . '_' . $hasta . '.csv';
+    $filename = 'reporte_habbit_' . $desde . '_' . $hasta . '.csv';
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Pragma: no-cache');
@@ -79,7 +79,7 @@ if ($format === 'pdf') {
 </head>
 <body>
     <div class="header">
-        <div class="logo">Kabash <span>Retail</span></div>
+        <div class="logo">Habbit <span>· Gestión Residencial</span></div>
         <div class="meta">
             <p><strong>Reporte Financiero</strong></p>
             <p>Período: <?= date('d/m/Y', strtotime($desde)) ?> – <?= date('d/m/Y', strtotime($hasta)) ?></p>

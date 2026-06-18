@@ -136,7 +136,7 @@ class UsuarioModel extends BaseModel {
 
     public function actualizar(int $id, array $data): void {
         // dia_cobro se omite automáticamente si la columna no existe (PDO ignorará el campo al fallar)
-        $campos = ['nombre', 'apellido', 'telefono', 'documento_identidad', 'rol_id', 'activo', 'dia_cobro', 'tipo_vehiculo', 'placa_vehiculo'];
+        $campos = ['nombre', 'apellido', 'email', 'telefono', 'documento_identidad', 'rol_id', 'activo', 'dia_cobro', 'tipo_vehiculo', 'placa_vehiculo'];
         $sets   = [];
         $vals   = [];
         foreach ($campos as $c) {

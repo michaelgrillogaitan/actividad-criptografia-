@@ -79,18 +79,50 @@ class UsuarioController {
         $id   = (int) filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
         $data = $this->sanitizarInput();
 
-        $antes = $this->usuarios->getById($id);
-        $this->usuarios->actualizar($id, $data);
+        if ($id <= 0) {
+            $_SESSION['error'] = 'ID de usuario inválido.';
+            header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+            exit;
+        }
 
-        $parqueos = ['ninguno', 'carro', 'moto', 'ambos'];
-        if (in_array($data['tipo_vehiculo'] ?? '', $parqueos, true)) {
-            // tipo_vehiculo se guarda en usuarios vía actualizar(); no afecta historial_propiedad
+        $antes = $this->usuarios->getById($id);
+        try {
+            $this->usuarios->actualizar($id, $data);
+        } catch (\Throwable $e) {
+            $_SESSION['error'] = 'Error al guardar: ' . $e->getMessage();
+            header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+            exit;
         }
 
         $this->auditoria->registrar($_SESSION['usuario_id'], 'actualizar_usuario', 'usuarios', $id, null, null, $antes ?: []);
 
         $_SESSION['success'] = 'Usuario actualizado.';
         header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+        exit;
+    }
+
+    public function toggleNotifNoticias(): void {
+        Auth::requerir('titular');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
+        Auth::verificarCsrf();
+
+        $id  = $_SESSION['usuario_id'];
+        $usr = $this->usuarios->getById($id);
+        if (!$usr) {
+            header('Location: ' . BASE_URL . 'views/titular/noticias.php');
+            exit;
+        }
+
+        $nuevo = ((int)($usr['notif_noticias'] ?? 1) === 1) ? 0 : 1;
+        require_once __DIR__ . '/../config/database.php';
+        Database::getConnection()
+            ->prepare("UPDATE usuarios SET notif_noticias = ? WHERE id = ?")
+            ->execute([$nuevo, $id]);
+
+        $_SESSION['success'] = $nuevo
+            ? 'Notificaciones de noticias activadas.'
+            : 'Notificaciones de noticias desactivadas.';
+        header('Location: ' . BASE_URL . 'views/titular/noticias.php');
         exit;
     }
 

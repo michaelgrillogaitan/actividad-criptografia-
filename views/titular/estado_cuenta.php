@@ -28,9 +28,16 @@ $totalDeuda = array_sum(array_map(
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold text-dark">Estado de Cuenta</h1>
-        <p class="text-slate-500">Gestiona y paga tus obligaciones pendientes.</p>
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-dark">Estado de Cuenta</h1>
+            <p class="text-slate-500">Gestiona y paga tus obligaciones pendientes.</p>
+        </div>
+        <a href="<?= BASE_URL ?>views/titular/estado_pdf.php"
+           target="_blank"
+           class="flex items-center gap-2 bg-white border border-slate-200 hover:border-danger text-slate-700 hover:text-danger px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
+            <i class="fa-solid fa-file-pdf text-danger"></i> Descargar Estado
+        </a>
     </div>
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>

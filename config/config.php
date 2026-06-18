@@ -166,12 +166,14 @@ if (empty($_SESSION['_migrated_v4'])) {
 define('SMTP_HOST',       getenv('SMTP_HOST')       ?: 'smtp.gmail.com');
 define('SMTP_PORT',       (int)(getenv('SMTP_PORT') ?: 587));
 define('SMTP_SECURE',     getenv('SMTP_SECURE')     ?: 'tls');  // 'tls' | 'ssl'
-define('SMTP_USER',       getenv('SMTP_USER')       ?: 'correo@tudominio.com');
-define('SMTP_PASS',       getenv('SMTP_PASS')       ?: '');
-define('SMTP_FROM',       getenv('SMTP_FROM')       ?: 'correo@tudominio.com');
+define('SMTP_USER',       getenv('SMTP_USER')       ?: 'michaelgrillito.apg12@gmail.com');
+define('SMTP_PASS',       getenv('SMTP_PASS')       ?: 'vuih drbs hnyz mzyi');
+define('SMTP_FROM',       getenv('SMTP_FROM')       ?: 'michaelgrillito.apg12@gmail.com');
 define('SMTP_FROM_NAME',  getenv('SMTP_FROM_NAME')  ?: 'Habbit – Gestión Residencial');
 // Nombre del conjunto (aparece en cabeceras y pies de todos los correos)
 define('CONJUNTO_NOMBRE', getenv('CONJUNTO_NOMBRE') ?: 'Conjunto Residencial Habbit');
+// Token de admin para el chatbot — debe coincidir con ADMIN_SECRET_TOKEN en chatbot/.env
+define('CHATBOT_ADMIN_TOKEN', getenv('CHATBOT_ADMIN_TOKEN') ?: '123456789');
 
 if (empty($_SESSION['_migrated_v5'])) {
     try {
@@ -199,4 +201,44 @@ if (empty($_SESSION['_migrated_v5'])) {
         error_log('[Migración v5] ' . $e->getMessage());
     }
     $_SESSION['_migrated_v5'] = true;
+}
+
+if (empty($_SESSION['_migrated_v6'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+        $__col = fn($t,$c) => (bool)$__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t' AND COLUMN_NAME='$c'"
+        )->fetchColumn();
+
+        if (!$__col('usuarios','tipo_vehiculo')) {
+            $__pdo->exec("ALTER TABLE usuarios ADD COLUMN tipo_vehiculo ENUM('ninguno','carro','moto','ambos') NOT NULL DEFAULT 'ninguno'");
+        }
+
+        unset($__pdo, $__col);
+    } catch (Throwable $e) {
+        error_log('[Migración v6] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v6'] = true;
+}
+
+if (empty($_SESSION['_migrated_v7'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+        $__col = fn($t,$c) => (bool)$__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t' AND COLUMN_NAME='$c'"
+        )->fetchColumn();
+
+        if (!$__col('usuarios','notif_noticias')) {
+            $__pdo->exec("ALTER TABLE usuarios ADD COLUMN notif_noticias TINYINT(1) NOT NULL DEFAULT 1");
+        }
+
+        unset($__pdo, $__col);
+    } catch (Throwable $e) {
+        error_log('[Migración v7] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v7'] = true;
 }
