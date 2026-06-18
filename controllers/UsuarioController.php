@@ -114,7 +114,6 @@ class UsuarioController {
         }
 
         $nuevo = ((int)($usr['notif_noticias'] ?? 1) === 1) ? 0 : 1;
-        require_once __DIR__ . '/../config/database.php';
         Database::getConnection()
             ->prepare("UPDATE usuarios SET notif_noticias = ? WHERE id = ?")
             ->execute([$nuevo, $id]);

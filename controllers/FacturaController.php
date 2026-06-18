@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../models/FacturaModel.php';
 require_once __DIR__ . '/../models/AuditoriaModel.php';
 require_once __DIR__ . '/../config/auth.php';
+require_once __DIR__ . '/../services/EmailService.php';
 
 class FacturaController {
     private FacturaModel  $facturas;
@@ -20,7 +21,6 @@ class FacturaController {
         include_once __DIR__ . '/../views/titular/estado_cuenta.php';
     }
 
-    // Admin: resumen global de morosidad
     public function resumenAdmin(): array {
         Auth::requerir('administrador');
         return $this->facturas->getResumenGlobal();
@@ -66,7 +66,6 @@ class FacturaController {
 
         $referencia = filter_input(INPUT_POST, 'referencia', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
         $db         = Database::getConnection();
-        $pagado     = false;
         $db->beginTransaction();
         try {
             $db->prepare(
@@ -90,40 +89,38 @@ class FacturaController {
                 $montoPagar
             );
             $db->commit();
-            $pagado = true;
         } catch (Exception) {
             $db->rollBack();
             $_SESSION['error'] = 'Error al registrar el pago.';
+            header('Location: ' . BASE_URL . 'views/titular/estado_cuenta.php');
+            exit;
         }
 
-        if ($pagado) {
-            try {
-                require_once __DIR__ . '/../services/EmailService.php';
-                $row = $db->prepare(
-                    "SELECT u.email, u.nombre, cc.nombre AS concepto_nombre, f.periodo, f.fecha_limite
-                     FROM facturas f
-                     JOIN conceptos_cobro cc ON cc.id = f.concepto_id
-                     JOIN usuarios u ON u.id = f.usuario_id
-                     WHERE f.id = ?"
-                );
-                $row->execute([$facturaId]);
-                $datos = $row->fetch(PDO::FETCH_ASSOC);
-                if ($datos && !empty($datos['email'])) {
-                    $mailer = new EmailService();
-                    $html   = EmailService::renderPlantilla('pago_confirmacion', [
-                        'residente_nombre' => $datos['nombre'],
-                        'concepto'         => $datos['concepto_nombre'],
-                        'periodo'          => $datos['periodo'],
-                        'monto_pagado'     => $montoPagar,
-                        'metodo'           => $metodo,
-                        'referencia'       => $referencia,
-                        'fecha_pago'       => date('Y-m-d'),
-                        'base_url'         => BASE_URL,
-                    ]);
-                    $mailer->enviar($datos['email'], 'Confirmación de pago – Habbit', $html);
-                }
-            } catch (\Throwable) {}
-        }
+        try {
+            $row = $db->prepare(
+                "SELECT u.email, u.nombre, cc.nombre AS concepto_nombre, f.periodo, f.fecha_limite
+                 FROM facturas f
+                 JOIN conceptos_cobro cc ON cc.id = f.concepto_id
+                 JOIN usuarios u ON u.id = f.usuario_id
+                 WHERE f.id = ?"
+            );
+            $row->execute([$facturaId]);
+            $datos = $row->fetch(PDO::FETCH_ASSOC);
+            if ($datos && !empty($datos['email'])) {
+                $mailer = new EmailService();
+                $html   = EmailService::renderPlantilla('pago_confirmacion', [
+                    'residente_nombre' => $datos['nombre'],
+                    'concepto'         => $datos['concepto_nombre'],
+                    'periodo'          => $datos['periodo'],
+                    'monto_pagado'     => $montoPagar,
+                    'metodo'           => $metodo,
+                    'referencia'       => $referencia,
+                    'fecha_pago'       => date('Y-m-d'),
+                    'base_url'         => BASE_URL,
+                ]);
+                $mailer->enviar($datos['email'], 'Confirmación de pago – Habbit', $html);
+            }
+        } catch (\Throwable) {}
 
         header('Location: ' . BASE_URL . 'views/titular/estado_cuenta.php');
         exit;
@@ -420,7 +417,6 @@ class FacturaController {
                 $count++;
 
                 try {
-                    require_once __DIR__ . '/../services/EmailService.php';
                     $db   = Database::getConnection();
                     $stmt = $db->prepare(
                         "SELECT u.email, u.nombre,

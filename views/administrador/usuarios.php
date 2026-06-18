@@ -11,9 +11,6 @@ $roles        = $um->getRoles();
 $torres       = $um->getTorres();
 $apartamentos = $um->getApartamentos();
 $pageTitle = 'Usuarios – Habbit';
-
-$editId = (int)filter_input(INPUT_GET, 'edit', FILTER_SANITIZE_NUMBER_INT);
-$editUser = $editId ? $um->getById($editId) : null;
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
