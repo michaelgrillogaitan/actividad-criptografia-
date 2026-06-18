@@ -14,8 +14,8 @@ $rolesPermitidos = ['administrador', 'celador', 'convivencia'];
 
 if (!in_array($rolActual, $rolesPermitidos, true)) return;
 
-// URL del servicio Node.js – ajustar si cambia el puerto
-$chatbotApiUrl = 'http://localhost:3001/api/chat';
+// Endpoint PHP del chatbot (no requiere Node.js)
+$chatbotApiUrl = BASE_URL . 'routes/chatbot.php';
 ?>
 
 <!-- ── Botón flotante ─────────────────────────────────────────────────────── -->
@@ -217,7 +217,7 @@ $chatbotApiUrl = 'http://localhost:3001/api/chat';
             }
         } catch (err) {
             removeTyping();
-            appendMessage('⚠️ No se pudo conectar con el servicio de IA. Verifica que el servidor del chatbot esté activo.', 'bot');
+            appendMessage('⚠️ No se pudo conectar con el asistente. Intenta de nuevo en un momento.', 'bot');
         } finally {
             sendBtn.disabled = false;
             input.focus();

@@ -172,7 +172,10 @@ define('SMTP_FROM',       getenv('SMTP_FROM')       ?: 'michaelgrillito.apg12@gm
 define('SMTP_FROM_NAME',  getenv('SMTP_FROM_NAME')  ?: 'Habbit – Gestión Residencial');
 // Nombre del conjunto (aparece en cabeceras y pies de todos los correos)
 define('CONJUNTO_NOMBRE', getenv('CONJUNTO_NOMBRE') ?: 'Conjunto Residencial Habbit');
-// Token de admin para el chatbot — debe coincidir con ADMIN_SECRET_TOKEN en chatbot/.env
+// Clave API de Google Gemini para el chatbot PHP
+// Obtener en: https://aistudio.google.com/app/apikey
+define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') ?: 'TU_CLAVE_GEMINI_AQUI');
+// Token de admin para el chatbot — mantener por compatibilidad con instalaciones Node.js existentes
 define('CHATBOT_ADMIN_TOKEN', getenv('CHATBOT_ADMIN_TOKEN') ?: '123456789');
 
 if (empty($_SESSION['_migrated_v5'])) {

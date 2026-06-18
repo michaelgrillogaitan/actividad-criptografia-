@@ -1,13 +1,12 @@
 <?php
 require_once __DIR__ . '/../../config/config.php';
 Auth::requerir('administrador');
-$pageTitle = 'Configuración del Chatbot – Habbit';
+$pageTitle   = 'Configuración del Chatbot – Habbit';
+$adminBase   = BASE_URL . 'routes/chatbot_admin.php';
+$csrfToken   = Auth::campoCsrf();  // genera el campo oculto HTML
+$csrfValue   = $_SESSION['_csrf_token'] ?? '';
 include_once __DIR__ . '/../layouts/head.php';
 include_once __DIR__ . '/../layouts/sidebar.php';
-
-// Token de admin leído desde variable de entorno o config
-$adminToken = defined('CHATBOT_ADMIN_TOKEN') ? CHATBOT_ADMIN_TOKEN : 'configura_CHATBOT_ADMIN_TOKEN';
-$chatbotBase = 'http://localhost:3001/api';
 ?>
 
 <main class="p-6 max-w-3xl mx-auto">
@@ -34,6 +33,7 @@ $chatbotBase = 'http://localhost:3001/api';
         </h2>
 
         <form id="uploadForm" class="space-y-4">
+            <?= $csrfToken ?>
             <div>
                 <label for="manualFile" class="block text-sm font-medium text-slate-700 mb-1.5">
                     Archivo (PDF o TXT, máx. 20 MB)
@@ -74,18 +74,16 @@ $chatbotBase = 'http://localhost:3001/api';
 
 <script>
 (function () {
-    const BASE    = <?= json_encode($chatbotBase) ?>;
-    const TOKEN   = <?= json_encode($adminToken) ?>;
-    const STATUS  = document.getElementById('manualStatus');
-    const FORM    = document.getElementById('uploadForm');
-    const FBCK    = document.getElementById('uploadFeedback');
-    const BTN     = document.getElementById('uploadBtn');
-    const ICON    = document.getElementById('uploadIcon');
+    const BASE  = <?= json_encode($adminBase) ?>;
+    const CSRF  = <?= json_encode($csrfValue) ?>;
+    const STATUS = document.getElementById('manualStatus');
+    const FORM   = document.getElementById('uploadForm');
+    const FBCK   = document.getElementById('uploadFeedback');
+    const BTN    = document.getElementById('uploadBtn');
+    const ICON   = document.getElementById('uploadIcon');
 
     // ── Verificar estado del manual ─────────────────────────────────────────
-    fetch(`${BASE}/admin/manual-status`, {
-        headers: { 'X-Admin-Token': TOKEN }
-    })
+    fetch(`${BASE}?action=status`)
     .then(r => r.json())
     .then(data => {
         if (data.loaded) {
@@ -112,7 +110,7 @@ $chatbotBase = 'http://localhost:3001/api';
     .catch(() => {
         STATUS.innerHTML = `
             <i class="fa-solid fa-circle-xmark text-red-500 text-lg"></i>
-            <p class="text-sm text-red-600">No se pudo conectar con el servicio del chatbot (puerto 3001).</p>`;
+            <p class="text-sm text-red-600">No se pudo verificar el estado del manual.</p>`;
     });
 
     // ── Upload del manual ───────────────────────────────────────────────────
@@ -124,17 +122,17 @@ $chatbotBase = 'http://localhost:3001/api';
             return;
         }
 
-        BTN.disabled = true;
+        BTN.disabled   = true;
         ICON.className = 'fa-solid fa-circle-notch fa-spin';
 
         const fd = new FormData();
-        fd.append('manual', file);
+        fd.append('manual',     file);
+        fd.append('_csrf_token', CSRF);
 
         try {
-            const res  = await fetch(`${BASE}/admin/upload-manual`, {
+            const res  = await fetch(`${BASE}?action=upload`, {
                 method: 'POST',
-                headers: { 'X-Admin-Token': TOKEN },
-                body: fd,
+                body:   fd,
             });
             const data = await res.json();
 
@@ -146,7 +144,7 @@ $chatbotBase = 'http://localhost:3001/api';
                 showFeedback('error', data.error || 'Error al procesar el archivo.');
             }
         } catch (err) {
-            showFeedback('error', 'No se pudo conectar con el servicio del chatbot.');
+            showFeedback('error', 'No se pudo procesar el archivo. Intenta de nuevo.');
         } finally {
             BTN.disabled  = false;
             ICON.className = 'fa-solid fa-upload';
@@ -154,9 +152,8 @@ $chatbotBase = 'http://localhost:3001/api';
     });
 
     function showFeedback(type, msg) {
-        FBCK.className = FBCK.className.replace('hidden', '');
-        FBCK.classList.remove('hidden', 'bg-green-50','border-green-200','text-green-700',
-                                        'bg-red-50','border-red-200','text-red-700');
+        FBCK.classList.remove('hidden','bg-green-50','border-green-200','text-green-700',
+                                       'bg-red-50','border-red-200','text-red-700');
         if (type === 'success') {
             FBCK.classList.add('bg-green-50','border','border-green-200','text-green-700');
         } else {
