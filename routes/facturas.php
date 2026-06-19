@@ -15,6 +15,7 @@ match ($action) {
     'editar_tipo_multa'   => $ctrl->editarConceptoMulta(),
     'actualizar_parametro'         => $ctrl->actualizarParametro(),
     'actualizar_config_financiera' => $ctrl->actualizarConfigFinanciera(),
+    'notificar_mora'               => $ctrl->notificarMora(),
     'eliminar'            => $ctrl->eliminarFactura(),
     'crear'         => $ctrl->crearFactura(),
     'crear_cobro'   => $ctrl->crearCobro(),

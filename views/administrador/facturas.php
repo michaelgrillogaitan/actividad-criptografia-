@@ -113,10 +113,29 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
             <h1 class="text-2xl font-bold text-dark">Cartera y Finanzas</h1>
             <p class="text-slate-500 text-sm mt-0.5">Control de recaudos, morosidad y reportes financieros del conjunto residencial</p>
         </div>
-        <button onclick="toggleModal('modalConfigFinanciera')"
-                class="bg-primary hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition shadow-lg shadow-primary/30 flex items-center gap-2">
-            <i class="fa-solid fa-sliders"></i> Configuración financiera
-        </button>
+        <div class="flex flex-wrap gap-2 items-center">
+            <?php
+            $rDesde = date('Y-m-01');
+            $rHasta = date('Y-m-d');
+            $rBase  = BASE_URL . 'views/contador/exportar.php?desde=' . $rDesde . '&hasta=' . $rHasta;
+            ?>
+            <a href="<?= BASE_URL ?>views/contador/reporte.php?desde=<?= $rDesde ?>&hasta=<?= $rHasta ?>"
+               class="flex items-center gap-2 bg-white border border-slate-200 hover:border-primary text-slate-600 hover:text-primary px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-sm">
+                <i class="fa-solid fa-chart-bar text-primary"></i> Reportes
+            </a>
+            <a href="<?= $rBase ?>&format=pdf"
+               class="flex items-center gap-2 bg-white border border-slate-200 hover:border-danger text-slate-600 hover:text-danger px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-sm">
+                <i class="fa-solid fa-file-pdf text-danger"></i> PDF
+            </a>
+            <a href="<?= $rBase ?>&format=excel"
+               class="flex items-center gap-2 bg-white border border-slate-200 hover:border-green-600 text-slate-600 hover:text-green-700 px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-sm">
+                <i class="fa-solid fa-file-excel text-green-600"></i> Excel
+            </a>
+            <button onclick="toggleModal('modalConfigFinanciera')"
+                    class="bg-primary hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition shadow-lg shadow-primary/30 flex items-center gap-2">
+                <i class="fa-solid fa-sliders"></i> Configuración financiera
+            </button>
+        </div>
     </div>
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
@@ -181,6 +200,16 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
             </div>
             <p class="text-2xl font-black text-red-600 leading-none mb-1">$<?= number_format($moraTotal, 0, ',', '.') ?></p>
             <p class="text-xs text-slate-400">acumulada</p>
+            <?php if ($moraTotal > 0): ?>
+            <form method="POST" action="<?= BASE_URL ?>routes/facturas.php?action=notificar_mora" class="mt-3"
+                  onsubmit="return confirm('¿Enviar email de aviso de mora a todos los residentes con cartera vencida?')">
+                <?= Auth::campoCsrf() ?>
+                <button type="submit"
+                        class="w-full text-xs font-semibold py-1.5 px-3 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition border border-red-200">
+                    <i class="fa-solid fa-envelope mr-1"></i>Notificar mora
+                </button>
+            </form>
+            <?php endif; ?>
         </div>
     </div>
 

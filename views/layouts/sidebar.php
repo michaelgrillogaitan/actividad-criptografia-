@@ -18,6 +18,7 @@ $menus = [
         ['icon' => 'fa-building',            'label' => 'Apartamentos',        'href' => $base . 'administrador/apartamentos.php'],
         ['icon' => 'fa-id-badge',            'label' => 'Parqueaderos',        'href' => $base . 'administrador/parqueaderos.php'],
         ['icon' => 'fa-credit-card',         'label' => 'Cartera y Financiero','href' => $base . 'administrador/facturas.php'],
+        ['icon' => 'fa-chart-bar',           'label' => 'Reportes',            'href' => $base . 'contador/reporte.php'],
         ['icon' => 'fa-ticket',              'label' => 'Solicitudes',         'href' => $base . 'administrador/tickets.php'],
         ['icon' => 'fa-list-check',          'label' => 'Encuestas',           'href' => $base . 'administrador/encuestas.php'],
         ['icon' => 'fa-calendar-check',      'label' => 'Reservas',            'href' => $base . 'administrador/reservas.php'],
@@ -36,6 +37,7 @@ $menus = [
         ['icon' => 'fa-list-check',  'label' => 'Mis Solicitudes', 'href' => $base . 'celador/mis_tickets.php'],
     ],
     'convivencia' => [
+        ['icon' => 'fa-house',     'label' => 'Inicio',                'href' => $base . 'convivencia/dashboard.php'],
         ['icon' => 'fa-handshake', 'label' => 'Solicitudes asignadas', 'href' => $base . 'convivencia/tickets.php'],
     ],
 ];

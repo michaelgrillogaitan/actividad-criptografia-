@@ -43,8 +43,9 @@ class TicketController {
                      WHERE u.activo = 1 AND u.email IS NOT NULL AND u.email != ''"
                 )->fetchAll(PDO::FETCH_ASSOC);
 
+                $mailer = new EmailService();
+
                 if (!empty($admins)) {
-                    $mailer = new EmailService();
                     foreach ($admins as $admin) {
                         $html = EmailService::renderPlantilla('ticket_nueva_solicitud', [
                             'admin_nombre'   => $admin['nombre'],
@@ -60,6 +61,24 @@ class TicketController {
                         ]);
                         $mailer->enviar($admin['email'], 'Nueva solicitud #' . $ticketId . ' – Habbit', $html);
                     }
+                }
+
+                // Email de confirmación al creador (titular o celador)
+                $stmtCreador = $db->prepare("SELECT email FROM usuarios WHERE id = ?");
+                $stmtCreador->execute([$data['creado_por']]);
+                $emailCreador = $stmtCreador->fetchColumn();
+                if ($emailCreador) {
+                    $html = EmailService::renderPlantilla('ticket_confirmacion', [
+                        'residente_nombre' => $_SESSION['usuario_nombre'],
+                        'ticket_id'        => $ticketId,
+                        'titulo'           => $data['titulo'],
+                        'descripcion'      => $data['descripcion'],
+                        'categoria'        => $catNombre,
+                        'prioridad'        => $data['prioridad'] ?? 'media',
+                        'fecha_creacion'   => date('Y-m-d H:i:s'),
+                        'base_url'         => BASE_URL,
+                    ]);
+                    $mailer->enviar($emailCreador, 'Solicitud #' . $ticketId . ' radicada – Habbit', $html);
                 }
             } catch (\Throwable) {}
 

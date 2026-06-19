@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../config/config.php';
 $pageTitle    = 'Iniciar Sesión – Habbit';
 $ocultarFooter = true;
+$success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -337,6 +338,13 @@ $ocultarFooter = true;
                     <h2 class="text-2xl font-bold text-dark text-center mb-1">¡Bienvenido de nuevo!</h2>
                     <p class="text-slate-400 text-sm text-center mb-6">Ingresa a tu cuenta para continuar</p>
 
+                    <?php if (!empty($success)): ?>
+                    <div class="bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 mb-5 flex items-center gap-2 text-sm">
+                        <i class="fa-solid fa-circle-check flex-shrink-0"></i>
+                        <?= htmlspecialchars($success) ?>
+                    </div>
+                    <?php endif; ?>
+
                     <?php if (!empty($error)): ?>
                     <div class="bg-red-50 border border-red-200 text-red-600 rounded-xl px-4 py-3 mb-5 flex items-center gap-2 text-sm">
                         <i class="fa-solid fa-circle-exclamation flex-shrink-0"></i>
@@ -385,7 +393,7 @@ $ocultarFooter = true;
                                 <input type="checkbox" name="remember" class="w-4 h-4 rounded border-slate-300 text-primary accent-primary cursor-pointer">
                                 <span class="text-sm text-slate-600">Recordarme</span>
                             </label>
-                            <a href="#" class="text-sm text-primary hover:underline font-medium">¿Olvidaste tu contraseña?</a>
+                            <a href="<?= BASE_URL ?>views/auth/recuperar.php" class="text-sm text-primary hover:underline font-medium">¿Olvidaste tu contraseña?</a>
                         </div>
 
                         <!-- Submit -->

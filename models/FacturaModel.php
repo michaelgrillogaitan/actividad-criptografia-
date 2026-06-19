@@ -163,6 +163,22 @@ class FacturaModel extends BaseModel {
         return $stmt->rowCount();
     }
 
+    public function getUsuariosConFacturasMora(): array {
+        return $this->query(
+            "SELECT u.id, u.email, u.nombre,
+                    COUNT(f.id)   AS cantidad_mora,
+                    SUM(f.total)  AS total_mora
+             FROM facturas f
+             JOIN usuarios u ON u.id = f.usuario_id
+             WHERE f.estado = 'mora'
+               AND f.status_archivado = 0
+               AND u.activo = 1
+               AND u.email IS NOT NULL
+               AND u.email != ''
+             GROUP BY u.id, u.email, u.nombre"
+        )->fetchAll();
+    }
+
     public function archivarAntiguas(): int {
         $stmt = $this->query(
             "UPDATE facturas SET status_archivado = 1

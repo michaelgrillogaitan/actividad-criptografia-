@@ -396,10 +396,12 @@ class FacturaController {
             exit;
         }
 
-        // Nombre del concepto para email y auditoría
-        $conceptoStmt = Database::getConnection()->prepare("SELECT nombre FROM conceptos_cobro WHERE id = ?");
+        // Nombre y tipo del concepto para email y auditoría
+        $conceptoStmt = Database::getConnection()->prepare("SELECT nombre, tipo FROM conceptos_cobro WHERE id = ?");
         $conceptoStmt->execute([$conceptoId]);
-        $conceptoNombre = $conceptoStmt->fetchColumn() ?: 'Concepto';
+        $conceptoRow    = $conceptoStmt->fetch(PDO::FETCH_ASSOC);
+        $conceptoNombre = $conceptoRow['nombre'] ?? 'Concepto';
+        $conceptoTipo   = $conceptoRow['tipo']   ?? '';
 
         $count = 0;
         foreach ($residentes as $res) {
@@ -430,24 +432,37 @@ class FacturaController {
                     $info = $stmt->fetch(PDO::FETCH_ASSOC);
                     if ($info && !empty($info['email'])) {
                         $mailer = new EmailService();
-                        $html   = EmailService::renderPlantilla('factura_administracion', [
-                            'residente_nombre'   => $info['nombre'],
-                            'concepto_nombre'    => $conceptoNombre,
-                            'apartamento_torre'  => $info['torre_nombre'],
-                            'apartamento_numero' => $info['apto_num'],
-                            'periodo'            => $periodo,
-                            'monto_base'         => $monto,
-                            'cargo_gestion'      => 1000,
-                            'cargo_mora'         => 0,
-                            'total'              => $monto + 1000,
-                            'fecha_limite'       => $fechaLimite,
-                            'base_url'           => BASE_URL,
-                        ]);
-                        $mailer->enviar(
-                            $info['email'],
-                            'Nueva factura: ' . $conceptoNombre . ' – Habbit',
-                            $html
-                        );
+                        if ($conceptoTipo === 'multa') {
+                            $html   = EmailService::renderPlantilla('factura_multa', [
+                                'residente_nombre'    => $info['nombre'],
+                                'apartamento_torre'   => $info['torre_nombre'],
+                                'apartamento_numero'  => $info['apto_num'],
+                                'descripcion_multa'   => $conceptoNombre,
+                                'articulo_reglamento' => '',
+                                'fecha_infraccion'    => date('Y-m-d'),
+                                'monto'               => $monto,
+                                'fecha_limite'        => $fechaLimite,
+                                'base_url'            => BASE_URL,
+                                'tiene_adjunto'       => false,
+                            ]);
+                            $asunto = 'Notificación de multa – Habbit';
+                        } else {
+                            $html   = EmailService::renderPlantilla('factura_administracion', [
+                                'residente_nombre'   => $info['nombre'],
+                                'concepto_nombre'    => $conceptoNombre,
+                                'apartamento_torre'  => $info['torre_nombre'],
+                                'apartamento_numero' => $info['apto_num'],
+                                'periodo'            => $periodo,
+                                'monto_base'         => $monto,
+                                'cargo_gestion'      => 1000,
+                                'cargo_mora'         => 0,
+                                'total'              => $monto + 1000,
+                                'fecha_limite'       => $fechaLimite,
+                                'base_url'           => BASE_URL,
+                            ]);
+                            $asunto = 'Nueva factura: ' . $conceptoNombre . ' – Habbit';
+                        }
+                        $mailer->enviar($info['email'], $asunto, $html);
                     }
                 } catch (\Throwable) {}
             } catch (PDOException) {}
@@ -466,6 +481,47 @@ class FacturaController {
         }
 
         $_SESSION['success'] = "Cobro creado para {$count} residente(s) correctamente.";
+        header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+        exit;
+    }
+
+    public function notificarMora(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+            exit;
+        }
+        Auth::verificarCsrf();
+
+        $usuarios = $this->facturas->getUsuariosConFacturasMora();
+        $enviados = 0;
+
+        try {
+            $mailer = new EmailService();
+            foreach ($usuarios as $u) {
+                if (empty($u['email'])) continue;
+                $html = EmailService::renderPlantilla('mora_notificacion', [
+                    'residente_nombre' => $u['nombre'],
+                    'cantidad_mora'    => (int) $u['cantidad_mora'],
+                    'total_mora'       => (float) $u['total_mora'],
+                    'base_url'         => BASE_URL,
+                ]);
+                if ($mailer->enviar($u['email'], 'Aviso de cartera en mora – Habbit', $html)) {
+                    $enviados++;
+                }
+            }
+        } catch (\Throwable) {}
+
+        $this->auditoria->registrar(
+            $_SESSION['usuario_id'],
+            'notificar_mora',
+            'facturas',
+            null,
+            (float) count($usuarios),
+            (float) $enviados
+        );
+
+        $_SESSION['success'] = "Notificación de mora enviada a {$enviados} residente(s).";
         header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
         exit;
     }
