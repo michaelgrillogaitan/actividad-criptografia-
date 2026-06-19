@@ -166,9 +166,9 @@ if (empty($_SESSION['_migrated_v4'])) {
 define('SMTP_HOST',       getenv('SMTP_HOST')       ?: 'smtp.gmail.com');
 define('SMTP_PORT',       (int)(getenv('SMTP_PORT') ?: 587));
 define('SMTP_SECURE',     getenv('SMTP_SECURE')     ?: 'tls');  // 'tls' | 'ssl'
-define('SMTP_USER',       getenv('SMTP_USER')       ?: 'michaelgrillito.apg12@gmail.com');
-define('SMTP_PASS',       getenv('SMTP_PASS')       ?: 'vuih drbs hnyz mzyi');
-define('SMTP_FROM',       getenv('SMTP_FROM')       ?: 'michaelgrillito.apg12@gmail.com');
+define('SMTP_USER',       getenv('SMTP_USER')       ?: 'acaba el correo');
+define('SMTP_PASS',       getenv('SMTP_PASS')       ?: 'contraseña aplicacion ');
+define('SMTP_FROM',       getenv('SMTP_FROM')       ?: 'acaba el correo');
 define('SMTP_FROM_NAME',  getenv('SMTP_FROM_NAME')  ?: 'Habbit – Gestión Residencial');
 // Nombre del conjunto (aparece en cabeceras y pies de todos los correos)
 define('CONJUNTO_NOMBRE', getenv('CONJUNTO_NOMBRE') ?: 'Conjunto Residencial Habbit');
