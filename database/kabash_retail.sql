@@ -1,13 +1,20 @@
 -- =============================================================
 --  HABBIT · Script de instalación completo
 --  Motor: MySQL 5.7+ / MariaDB 10.3+
---  Versión: 10 · compatible phpMyAdmin (sin DELIMITER)
+--  Versión: v9 · incluye todas las migraciones v3–v9
+--  Compatible con phpMyAdmin (sin DELIMITER)
 -- =============================================================
 --  INSTRUCCIONES:
 --  1. Abre phpMyAdmin
 --  2. Crea una BD vacía llamada "habbit" (o deja que el script la cree)
 --  3. Ve a la pestaña "Importar" desde el nivel raíz (sin BD seleccionada)
 --  4. Selecciona este archivo y haz clic en "Continuar"
+--
+--  COLUMNAS DE MIGRACIONES YA INCLUIDAS EN ESTE SCRIPT:
+--  · usuarios:            dia_cobro, tipo_vehiculo, placa_vehiculo, notif_noticias
+--  · historial_propiedad: tipo_parqueadero
+--  · facturas:            notif_mora_enviada, notif_recordatorio_enviada
+--  · parametros:          dias_recordatorio_pago
 -- =============================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -71,7 +78,8 @@ INSERT INTO parametros (clave, valor, descripcion) VALUES
 ('cargo_parqueadero_moto',   50000.0000, 'Cobro mensual parqueadero moto'),
 ('cargo_parqueadero_ambos', 130000.0000, 'Cobro mensual parqueadero carro + moto'),
 ('dias_descuento_puntual',       0.0000, 'Días para descuento puntual (0 = desactivado)'),
-('descuento_puntual',            0.0000, 'Monto fijo a descontar por pago puntual');
+('descuento_puntual',            0.0000, 'Monto fijo a descontar por pago puntual'),
+('dias_recordatorio_pago',       5.0000, 'Días antes del vencimiento para enviar recordatorio de pago');
 
 -- =============================================================
 --  2. TORRES Y APARTAMENTOS
@@ -122,6 +130,7 @@ CREATE TABLE usuarios (
     dia_cobro           TINYINT UNSIGNED DEFAULT NULL,
     tipo_vehiculo       ENUM('ninguno','carro','moto','ambos') NOT NULL DEFAULT 'ninguno',
     placa_vehiculo      VARCHAR(20)      DEFAULT NULL,
+    notif_noticias      TINYINT(1)       NOT NULL DEFAULT 1,
     creado_en           TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     actualizado_en      TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP
                                          ON UPDATE CURRENT_TIMESTAMP,
@@ -244,9 +253,11 @@ CREATE TABLE facturas (
     mora_acumulada   DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     total            DECIMAL(12,2) AS (monto_base + cargo_gestion + mora_acumulada) STORED,
     fecha_limite     DATE          NOT NULL,
-    estado           ENUM('pagado','pendiente','mora') NOT NULL DEFAULT 'pendiente',
-    status_archivado TINYINT(1)    NOT NULL DEFAULT 0,
-    generada_auto    TINYINT(1)    NOT NULL DEFAULT 0,
+    estado                    ENUM('pagado','pendiente','mora') NOT NULL DEFAULT 'pendiente',
+    status_archivado          TINYINT(1)    NOT NULL DEFAULT 0,
+    notif_mora_enviada        TINYINT(1)    NOT NULL DEFAULT 0,
+    notif_recordatorio_enviada TINYINT(1)   NOT NULL DEFAULT 0,
+    generada_auto             TINYINT(1)    NOT NULL DEFAULT 0,
     creado_en        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     actualizado_en   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
                                    ON UPDATE CURRENT_TIMESTAMP,

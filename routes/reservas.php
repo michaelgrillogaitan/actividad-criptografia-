@@ -1,7 +1,9 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../models/BaseModel.php';
 require_once __DIR__ . '/../models/ReservaModel.php';
+require_once __DIR__ . '/../services/EmailService.php';
 
 Auth::requerir(['administrador', 'titular']);
 
@@ -98,6 +100,31 @@ if ($action === 'crear_reserva') {
     }
 
     $model->crearReserva($espacioId, $usuarioId, $fecha, $horaInicio, $horaFin);
+
+    // Email de confirmación al titular
+    try {
+        $db = Database::getConnection();
+        $espNombre  = $db->prepare("SELECT nombre FROM espacios_reserva WHERE id = ?");
+        $espNombre->execute([$espacioId]);
+        $espNombre  = (string) $espNombre->fetchColumn();
+
+        $mailer = new EmailService();
+        $html   = EmailService::renderPlantilla('reserva_confirmacion', [
+            'residente_nombre' => $_SESSION['usuario_nombre'],
+            'espacio'          => $espNombre,
+            'fecha'            => $fecha,
+            'hora_inicio'      => $horaInicio,
+            'hora_fin'         => $horaFin,
+            'base_url'         => BASE_URL,
+        ]);
+        $emailUsuario = $db->prepare("SELECT email FROM usuarios WHERE id = ?");
+        $emailUsuario->execute([$usuarioId]);
+        $emailUsuario = (string) $emailUsuario->fetchColumn();
+        if ($emailUsuario) {
+            $mailer->enviar($emailUsuario, 'Reserva confirmada – Habbit', $html);
+        }
+    } catch (\Throwable) {}
+
     $_SESSION['success'] = '¡Reserva realizada con éxito!';
     header('Location: ' . BASE_URL . 'views/titular/reservas.php');
     exit;
@@ -108,7 +135,26 @@ if ($action === 'cancelar_reserva') {
     Auth::verificarCsrf();
     $id = (int) filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
     if ($id) {
+        // Obtener datos antes de cancelar para el email
+        $reserva = $model->getById($id);
         $model->cancelarReserva($id);
+
+        // Email de cancelación al titular
+        if ($reserva && !empty($reserva['residente_email'])) {
+            try {
+                $mailer = new EmailService();
+                $html   = EmailService::renderPlantilla('reserva_cancelacion', [
+                    'residente_nombre' => $reserva['residente_nombre'] . ' ' . $reserva['residente_apellido'],
+                    'espacio'          => $reserva['espacio'],
+                    'fecha'            => $reserva['fecha_reserva'],
+                    'hora_inicio'      => $reserva['hora_inicio'],
+                    'hora_fin'         => $reserva['hora_fin'],
+                    'base_url'         => BASE_URL,
+                ]);
+                $mailer->enviar($reserva['residente_email'], 'Reserva cancelada – Habbit', $html);
+            } catch (\Throwable) {}
+        }
+
         $_SESSION['success'] = 'Reserva cancelada.';
     }
     $destino = $rol === 'administrador'

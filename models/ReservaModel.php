@@ -95,6 +95,19 @@ class ReservaModel extends BaseModel {
         )->fetchAll();
     }
 
+    public function getById(int $id): ?array {
+        $row = $this->query(
+            "SELECT r.*, e.nombre AS espacio,
+                    u.nombre AS residente_nombre, u.apellido AS residente_apellido, u.email AS residente_email
+             FROM reservas r
+             JOIN espacios_reserva e ON e.id = r.espacio_id
+             JOIN usuarios u ON u.id = r.usuario_id
+             WHERE r.id = ?",
+            [$id]
+        )->fetch() ?: null;
+        return $row ?: null;
+    }
+
     public function cancelarReserva(int $id): void {
         $this->query("UPDATE reservas SET estado = 'cancelada' WHERE id = ?", [$id]);
     }

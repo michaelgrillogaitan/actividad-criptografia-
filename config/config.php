@@ -245,3 +245,45 @@ if (empty($_SESSION['_migrated_v7'])) {
     }
     $_SESSION['_migrated_v7'] = true;
 }
+
+if (empty($_SESSION['_migrated_v8'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+        $__col = fn($t,$c) => (bool)$__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t' AND COLUMN_NAME='$c'"
+        )->fetchColumn();
+
+        if (!$__col('facturas','notif_mora_enviada')) {
+            $__pdo->exec("ALTER TABLE facturas ADD COLUMN notif_mora_enviada TINYINT(1) NOT NULL DEFAULT 0");
+        }
+
+        unset($__pdo, $__col);
+    } catch (Throwable $e) {
+        error_log('[Migración v8] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v8'] = true;
+}
+
+if (empty($_SESSION['_migrated_v9'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+        $__col = fn($t,$c) => (bool)$__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t' AND COLUMN_NAME='$c'"
+        )->fetchColumn();
+
+        if (!$__col('facturas','notif_recordatorio_enviada')) {
+            $__pdo->exec("ALTER TABLE facturas ADD COLUMN notif_recordatorio_enviada TINYINT(1) NOT NULL DEFAULT 0");
+        }
+
+        unset($__pdo, $__col);
+    } catch (Throwable $e) {
+        error_log('[Migración v9] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v9'] = true;
+}
+
+require_once __DIR__ . '/helpers.php';

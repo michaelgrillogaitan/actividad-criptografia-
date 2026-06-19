@@ -9,6 +9,7 @@ Auth::requerir('administrador');
 
 $fm        = new FacturaModel();
 $fm->actualizarMora();
+habbit_notif_mora($fm);
 $um        = new UsuarioModel();
 $auditoria = new AuditoriaModel();
 

@@ -291,6 +291,7 @@ class FacturaController {
 
         $this->facturas->actualizarParametro($clave, (float)$valor);
         $afectadas = $this->facturas->actualizarMora();
+        habbit_notif_mora($this->facturas);
         $this->auditoria->registrar($_SESSION['usuario_id'], 'actualizar_parametro_' . $clave, 'parametros', null);
 
         $msg = 'Parámetro actualizado.';
@@ -321,6 +322,7 @@ class FacturaController {
         }
 
         $afectadas = $this->facturas->actualizarMora();
+        habbit_notif_mora($this->facturas);
         $this->auditoria->registrar($_SESSION['usuario_id'], 'actualizar_config_financiera', 'parametros', null);
 
         $msg = 'Configuración financiera guardada.';
@@ -493,35 +495,52 @@ class FacturaController {
         }
         Auth::verificarCsrf();
 
-        $usuarios = $this->facturas->getUsuariosConFacturasMora();
-        $enviados = 0;
+        $usuarios  = $this->facturas->getUsuariosConFacturasMora();
+        $enviados  = 0;
+        $total     = count($usuarios);
 
-        try {
-            $mailer = new EmailService();
-            foreach ($usuarios as $u) {
-                if (empty($u['email'])) continue;
-                $html = EmailService::renderPlantilla('mora_notificacion', [
-                    'residente_nombre' => $u['nombre'],
-                    'cantidad_mora'    => (int) $u['cantidad_mora'],
-                    'total_mora'       => (float) $u['total_mora'],
-                    'base_url'         => BASE_URL,
-                ]);
-                if ($mailer->enviar($u['email'], 'Aviso de cartera en mora – Habbit', $html)) {
-                    $enviados++;
+        if ($total > 0) {
+            try {
+                $mailer = new EmailService();
+                foreach ($usuarios as $u) {
+                    if (empty($u['email'])) continue;
+                    $html = EmailService::renderPlantilla('mora_notificacion', [
+                        'residente_nombre' => $u['nombre'],
+                        'cantidad_mora'    => (int) $u['cantidad_mora'],
+                        'total_mora'       => (float) $u['total_mora'],
+                        'base_url'         => BASE_URL,
+                    ]);
+                    if ($mailer->enviar($u['email'], 'Aviso de cartera en mora – Habbit', $html)) {
+                        $enviados++;
+                    } else {
+                        error_log('[Mora] Fallo al enviar a: ' . $u['email']);
+                    }
                 }
+            } catch (\Throwable $e) {
+                error_log('[Mora] Error inesperado: ' . $e->getMessage());
+                $_SESSION['error'] = 'Error al procesar las notificaciones: ' . $e->getMessage();
+                header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+                exit;
             }
-        } catch (\Throwable) {}
+        }
 
         $this->auditoria->registrar(
             $_SESSION['usuario_id'],
             'notificar_mora',
             'facturas',
             null,
-            (float) count($usuarios),
+            (float) $total,
             (float) $enviados
         );
 
-        $_SESSION['success'] = "Notificación de mora enviada a {$enviados} residente(s).";
+        if ($total === 0) {
+            $_SESSION['success'] = 'No hay residentes con mora activa y correo registrado para notificar.';
+        } elseif ($enviados === $total) {
+            $_SESSION['success'] = "Aviso de mora enviado a {$enviados} residente(s).";
+        } else {
+            $_SESSION['success'] = "Aviso enviado a {$enviados} de {$total} residente(s). Revisa el log de PHP para ver los fallos.";
+        }
+
         header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
         exit;
     }

@@ -7,6 +7,7 @@ Auth::requerir('titular');
 
 $fm       = new FacturaModel();
 $fm->actualizarMora();
+habbit_notif_mora($fm);
 $facturas = $fm->getByUsuario($_SESSION['usuario_id']);
 
 $diasDescuento  = (int) $fm->getParametro('dias_descuento_puntual');

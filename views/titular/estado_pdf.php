@@ -7,6 +7,7 @@ Auth::requerir('titular');
 
 $fm       = new FacturaModel();
 $fm->actualizarMora();
+habbit_notif_mora($fm);
 $facturas = $fm->getByUsuario($_SESSION['usuario_id']);
 
 $nombre   = trim(($_SESSION['usuario_nombre'] ?? '') . ' ' . ($_SESSION['usuario_apellido'] ?? ''));

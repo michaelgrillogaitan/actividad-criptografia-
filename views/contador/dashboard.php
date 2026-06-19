@@ -50,6 +50,25 @@ $tarifaMoto  = $fm->getParametro('cargo_parqueadero_moto');
 $tarifaAmbos = $fm->getParametro('cargo_parqueadero_ambos');
 $tasaMora    = $fm->getParametro('tasa_interes_mora');
 
+// ── Datos para gráficas ────────────────────────────────────────────────
+$mensual  = $fm->getReporteMensual((int)date('Y'));
+$porTorre = $fm->getReportePorTorre(date('Y-01-01'), date('Y-m-d'));
+
+$datCobrado = array_fill(0, 12, 0);
+$datMora    = array_fill(0, 12, 0);
+foreach ($mensual as $m) {
+    $idx = (int)substr($m['mes'], 5) - 1;
+    $datCobrado[$idx] = round((float)$m['cobrado'], 0);
+    $datMora[$idx]    = round((float)$m['mora'],    0);
+}
+$jsonMeses     = json_encode(['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']);
+$jsonCobrado   = json_encode($datCobrado);
+$jsonMora      = json_encode($datMora);
+$jsonTorres    = json_encode(array_column($porTorre, 'torre'));
+$jsonTorreCob  = json_encode(array_map(fn($r) => round((float)$r['cobrado'],    0), $porTorre));
+$jsonTorreMora = json_encode(array_map(fn($r) => round((float)$r['mora'],       0), $porTorre));
+$jsonTorrePend = json_encode(array_map(fn($r) => round((float)$r['por_cobrar'], 0), $porTorre));
+
 $pageTitle = 'Panel Financiero – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
@@ -245,6 +264,61 @@ $pageTitle = 'Panel Financiero – Habbit';
                 </div>
                 <?php endforeach; ?>
             </div>
+        </div>
+    </div>
+
+    <!-- ═══ GRÁFICAS ═══ -->
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-6">
+
+        <!-- Recaudo mensual -->
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <p class="font-bold text-dark">Recaudo mensual <?= date('Y') ?></p>
+                    <p class="text-xs text-slate-400 mt-0.5">Cobrado vs mora acumulada por mes</p>
+                </div>
+                <div class="flex items-center gap-3 text-xs text-slate-500">
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm inline-block" style="background:#38b6ff"></span> Cobrado
+                    </span>
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm inline-block bg-red-400"></span> Mora
+                    </span>
+                </div>
+            </div>
+            <div class="h-56">
+                <canvas id="chartMensual"></canvas>
+            </div>
+        </div>
+
+        <!-- Mora por torre -->
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <p class="font-bold text-dark">Estado de cartera por torre</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Cobrado, pendiente y mora — año <?= date('Y') ?></p>
+                </div>
+                <div class="flex items-center gap-3 text-xs text-slate-500">
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm inline-block bg-green-500"></span> Cobrado
+                    </span>
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm inline-block bg-amber-400"></span> Pendiente
+                    </span>
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm inline-block bg-red-400"></span> Mora
+                    </span>
+                </div>
+            </div>
+            <?php if (empty($porTorre)): ?>
+            <div class="h-56 flex items-center justify-center">
+                <p class="text-sm text-slate-400 italic">Sin datos para el período.</p>
+            </div>
+            <?php else: ?>
+            <div class="h-56">
+                <canvas id="chartTorres"></canvas>
+            </div>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -453,5 +527,112 @@ $pageTitle = 'Panel Financiero – Habbit';
     </div>
 
 </main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+    Chart.defaults.color       = '#94a3b8';
+
+    const fmt = v => '$' + Number(v).toLocaleString('es-CO');
+
+    // ── Recaudo mensual ────────────────────────────────────────────
+    const ctxM = document.getElementById('chartMensual');
+    if (ctxM) {
+        new Chart(ctxM, {
+            type: 'bar',
+            data: {
+                labels: <?= $jsonMeses ?>,
+                datasets: [
+                    {
+                        label: 'Cobrado',
+                        data: <?= $jsonCobrado ?>,
+                        backgroundColor: '#38b6ff',
+                        borderRadius: 4,
+                        borderSkipped: false,
+                    },
+                    {
+                        label: 'Mora',
+                        data: <?= $jsonMora ?>,
+                        backgroundColor: '#f87171',
+                        borderRadius: 4,
+                        borderSkipped: false,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y) }
+                    }
+                },
+                scales: {
+                    x: { grid: { display: false }, border: { display: false } },
+                    y: {
+                        border: { display: false },
+                        grid: { color: '#f1f5f9' },
+                        ticks: { callback: v => '$' + (v >= 1e6 ? (v/1e6).toFixed(1)+'M' : (v/1e3).toFixed(0)+'k') }
+                    }
+                }
+            }
+        });
+    }
+
+    // ── Mora por torre ─────────────────────────────────────────────
+    const ctxT = document.getElementById('chartTorres');
+    if (ctxT) {
+        new Chart(ctxT, {
+            type: 'bar',
+            data: {
+                labels: <?= $jsonTorres ?>,
+                datasets: [
+                    {
+                        label: 'Cobrado',
+                        data: <?= $jsonTorreCob ?>,
+                        backgroundColor: '#22c55e',
+                        borderRadius: 4,
+                        borderSkipped: false,
+                    },
+                    {
+                        label: 'Pendiente',
+                        data: <?= $jsonTorrePend ?>,
+                        backgroundColor: '#fbbf24',
+                        borderRadius: 4,
+                        borderSkipped: false,
+                    },
+                    {
+                        label: 'Mora',
+                        data: <?= $jsonTorreMora ?>,
+                        backgroundColor: '#f87171',
+                        borderRadius: 4,
+                        borderSkipped: false,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y) }
+                    }
+                },
+                scales: {
+                    x: { grid: { display: false }, border: { display: false }, stacked: false },
+                    y: {
+                        border: { display: false },
+                        grid: { color: '#f1f5f9' },
+                        ticks: { callback: v => '$' + (v >= 1e6 ? (v/1e6).toFixed(1)+'M' : (v/1e3).toFixed(0)+'k') }
+                    }
+                }
+            }
+        });
+    }
+})();
+</script>
 
 </div></body></html>

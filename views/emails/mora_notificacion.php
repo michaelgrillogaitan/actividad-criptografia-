@@ -14,7 +14,7 @@ require_once __DIR__ . '/_layout.php';
 $nombre   = htmlspecialchars($residente_nombre ?? 'Residente');
 $cantidad = (int)($cantidad_mora ?? 0);
 $totalFmt = emailFmtCOP((float)($total_mora ?? 0));
-$url      = rtrim($base_url ?? '', '/') . '/routes/facturas.php?action=estado';
+$url      = rtrim($base_url ?? '', '/') . '/views/titular/estado_cuenta.php';
 $label    = $cantidad === 1 ? 'factura' : 'facturas';
 
 $contenido = <<<HTML

@@ -179,6 +179,61 @@ class FacturaModel extends BaseModel {
         )->fetchAll();
     }
 
+    // Residentes con facturas recién entradas en mora aún sin notificar
+    public function getUsuariosNuevaMora(): array {
+        return $this->query(
+            "SELECT u.id, u.email, u.nombre,
+                    COUNT(f.id)   AS cantidad_mora,
+                    SUM(f.total)  AS total_mora
+             FROM facturas f
+             JOIN usuarios u ON u.id = f.usuario_id
+             WHERE f.estado = 'mora'
+               AND f.notif_mora_enviada = 0
+               AND f.status_archivado = 0
+               AND u.activo = 1
+               AND u.email IS NOT NULL
+               AND u.email != ''
+             GROUP BY u.id, u.email, u.nombre"
+        )->fetchAll();
+    }
+
+    // Marca como notificadas todas las facturas en mora pendientes de aviso
+    public function marcarMoraNotificada(): void {
+        $this->query(
+            "UPDATE facturas SET notif_mora_enviada = 1
+             WHERE estado = 'mora' AND notif_mora_enviada = 0 AND status_archivado = 0"
+        );
+    }
+
+    // Facturas pendientes que vencen en exactamente $dias días y aún no tienen recordatorio enviado
+    public function getFacturasARecordar(int $dias = 5): array {
+        return $this->query(
+            "SELECT f.id, f.periodo, f.fecha_limite, f.total,
+                    c.nombre AS concepto,
+                    u.id AS usuario_id, u.email, u.nombre, u.apellido
+             FROM facturas f
+             JOIN usuarios u ON u.id = f.usuario_id
+             JOIN conceptos_cobro c ON c.id = f.concepto_id
+             WHERE f.estado = 'pendiente'
+               AND f.status_archivado = 0
+               AND f.notif_recordatorio_enviada = 0
+               AND f.fecha_limite = DATE_ADD(CURDATE(), INTERVAL ? DAY)
+               AND u.activo = 1
+               AND u.email IS NOT NULL
+               AND u.email != ''",
+            [$dias]
+        )->fetchAll();
+    }
+
+    public function marcarRecordatorioEnviado(array $ids): void {
+        if (empty($ids)) return;
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $this->query(
+            "UPDATE facturas SET notif_recordatorio_enviada = 1 WHERE id IN ($placeholders)",
+            $ids
+        );
+    }
+
     public function archivarAntiguas(): int {
         $stmt = $this->query(
             "UPDATE facturas SET status_archivado = 1

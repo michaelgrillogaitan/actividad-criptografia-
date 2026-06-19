@@ -1,8 +1,10 @@
 ﻿<?php
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../models/UsuarioModel.php';
 require_once __DIR__ . '/../models/ParqueaderoModel.php';
+require_once __DIR__ . '/../services/EmailService.php';
 
 Auth::requerir(['titular', 'administrador', 'contador', 'celador']);
 
@@ -48,21 +50,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . BASE_URL . 'views/perfil.php');
         exit;
 
-    } elseif ($action === 'password') {
-        $actual    = $_POST['password_actual']    ?? '';
-        $nueva     = $_POST['password_nueva']     ?? '';
-        $confirmar = $_POST['password_confirmar'] ?? '';
+    } elseif ($action === 'solicitar_codigo_pw') {
+        $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $_SESSION['_pw_codigo']         = $codigo;
+        $_SESSION['_pw_codigo_expira']  = time() + 900; // 15 minutos
+        $_SESSION['_pw_codigo_usuario'] = $userId;
 
-        if (!$actual || !$nueva || !$confirmar) {
-            $errores[] = 'Todos los campos de contraseña son obligatorios.';
-        } elseif (!password_verify($actual, $usuario['password_hash'])) {
-            $errores[] = 'La contraseña actual no es correcta.';
+        try {
+            $mailer = new EmailService();
+            $html   = EmailService::renderPlantilla('codigo_verificacion', [
+                'residente_nombre' => $_SESSION['usuario_nombre'],
+                'codigo'           => $codigo,
+                'base_url'         => BASE_URL,
+            ]);
+            $mailer->enviar($usuario['email'], 'Código de verificación – Habbit', $html);
+            $_SESSION['success'] = 'Código enviado a ' . $usuario['email'] . '. Válido 15 minutos.';
+        } catch (\Throwable) {
+            unset($_SESSION['_pw_codigo'], $_SESSION['_pw_codigo_expira'], $_SESSION['_pw_codigo_usuario']);
+            $_SESSION['error'] = 'No se pudo enviar el código. Intenta de nuevo.';
+        }
+        header('Location: ' . BASE_URL . 'views/perfil.php#cambiar-pw');
+        exit;
+
+    } elseif ($action === 'password') {
+        $codigo    = trim($_POST['codigo_verificacion'] ?? '');
+        $nueva     = $_POST['password_nueva']           ?? '';
+        $confirmar = $_POST['password_confirmar']       ?? '';
+
+        $storedCodigo  = $_SESSION['_pw_codigo']         ?? null;
+        $codigoExpira  = (int)($_SESSION['_pw_codigo_expira']  ?? 0);
+        $codigoUsuario = (int)($_SESSION['_pw_codigo_usuario'] ?? 0);
+
+        if (!$storedCodigo) {
+            $errores[] = 'Primero solicita un código de verificación.';
+        } elseif ($codigoUsuario !== $userId) {
+            $errores[] = 'El código no corresponde a tu cuenta.';
+        } elseif (time() > $codigoExpira) {
+            unset($_SESSION['_pw_codigo'], $_SESSION['_pw_codigo_expira'], $_SESSION['_pw_codigo_usuario']);
+            $errores[] = 'El código expiró. Solicita uno nuevo.';
+        } elseif (!hash_equals($storedCodigo, $codigo)) {
+            $errores[] = 'El código de verificación no es correcto.';
+        } elseif (!$nueva || !$confirmar) {
+            $errores[] = 'Ingresa y confirma tu nueva contraseña.';
         } elseif ($nueva !== $confirmar) {
-            $errores[] = 'La nueva contraseña y su confirmación no coinciden.';
+            $errores[] = 'Las contraseñas no coinciden.';
         } elseif (strlen($nueva) < 8) {
-            $errores[] = 'La nueva contraseña debe tener al menos 8 caracteres.';
+            $errores[] = 'La contraseña debe tener al menos 8 caracteres.';
         } else {
             $um->actualizarPerfil($userId, ['password' => $nueva]);
+            unset($_SESSION['_pw_codigo'], $_SESSION['_pw_codigo_expira'], $_SESSION['_pw_codigo_usuario']);
             $_SESSION['success'] = 'Contraseña actualizada correctamente.';
             header('Location: ' . BASE_URL . 'views/perfil.php');
             exit;
@@ -157,16 +193,43 @@ $pageTitle = 'Mi Perfil – Habbit';
             </form>
         </div>
 
-        <!-- Cambio de contraseña -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+        <!-- Cambio de contraseña con código de verificación -->
+        <?php
+        $codigoActivo = isset($_SESSION['_pw_codigo'])
+            && (int)($_SESSION['_pw_codigo_usuario'] ?? 0) === $userId
+            && time() < (int)($_SESSION['_pw_codigo_expira'] ?? 0);
+        ?>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6" id="cambiar-pw">
             <div class="flex items-center gap-3 mb-5">
                 <div class="w-10 h-10 rounded-xl bg-warning/10 flex items-center justify-center">
                     <i class="fa-solid fa-lock text-warning"></i>
                 </div>
                 <div>
                     <h2 class="font-semibold text-dark text-sm">Cambiar contraseña</h2>
-                    <p class="text-xs text-slate-400">Mínimo 8 caracteres</p>
+                    <p class="text-xs text-slate-400">Te enviaremos un código de verificación a tu correo</p>
                 </div>
+            </div>
+
+            <?php if (!$codigoActivo): ?>
+            <!-- Paso 1: Solicitar código -->
+            <p class="text-sm text-slate-500 mb-4">
+                Haz clic en el botón para recibir un código de verificación en
+                <strong><?= htmlspecialchars($usuario['email']) ?></strong>.
+            </p>
+            <form method="POST">
+                <input type="hidden" name="action" value="solicitar_codigo_pw">
+                <?= Auth::campoCsrf() ?>
+                <button type="submit"
+                        class="w-full py-2.5 rounded-xl bg-warning hover:bg-amber-500 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-envelope"></i> Enviar código de verificación
+                </button>
+            </form>
+
+            <?php else: ?>
+            <!-- Paso 2: Ingresar código y nueva contraseña -->
+            <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4 flex items-start gap-2 text-sm text-amber-700">
+                <i class="fa-solid fa-envelope-circle-check mt-0.5 flex-shrink-0"></i>
+                <span>Código enviado a <strong><?= htmlspecialchars($usuario['email']) ?></strong>. Revisa tu bandeja de entrada.</span>
             </div>
 
             <form method="POST" class="space-y-4">
@@ -174,15 +237,11 @@ $pageTitle = 'Mi Perfil – Habbit';
                 <?= Auth::campoCsrf() ?>
 
                 <div>
-                    <label for="pwActual" class="block text-xs font-medium text-slate-600 mb-1">Contraseña actual *</label>
-                    <div class="relative">
-                        <input type="password" name="password_actual" id="pwActual" required
-                               class="w-full px-3 py-2.5 pr-10 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-warning/40">
-                        <button type="button" onclick="togglePw('pwActual', this)"
-                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                            <i class="fa-solid fa-eye text-sm"></i>
-                        </button>
-                    </div>
+                    <label for="codigoVerif" class="block text-xs font-medium text-slate-600 mb-1">Código de verificación *</label>
+                    <input type="text" name="codigo_verificacion" id="codigoVerif"
+                           required maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code"
+                           placeholder="000000"
+                           class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm text-center tracking-widest font-mono text-lg focus:outline-none focus:ring-2 focus:ring-warning/40">
                 </div>
 
                 <div>
@@ -210,10 +269,20 @@ $pageTitle = 'Mi Perfil – Habbit';
                 </div>
 
                 <button type="submit"
-                        class="w-full py-2.5 rounded-xl bg-warning hover:bg-amber-500 text-white font-semibold text-sm transition">
-                    <i class="fa-solid fa-key mr-2"></i>Cambiar contraseña
+                        class="w-full py-2.5 rounded-xl bg-warning hover:bg-amber-500 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-key"></i> Cambiar contraseña
                 </button>
             </form>
+
+            <!-- Reenviar código -->
+            <form method="POST" class="mt-3">
+                <input type="hidden" name="action" value="solicitar_codigo_pw">
+                <?= Auth::campoCsrf() ?>
+                <button type="submit" class="w-full text-xs text-slate-400 hover:text-primary py-1.5 transition">
+                    ¿No llegó el código? Reenviar
+                </button>
+            </form>
+            <?php endif; ?>
         </div>
 
     </div>

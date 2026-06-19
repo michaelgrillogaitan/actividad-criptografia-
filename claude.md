@@ -17,7 +17,7 @@ El sistema tiene **5 roles**:
 | Rol | Descripción |
 |---|---|
 | **Titular** | Antes llamado "Residente". Visualiza y paga obligaciones, crea tickets, reserva espacios, responde encuestas, registra residentes del hogar. |
-| **Administrador** | Control total: usuarios, pagos, tickets, noticias, encuestas, reservas, chatbot. |
+| **Administrador** | Control total: usuarios, pagos, tickets, noticias, encuestas, reservas, chatbot, reportes financieros. |
 | **Contador** | Reportes financieros y exportación de datos. |
 | **Celador** | Reporta incidencias vía tickets. Acceso al Chatbot IA. |
 | **Convivencia** | Gestiona conflictos entre residentes. Acceso al Chatbot IA. |
@@ -63,30 +63,38 @@ El sistema tiene **5 roles**:
 ```
 /project-root
 │
-├── /config          → config.php (DB, SMTP, Gemini, Auth, migraciones v3–v7)
+├── /config
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v8
+│   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
+│   ├── database.php    → clase Database (PDO singleton)
+│   └── helpers.php     → habbit_notif_mora() y helpers globales
 ├── /controllers     → Lógica de negocio
 ├── /models          → Consultas PDO (extienden BaseModel)
 ├── /services
 │   ├── EmailService.php    → Envío SMTP con PHPMailer (renderPlantilla + enviar)
-│   └── ChatbotService.php  → TF-IDF RAG + llamada REST Gemini + chunking PDF
+│   ├── ChatbotService.php  → TF-IDF RAG + llamada REST Gemini + chunking PDF
+│   └── XlsxWriter.php      → Generador .xlsx nativo (ZipArchive, OOXML, multi-hoja)
 ├── /views
 │   ├── /administrador   → dashboard, usuarios, facturas, tickets, encuestas,
 │   │                       reservas, noticias, parqueaderos, apartamentos,
 │   │                       auditoria, importar_usuarios, chatbot_config.php
 │   ├── /titular         → dashboard, estado_cuenta, estado_pdf.php, mis_tickets,
 │   │                       reservas, noticias (con toggle notif), mis_residentes
-│   ├── /contador        → dashboard, reporte, exportar
+│   ├── /contador        → dashboard, reporte, exportar (accesible también al admin)
 │   ├── /celador         → dashboard, crear_ticket, mis_tickets
-│   ├── /convivencia     → tickets (solicitudes asignadas)
-│   ├── /auth            → login.php
+│   ├── /convivencia     → dashboard, tickets (solicitudes asignadas)
+│   ├── /auth            → login.php, recuperar.php
 │   ├── /emails          → plantillas HTML de correo:
-│   │   ├── _layout.php               → Layout base de todos los correos
-│   │   ├── ticket_confirmacion.php   → Confirmación al titular/celador
+│   │   ├── _layout.php                → Layout base de todos los correos
+│   │   ├── ticket_confirmacion.php    → Confirmación al titular/celador al crear ticket
 │   │   ├── ticket_nueva_solicitud.php → Aviso al admin de nuevo ticket
-│   │   ├── ticket_respuesta.php      → Respuesta del admin al titular/celador
-│   │   ├── pago_confirmacion.php     → Confirmación de pago al titular
-│   │   ├── factura_administracion.php → Nueva factura al titular (cualquier concepto)
-│   │   └── noticia_circular.php      → Noticia a titulares con notif activa
+│   │   ├── ticket_respuesta.php       → Respuesta del admin al titular/celador
+│   │   ├── pago_confirmacion.php      → Confirmación de pago al titular
+│   │   ├── factura_administracion.php → Nueva factura al titular (concepto general)
+│   │   ├── factura_multa.php          → Aviso específico al titular cuando se aplica multa
+│   │   ├── mora_notificacion.php      → Aviso de cartera en mora (auto + manual)
+│   │   ├── noticia_circular.php       → Noticia a titulares con notif activa
+│   │   └── recuperar_contrasena.php   → Clave temporal de recuperación de contraseña
 │   └── /layouts         → head.php, sidebar.php, chatbot_widget.php, _alert.php
 ├── /assets
 │   ├── /css             → dark.css y estilos globales
@@ -95,7 +103,7 @@ El sistema tiene **5 roles**:
 │   └── /logos           → logos del proyecto (PNG, SVG)
 ├── /routes          → auth.php, tickets.php, pagos.php, encuestas.php,
 │                       reservas.php, logout.php, usuarios.php,
-│                       chatbot.php, chatbot_admin.php
+│                       chatbot.php, chatbot_admin.php, recuperar.php
 ├── /uploads         → evidencias de tickets e imágenes de noticias
 ├── /vendor          → dependencias Composer (PHPMailer, pdfparser)
 ├── /database
@@ -123,7 +131,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 }
 ```
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -134,6 +142,8 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `usuarios` | `tipo_vehiculo ENUM(...)` | v6 |
 | `usuarios` | `notif_noticias TINYINT(1) DEFAULT 1` | v7 |
 | `historial_propiedad` | `tipo_parqueadero ENUM(...)` | v3 |
+| `facturas` | `notif_mora_enviada TINYINT(1) DEFAULT 0` | v8 |
+| `facturas` | `notif_recordatorio_enviada TINYINT(1) DEFAULT 0` | v9 |
 
 ### Tablas
 
@@ -150,7 +160,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `parqueaderos` | Puestos individuales |
 | `asignaciones_parqueadero` | Asignación puesto ↔ usuario |
 | `conceptos_cobro` | Tipos de cobro (admin, arriendo, multa, cuota, parqueadero) |
-| `facturas` | Facturas mensuales; columna `total` es GENERATED ALWAYS |
+| `facturas` | Facturas mensuales; `total` GENERATED ALWAYS; `notif_mora_enviada` y `notif_recordatorio_enviada` evitan reenvíos |
 | `pagos` | Pagos registrados |
 | `categorias_ticket` | Categorías predefinidas por rol (titular/celador) |
 | `tickets` | Incidencias y reportes; campo `reenviado_convivencia` |
@@ -174,13 +184,14 @@ if (empty($_SESSION['_migrated_vN'])) {
 
 ## Seguridad
 
-- `password_hash()` para contraseñas
+- `password_hash()` / `password_verify()` para contraseñas; columna `password_hash` en `usuarios`
 - PDO con prepared statements en todos los modelos
 - Sanitizar y validar todos los inputs
-- RBAC via `Auth::requerir('rol')` al inicio de cada vista protegida
+- RBAC via `Auth::requerir('rol')` al inicio de cada vista protegida; acepta string o array de roles
 - CSRF en todos los formularios POST: `Auth::campoCsrf()` / `Auth::verificarCsrf()`
 - `ob_start()` en todos los archivos de rutas para proteger los `header()` redirects
 - No almacenar datos de tarjetas (pasarela de pagos pendiente)
+- Recuperación de contraseña: genera clave temporal con `random_int()`, la envía por email, no usa tokens en BD
 
 ---
 
@@ -189,7 +200,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 - **Conceptos**: Administración, Arriendo, Multas, Cuotas Extraordinarias, Parqueadero
 - **Estados**: Pagado (verde) · Pendiente (amarillo) · Mora/Vencido (rojo)
 - **Cargo fijo**: $1.000 de gestión por factura
-- **Mora**: tasa mensual configurable en `parametros`
+- **Mora**: tasa mensual configurable en `parametros`; se recalcula en cada `actualizarMora()`
 - Pasarela de pagos: pendiente
 
 ---
@@ -237,15 +248,48 @@ $html   = EmailService::renderPlantilla('nombre_plantilla', ['var' => 'valor']);
 $mailer->enviar('destino@email.com', 'Asunto', $html);
 ```
 
+> `renderPlantilla` usa `include` (no `include_once`) para poder renderizar la misma plantilla varias veces en un mismo request (ej: loop de mora masiva). Las plantillas usan `require_once` para el layout, que tiene guards `if (!function_exists(...))`.
+
 ### Notificaciones implementadas
 
 | Evento | Destinatario | Plantilla |
 |---|---|---|
 | Ticket creado | Administrador(es) | `ticket_nueva_solicitud` |
+| Ticket creado | Titular o Celador (quien lo creó) | `ticket_confirmacion` |
 | Ticket respondido por admin/convivencia | Titular o Celador (quien creó) | `ticket_respuesta` |
 | Pago registrado | Titular | `pago_confirmacion` |
-| Factura creada (`crearCobro`) | Titular | `factura_administracion` |
+| Factura creada — concepto general | Titular | `factura_administracion` |
+| Factura creada — tipo multa | Titular | `factura_multa` |
+| Factura entra en mora (automático) | Titular | `mora_notificacion` |
+| Recordatorio de pago (N días antes) | Titular | `recordatorio_pago` |
+| Reserva creada | Titular | `reserva_confirmacion` |
+| Reserva cancelada | Titular | `reserva_cancelacion` |
 | Noticia publicada | Titulares con `notif_noticias = 1` | `noticia_circular` |
+| Recuperación de contraseña | Usuario solicitante | `recuperar_contrasena` |
+
+### Cron diario (`cron/diario.php`)
+
+Script standalone que se ejecuta vía cPanel cron o Windows Task Scheduler:
+```
+# cPanel — Cron Jobs (7am diario):
+0 7 * * *   php /home/usuario/public_html/cron/diario.php >> /home/usuario/logs/habbit_cron.log 2>&1
+```
+Tareas: (1) `actualizarMora()` + `habbit_notif_mora()`, (2) `habbit_recordatorio_pago()` con días leídos de `parametros.dias_recordatorio_pago` (default 5).
+
+Los recordatorios usan `notif_recordatorio_enviada = 1` para no reenviar el mismo día.
+
+### Notificación automática de mora
+
+`config/helpers.php` expone `habbit_notif_mora(FacturaModel $fm): void`.
+
+Se llama **después de cada `actualizarMora()`** en:
+- `views/administrador/facturas.php`
+- `views/titular/estado_cuenta.php`
+- `views/titular/estado_pdf.php`
+- `FacturaController::actualizarParametro()`
+- `FacturaController::guardarConfigFinanciera()`
+
+Flujo: detecta facturas con `estado = 'mora' AND notif_mora_enviada = 0` → envía email → marca `notif_mora_enviada = 1`. No reenvía en cargas posteriores.
 
 ### Configuración SMTP (`config/config.php`)
 ```php
@@ -260,6 +304,45 @@ define('CONJUNTO_NOMBRE','Conjunto Residencial Habbit');
 ```
 
 > Para producción se recomienda **Brevo** (antes Sendinblue) — 300 correos/día gratis, no cae en spam.
+
+---
+
+## Módulo de Reportes Financieros
+
+Accesible para roles `contador` y `administrador`.
+
+### Vistas
+- `views/contador/dashboard.php` — KPIs del período
+- `views/contador/reporte.php` — 3 tabs: Por Concepto, Por Torre, Detalle Facturas
+- `views/contador/exportar.php` — genera PDF / Excel / CSV según `?format=`
+
+### Formatos de exportación
+| Formato | Contenido |
+|---|---|
+| **Excel** | 3 hojas: "Por Concepto", "Por Torre", "Detalle Facturas" — generado con `XlsxWriter` |
+| **CSV** | Tab-aware: exporta el dataset del tab activo (`?tab=concepto\|torre\|detalle`) |
+| **PDF** | Imprimible: KPIs + tabla Por Concepto + tabla Por Torre |
+
+### XlsxWriter (`services/XlsxWriter.php`)
+Genera `.xlsx` real (OOXML) usando PHP nativo `ZipArchive`. Sin dependencias externas.
+
+```php
+$xlsx = new XlsxWriter();
+$xlsx->addSheet('Por Concepto');
+$xlsx->setColumnTypes(['string','string','number','currency','currency','currency']);
+$xlsx->addRow(['Concepto','Tipo',...], bold: true);
+$xlsx->addSheet('Por Torre');
+$xlsx->addRow([...]);
+$xlsx->download('reporte.xlsx');  // envía el archivo y hace exit
+```
+
+Estilos disponibles: `s=0` normal · `s=1` negrita · `s=2` moneda (`$#,##0.00`) · `s=3` negrita+moneda
+
+### Acceso desde admin
+`views/administrador/facturas.php` tiene botones directos en el header:
+- **Reportes** → `contador/reporte.php`
+- **PDF** → `contador/exportar.php?format=pdf&desde=Y-m-01&hasta=Y-m-d`
+- **Excel** → `contador/exportar.php?format=excel&...`
 
 ---
 
@@ -314,10 +397,22 @@ La vista `views/administrador/auditoria.php` muestra los últimos 200 registros 
 | `crear_*` | Azul |
 | `pago_*` | Verde |
 | `mora_*` | Naranja |
+| `notificar_mora` | Naranja — registra total usuarios y emails enviados |
 | `eliminar_*`, `desactivar_*` | Rojo |
 | Sistema (id_admin NULL) | Índigo con ícono robot |
 
 El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar `{alcance, periodo, total_usuarios}`.
+
+---
+
+## Recuperación de Contraseña
+
+- Vista: `views/auth/recuperar.php` — formulario con mismo estilo visual que login
+- Ruta: `routes/recuperar.php` — valida email → genera clave temporal 10 chars → `password_hash()` → email → redirige a login con mensaje de éxito
+- Plantilla: `views/emails/recuperar_contrasena.php`
+- Link en login: "¿Olvidaste tu contraseña?" → `recuperar.php`
+- La columna en BD es `password_hash` (no `password`)
+- No usa tabla de tokens; la clave temporal reemplaza directamente la contraseña en `usuarios`
 
 ---
 
@@ -326,13 +421,16 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Código modular, estructura MVC básica, sin frameworks PHP
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
-- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: v7)
-- La base de datos se llama **`habbit`**
+- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v9**)
+- La base de datos se llama **`habbit`**; contraseñas en columna **`password_hash`**
 - El chatbot es **PHP puro** en `services/ChatbotService.php`. No crear ni modificar el código Node.js en `/chatbot/`.
 - El chatbot ya tiene TF-IDF propio en PHP; no agregar dependencias de vectores o embeddings externos
 - Para nuevas notificaciones de correo: usar `EmailService::renderPlantilla()` + `$mailer->enviar()` envuelto en `try { } catch (\Throwable) {}`
 - La sesión solo guarda: `usuario_id`, `usuario_rol`, `usuario_nombre`. Para el email hay que consultar la BD.
 - `include_once` solo se usa la **primera vez** que se incluye un partial. Si el mismo partial se incluye más de una vez en la misma ejecución, usar `include`.
+- `Auth::requerir()` acepta string o array: `Auth::requerir(['contador', 'administrador'])`
+- `helpers.php` se incluye automáticamente desde `config.php`; no re-incluir manualmente
+- Al agregar `actualizarMora()` en una nueva vista, también llamar `habbit_notif_mora($fm)` después
 
 ---
 
@@ -382,18 +480,29 @@ Cambiar también el path de la cookie de sesión (línea ~37):
 
 ### Completados
 - Autenticación y 5 roles (titular, administrador, contador, celador, convivencia)
+- Recuperación de contraseña por email (clave temporal)
 - Noticias con toggle de notificaciones por titular
 - Tickets (titular y celador, reenvío a convivencia)
-- Notificaciones de correo: ticket creado, respondido, pago, factura, noticia
+- Dashboard del rol convivencia con KPIs y tickets asignados
+- Notificaciones de correo: ticket creado (al admin y al creador), respondido, pago, factura, multa, mora automática, noticia, recuperar contraseña
+- Mora automática: email se envía en el momento que se detecta el vencimiento (una sola vez por factura)
+- Recordatorio de pago automático: email N días antes del vencimiento vía cron diario (configurable en `parametros`)
+- Notificaciones de reserva: email al titular al confirmar y al cancelar una reserva
+- Perfil de usuario completo: cambio de datos personales, contraseña y vehículo
+- Cron diario (`cron/diario.php`): procesa mora + recordatorios; configurable vía cPanel o Task Scheduler
 - Pagos y facturación con auditoría de cobro masivo
 - Encuestas con votación desde noticias
 - Reservas de espacios comunes
-- Auditoría de acciones (con detalle de cobros masivos)
+- Auditoría de acciones (con detalle de cobros masivos y notificaciones mora)
 - Gestión de residentes del hogar (por titular)
 - Exportar estado de cuenta PDF (titular)
-- Reportes financieros contador (CSV + PDF imprimible)
+- Reportes financieros: Excel real multi-hoja (.xlsx), CSV tab-aware, PDF imprimible
+- Admin tiene acceso a reportes financieros (mismo que contador)
 - Chatbot IA con RAG en PHP puro (sin Node.js)
+- Panel contador con gráficas (`views/contador/dashboard.php`): gráfica de barras de recaudo mensual (cobrado vs mora, 12 meses) y gráfica de cartera por torre (cobrado / pendiente / mora). Usa Chart.js 4 vía CDN. Datos desde `getReporteMensual()` y `getReportePorTorre()`.
+- Cambio de contraseña con código de verificación por email (sin requerir contraseña actual): flujo de 2 pasos, código 6 dígitos en sesión con expiración 15 min, plantilla `views/emails/codigo_verificacion.php`
+
+- 2FA para el rol administrador: al iniciar sesión, si el rol es `administrador`, se envía código 6 dígitos al correo (válido 10 min, máx. 5 intentos). Flujo: `AuthController::iniciar2fa()` → `views/auth/verificar_2fa.php` → `AuthController::verificar2fa()`. Plantilla: `views/emails/codigo_2fa.php`. Se puede reenviar o cancelar (vuelve a login).
 
 ### Pendientes
 - Pasarela de pagos en línea
-- Exportar reportes a Excel real (actualmente CSV)
