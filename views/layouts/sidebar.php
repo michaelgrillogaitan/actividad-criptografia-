@@ -153,8 +153,8 @@ $links = $menus[$rol] ?? [];
 </aside>
 
 <div id="habbit-watermark" style="display:none;width:100%;text-align:center;
-     padding:10px 16px;background:#f8fafc;margin-top:32px">
-    <span style="font-size:13px;color:#94a3b8;font-weight:700;
+     padding:10px 16px;margin-top:32px">
+    <span style="font-size:13px;font-weight:700;
                  letter-spacing:0.9px;font-family:monospace;user-select:none">
         DESARROLLADOR: KABASH MEDIA &nbsp;/&nbsp; MICHAEL STEVEN GRILLO GAITÁN
     </span>

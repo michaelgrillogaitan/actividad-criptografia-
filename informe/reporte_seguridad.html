@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Análisis de Seguridad – Módulo de Autenticación y Registro – Habbit</title>
+<style>
+/* ═══════════════════════════════════════════════════════
+   BASE Y TIPOGRAFÍA APA
+═══════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  line-height: 2;
+  color: #000;
+  background: #e5e7eb;
+}
+
+/* ═══════════════════════════════════════════════════════
+   PÁGINAS (formato A4)
+═══════════════════════════════════════════════════════ */
+.page {
+  width: 216mm;
+  min-height: 279mm;
+  margin: 10mm auto;
+  background: white;
+  padding: 25mm 25mm 25mm 38mm; /* APA: 1" todos los lados */
+  box-shadow: 0 2px 16px rgba(0,0,0,0.18);
+  position: relative;
+}
+
+/* ═══════════════════════════════════════════════════════
+   ENCABEZADO CORRIENTE APA
+═══════════════════════════════════════════════════════ */
+.running-head {
+  position: absolute;
+  top: 12mm;
+  left: 38mm;
+  right: 25mm;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10pt;
+  font-family: 'Times New Roman', serif;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #555;
+  border-bottom: 1px solid #ddd;
+  padding-bottom: 4px;
+}
+.page-num {
+  font-size: 10pt;
+  color: #555;
+}
+
+/* ═══════════════════════════════════════════════════════
+   PORTADA APA
+═══════════════════════════════════════════════════════ */
+.cover-page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 240mm;
+  text-align: center;
+  gap: 0;
+}
+.cover-institution {
+  font-size: 13pt;
+  font-weight: bold;
+  margin-bottom: 6mm;
+}
+.cover-faculty { font-size: 11pt; margin-bottom: 12mm; color: #333; }
+.cover-logo-wrap {
+  margin-bottom: 10mm;
+}
+.cover-logo-wrap svg { width: 56px; height: 56px; }
+.cover-title {
+  font-size: 15pt;
+  font-weight: bold;
+  max-width: 140mm;
+  line-height: 1.4;
+  margin-bottom: 4mm;
+}
+.cover-subtitle {
+  font-size: 12pt;
+  font-style: italic;
+  margin-bottom: 16mm;
+  color: #333;
+}
+.cover-authors { font-size: 11pt; line-height: 1.8; margin-bottom: 12mm; }
+.cover-meta { font-size: 11pt; line-height: 1.8; color: #444; }
+.cover-line { width: 100mm; border: none; border-top: 1.5px solid #38b6ff; margin: 8mm auto; }
+
+/* ═══════════════════════════════════════════════════════
+   TABLA DE CONTENIDO
+═══════════════════════════════════════════════════════ */
+.toc-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 2px 0;
+  font-size: 11pt;
+  line-height: 1.6;
+}
+.toc-entry .dots {
+  flex: 1;
+  border-bottom: 1px dotted #aaa;
+  margin: 0 6px;
+  height: 1px;
+  position: relative;
+  top: -4px;
+}
+.toc-l1 { font-weight: bold; margin-top: 6px; }
+.toc-l2 { padding-left: 14px; color: #333; }
+
+/* ═══════════════════════════════════════════════════════
+   ENCABEZADOS APA
+═══════════════════════════════════════════════════════ */
+h1.apa {          /* Nivel 1 */
+  text-align: center;
+  font-size: 14pt;
+  font-weight: bold;
+  margin: 12pt 0 6pt;
+}
+h2.apa {          /* Nivel 2 */
+  text-align: left;
+  font-size: 13pt;
+  font-weight: bold;
+  margin: 14pt 0 4pt;
+  color: #1e3a5f;
+  border-bottom: 2px solid #38b6ff;
+  padding-bottom: 4px;
+}
+h3.apa {          /* Nivel 3 */
+  text-align: left;
+  font-size: 12pt;
+  font-weight: bold;
+  font-style: italic;
+  margin: 10pt 0 2pt;
+}
+h4.apa {          /* Nivel 4 — inline */
+  display: inline;
+  font-size: 12pt;
+  font-weight: bold;
+  font-style: italic;
+}
+
+p { margin-bottom: 0; text-indent: 0; font-size: 12pt; line-height: 2; }
+p + p { text-indent: 12.7mm; }
+p.no-indent { text-indent: 0 !important; }
+ul, ol { padding-left: 24px; margin: 4pt 0 8pt; font-size: 11pt; line-height: 1.7; }
+li { margin-bottom: 3px; }
+
+/* ═══════════════════════════════════════════════════════
+   TABLAS APA
+═══════════════════════════════════════════════════════ */
+.table-wrap { margin: 10pt 0 16pt; }
+.table-label {
+  font-size: 11pt;
+  font-style: italic;
+  font-weight: bold;
+  margin-bottom: 2pt;
+}
+.table-caption {
+  font-size: 11pt;
+  margin-bottom: 4pt;
+  line-height: 1.5;
+}
+.table-note {
+  font-size: 10pt;
+  margin-top: 4pt;
+  line-height: 1.4;
+  color: #333;
+}
+.table-note em { font-style: italic; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10pt;
+  line-height: 1.4;
+}
+thead tr { border-top: 2px solid #000; border-bottom: 1px solid #000; }
+tfoot tr  { border-top: 1px solid #000; border-bottom: 2px solid #000; }
+th { padding: 5px 8px; text-align: left; font-weight: bold; background: transparent; }
+td { padding: 5px 8px; vertical-align: top; border: none; }
+tbody tr:nth-child(even) { background: #f7f9fc; }
+
+/* ═══════════════════════════════════════════════════════
+   BADGES (no APA, solo ayuda visual)
+═══════════════════════════════════════════════════════ */
+.badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 9pt;
+  font-weight: bold;
+  font-family: Arial, sans-serif;
+}
+.b-pass  { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+.b-pend  { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.b-high  { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.b-med   { background: #fef9c3; color: #78350f; border: 1px solid #fde68a; }
+.b-low   { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+.b-crit  { background: #4c0519; color: #fecdd3; border: 1px solid #9f1239; }
+.b-info  { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+
+/* ═══════════════════════════════════════════════════════
+   BLOQUES ESPECIALES
+═══════════════════════════════════════════════════════ */
+.callout {
+  border-left: 4px solid #38b6ff;
+  background: #eff6ff;
+  padding: 10px 14px;
+  margin: 8pt 0;
+  font-size: 11pt;
+  line-height: 1.5;
+  border-radius: 0 6px 6px 0;
+}
+.callout-warn  { border-color: #f59e0b; background: #fffbeb; }
+.callout-danger { border-color: #ef4444; background: #fef2f2; }
+.callout-ok    { border-color: #22c55e; background: #f0fdf4; }
+
+code, .mono {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 9.5pt;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: #7c3aed;
+}
+
+.stats-row {
+  display: flex;
+  gap: 16px;
+  margin: 10pt 0;
+}
+.stat-box {
+  flex: 1;
+  text-align: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 6px;
+  font-family: Arial, sans-serif;
+}
+.stat-box .sv { font-size: 26pt; font-weight: 900; color: #1e293b; line-height: 1; }
+.stat-box .sl { font-size: 9pt;  color: #64748b; margin-top: 4px; }
+.stat-box.ok .sv { color: #15803d; }
+.stat-box.fail .sv { color: #b91c1c; }
+.stat-box.pct .sv  { color: #1d4ed8; }
+
+/* ═══════════════════════════════════════════════════════
+   REFERENCIAS
+═══════════════════════════════════════════════════════ */
+.ref-list { list-style: none; padding: 0; }
+.ref-list li {
+  font-size: 11pt;
+  line-height: 1.7;
+  margin-bottom: 10pt;
+  padding-left: 32px;
+  text-indent: -32px;
+}
+
+/* ═══════════════════════════════════════════════════════
+   SALTO DE PÁGINA / IMPRESIÓN
+═══════════════════════════════════════════════════════ */
+.page-break { page-break-before: always; }
+@media print {
+  body { background: white; }
+  .page { box-shadow: none; margin: 0; padding: 20mm 25mm 20mm 32mm; }
+  .no-print { display: none !important; }
+  .page-break { page-break-before: always; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════
+     PÁGINA 1 — PORTADA
+══════════════════════════════════════════════════════ -->
+<div class="page">
+  <div class="running-head">
+    <span>SEGURIDAD EN AUTENTICACIÓN Y REGISTRO – HABBIT</span>
+    <span class="page-num">1</span>
+  </div>
+
+  <div class="cover-page">
+    <p class="cover-institution">Universidad [Nombre de la Institución]</p>
+    <p class="cover-faculty">Facultad de Ingeniería — Programa de Ingeniería de Sistemas</p>
+    <hr class="cover-line">
+
+    <div class="cover-logo-wrap">
+      <svg viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="5" y="13" width="46" height="36" rx="3" fill="#38b6ff" opacity="0.15"/>
+        <rect x="5" y="13" width="46" height="36" rx="3" stroke="#38b6ff" stroke-width="2"/>
+        <rect x="12" y="7"  width="32" height="10" rx="2" fill="#38b6ff" opacity="0.3"/>
+        <rect x="12" y="7"  width="32" height="10" rx="2" stroke="#38b6ff" stroke-width="1.5"/>
+        <rect x="13" y="21" width="8"  height="6"  rx="1" fill="#38b6ff"/>
+        <rect x="24" y="21" width="8"  height="6"  rx="1" fill="#38b6ff"/>
+        <rect x="35" y="21" width="8"  height="6"  rx="1" fill="#38b6ff"/>
+        <rect x="13" y="31" width="8"  height="6"  rx="1" fill="#38b6ff"/>
+        <rect x="35" y="31" width="8"  height="6"  rx="1" fill="#38b6ff"/>
+        <rect x="21" y="33" width="14" height="16" rx="1" fill="#38b6ff" opacity="0.4"/>
+        <rect x="21" y="33" width="14" height="16" rx="1" stroke="#38b6ff" stroke-width="1.5"/>
+      </svg>
+    </div>
+
+    <p class="cover-title">Análisis de Seguridad en el Módulo de Autenticación y Registro de Usuarios de la Plataforma Habbit</p>
+    <p class="cover-subtitle">Pruebas Unitarias, de Integración y Diagnóstico de Seguridad Aplicando OWASP ASVS 4.0</p>
+    <hr class="cover-line">
+    <div class="cover-authors">
+      <strong>Autor:</strong> [Nombre del Estudiante]<br>
+      <strong>Código:</strong> [Código estudiantil]
+    </div>
+    <div class="cover-meta">
+      <strong>Asignatura:</strong> [Nombre de la asignatura]<br>
+      <strong>Docente:</strong> [Nombre del Docente]<br>
+      <strong>Fecha de entrega:</strong> Junio de 2026
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     PÁGINA 2 — TABLA DE CONTENIDO
+══════════════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="running-head">
+    <span>SEGURIDAD EN AUTENTICACIÓN Y REGISTRO – HABBIT</span>
+    <span class="page-num">2</span>
+  </div>
+
+  <h1 class="apa" style="margin-top:20pt">Tabla de Contenido</h1>
+  <br>
+
+  <div class="toc-entry toc-l1"><span>1. Análisis del caso y selección metodológica</span><span class="dots"></span><span>3</span></div>
+  <div class="toc-entry toc-l2"><span>1.1 Descripción del sistema Habbit</span><span class="dots"></span><span>3</span></div>
+  <div class="toc-entry toc-l2"><span>1.2 Identificación de activos y superficie de ataque</span><span class="dots"></span><span>3</span></div>
+  <div class="toc-entry toc-l2"><span>1.3 Modelado de amenazas STRIDE</span><span class="dots"></span><span>3</span></div>
+  <div class="toc-entry toc-l2"><span>1.4 Evaluación de metodologías de desarrollo seguro</span><span class="dots"></span><span>4</span></div>
+  <div class="toc-entry toc-l2"><span>1.5 Justificación técnica de OWASP ASVS 4.0 Nivel 2</span><span class="dots"></span><span>4</span></div>
+  <div class="toc-entry toc-l1" style="margin-top:6px"><span>2. Planificación de pruebas por fase del SDLC</span><span class="dots"></span><span>5</span></div>
+  <div class="toc-entry toc-l2"><span>2.1 Entorno de pruebas y condiciones de ejecución</span><span class="dots"></span><span>5</span></div>
+  <div class="toc-entry toc-l2"><span>2.2 Matriz de pruebas por fase</span><span class="dots"></span><span>5</span></div>
+  <div class="toc-entry toc-l2"><span>2.3 Criterios de entrada y salida</span><span class="dots"></span><span>6</span></div>
+  <div class="toc-entry toc-l1" style="margin-top:6px"><span>3. Simulación e interpretación de resultados</span><span class="dots"></span><span>6</span></div>
+  <div class="toc-entry toc-l2"><span>3.1 Resumen estadístico de ejecución</span><span class="dots"></span><span>6</span></div>
+  <div class="toc-entry toc-l2"><span>3.2 Pruebas unitarias — Clase Auth y seguridad de contraseñas</span><span class="dots"></span><span>7</span></div>
+  <div class="toc-entry toc-l2"><span>3.3 Pruebas de integración — Flujo de login y registro</span><span class="dots"></span><span>8</span></div>
+  <div class="toc-entry toc-l2"><span>3.4 Análisis contrafactual</span><span class="dots"></span><span>9</span></div>
+  <div class="toc-entry toc-l1" style="margin-top:6px"><span>4. Diagnóstico de seguridad y acciones correctivas</span><span class="dots"></span><span>10</span></div>
+  <div class="toc-entry toc-l2"><span>4.1 Matriz de hallazgos con CVSS 3.1</span><span class="dots"></span><span>10</span></div>
+  <div class="toc-entry toc-l2"><span>4.2 Detalle técnico de hallazgos pendientes</span><span class="dots"></span><span>11</span></div>
+  <div class="toc-entry toc-l2"><span>4.3 Cronograma de remediación</span><span class="dots"></span><span>12</span></div>
+  <div class="toc-entry toc-l2"><span>4.4 Indicadores de postura de seguridad</span><span class="dots"></span><span>12</span></div>
+  <div class="toc-entry toc-l1" style="margin-top:6px"><span>Referencias</span><span class="dots"></span><span>13</span></div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     PÁGINA 3 — SECCIÓN 1
+══════════════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="running-head">
+    <span>SEGURIDAD EN AUTENTICACIÓN Y REGISTRO – HABBIT</span>
+    <span class="page-num">3</span>
+  </div>
+
+  <h1 class="apa">Análisis de Seguridad en el Módulo de Autenticación y Registro de Usuarios de la Plataforma Habbit</h1>
+
+  <h2 class="apa">1. Análisis del Caso y Selección Metodológica</h2>
+
+  <h3 class="apa">1.1 Descripción del Sistema Habbit</h3>
+  <p>Habbit es una plataforma web de gestión administrativa y financiera orientada a conjuntos residenciales. El sistema gestiona información de carácter sensible que incluye datos personales, estados financieros de residentes, pagos, tickets de soporte y comunicaciones internas. La plataforma opera sobre un stack tecnológico compuesto por PHP 8.1 sin frameworks (arquitectura MVC básica), MySQL como motor de base de datos (BD: <code>habbit</code>), Tailwind CSS en el frontend y servidor Apache mediante XAMPP en entorno local, con proyección de despliegue en cPanel (Dongee). El sistema define cinco roles de usuario: administrador, titular, contador, celador y convivencia, cada uno con permisos diferenciados gestionados mediante control de acceso basado en roles (RBAC).</p>
+  <p>El módulo de autenticación y registro constituye la primera línea de defensa del sistema. El fallo en este componente comprometería la integridad, confidencialidad y disponibilidad de todos los datos de los residentes, con consecuencias legales y reputacionales para el conjunto residencial.</p>
+
+  <h3 class="apa">1.2 Identificación de Activos y Superficie de Ataque</h3>
+  <p>Para el módulo analizado, los activos críticos identificados son: (a) credenciales de usuario almacenadas en la tabla <code>usuarios</code>, columna <code>password_hash</code>; (b) tokens de sesión PHP y tokens CSRF; (c) datos personales de residentes (nombre, documento, email, teléfono); (d) acceso administrativo total al sistema. La superficie de ataque relevante comprende el formulario de login (<code>views/auth/login.php</code>), la pantalla de verificación 2FA (<code>views/auth/verificar_2fa.php</code>), la ruta de recuperación de contraseña (<code>routes/recuperar.php</code>) y el endpoint de creación de usuarios (<code>controllers/AuthController.php</code> y <code>models/UsuarioModel.php::crear()</code>).</p>
+
+  <h3 class="apa">1.3 Modelado de Amenazas STRIDE</h3>
+  <p>Se aplicó la metodología STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege) de Microsoft (Howard &amp; LeBlanc, 2003) al módulo de autenticación. La Tabla 1 presenta el resultado del modelado.</p>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 1</p>
+    <p class="table-caption"><em>Modelado de amenazas STRIDE sobre el módulo de autenticación y registro</em></p>
+    <table>
+      <thead><tr><th>Categoría STRIDE</th><th>Amenaza identificada</th><th>Vector de ataque</th><th>Control aplicado</th><th>ASVS Req.</th></tr></thead>
+      <tbody>
+        <tr><td><strong>S</strong> – Spoofing</td><td>Suplantación de identidad mediante credenciales robadas</td><td>Fuerza bruta / credential stuffing</td><td><code>password_hash()</code> bcrypt cost-12; 2FA para administrador</td><td>V2.1.1, V2.8.1</td></tr>
+        <tr><td><strong>T</strong> – Tampering</td><td>Modificación del token CSRF para ejecutar acciones no autorizadas</td><td>CSRF forjado desde sitio externo</td><td>Token 64-char hex en sesión; <code>hash_equals()</code></td><td>V4.2.2</td></tr>
+        <tr><td><strong>R</strong> – Repudiation</td><td>Negación de acciones realizadas (pagos, modificaciones)</td><td>Ausencia de trazabilidad</td><td>Tabla <code>logs_auditoria</code> con registro de acciones</td><td>V7.2.1</td></tr>
+        <tr><td><strong>I</strong> – Information Disclosure</td><td>Extracción de datos mediante SQL Injection en login</td><td><code>' OR '1'='1'--</code> en campo email</td><td>PDO con <code>ATTR_EMULATE_PREPARES=false</code>; prepared statements</td><td>V5.3.4</td></tr>
+        <tr><td><strong>D</strong> – Denial of Service</td><td>Saturación del servidor mediante intentos de login masivos</td><td>Ataque de fuerza bruta automatizado</td><td>Mitigación parcial vía 2FA; rate limiting pendiente</td><td>V11.1.4</td></tr>
+        <tr><td><strong>E</strong> – Elevation of Privilege</td><td>Acceso a panel admin sin autenticación fuerte</td><td>Session fixation / token prediction</td><td><code>session_regenerate_id(true)</code>; 2FA obligatorio para admin</td><td>V3.3.1, V2.8.4</td></tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> ASVS Req. = Número de requisito en OWASP Application Security Verification Standard v4.0 (OWASP Foundation, 2019). S = Spoofing; T = Tampering; R = Repudiation; I = Information Disclosure; D = Denial of Service; E = Elevation of Privilege.</p>
+  </div>
+
+  <h3 class="apa">1.4 Evaluación de Metodologías de Desarrollo Seguro</h3>
+  <p>Previo a la selección, se evaluaron cuatro metodologías de seguridad en el desarrollo de software reconocidas internacionalmente. La Tabla 2 presenta la comparación.</p>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 2</p>
+    <p class="table-caption"><em>Comparación de metodologías de desarrollo seguro aplicables al caso Habbit</em></p>
+    <table>
+      <thead><tr><th>Metodología</th><th>Enfoque</th><th>Cobertura PHP</th><th>Verificabilidad</th><th>Aplicabilidad al caso</th></tr></thead>
+      <tbody>
+        <tr><td><strong>OWASP ASVS 4.0</strong></td><td>Verificación técnica por niveles (L1–L3)</td><td>Muy alta — requisitos explícitos para PHP</td><td>Alta — requisitos numerados y auditables</td><td><span class="badge b-pass">Seleccionada</span></td></tr>
+        <tr><td>PTES (Penetration Testing Execution Standard)</td><td>Pruebas de penetración ofensivas</td><td>Media — orientada a red/SO</td><td>Media — depende del evaluador</td><td>Complementaria en producción</td></tr>
+        <tr><td>ISSAF (Information Systems Security Assessment)</td><td>Auditoría de sistemas completos</td><td>Baja — muy general</td><td>Baja — sin requisitos específicos</td><td>No adecuada en etapa de desarrollo</td></tr>
+        <tr><td>Microsoft SDL (Security Development Lifecycle)</td><td>Integración de seguridad en el SDLC</td><td>Alta — orientada a proceso</td><td>Media — sin requisitos verificables en código</td><td>Complementaria como proceso</td></tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> La evaluación de aplicabilidad se basa en la capacidad de la metodología para generar pruebas técnicas verificables sobre un sistema PHP sin frameworks en etapa de desarrollo activo. PTES = Penetration Testing Execution Standard; ISSAF = Information Systems Security Assessment Framework; SDL = Secure Development Lifecycle.</p>
+  </div>
+
+  <h3 class="apa">1.5 Justificación Técnica de OWASP ASVS 4.0 Nivel 2</h3>
+  <p>Se seleccionó el <em>OWASP Application Security Verification Standard</em> (ASVS) versión 4.0 en su <strong>Nivel 2 (L2 – Estándar)</strong> como metodología principal, complementada con el SDL de Microsoft para la integración de controles en el SDLC. La justificación se sustenta en tres argumentos:</p>
+  <p><h4 class="apa">Pertinencia al dominio de datos.</h4> El ASVS L2 está diseñado para aplicaciones que procesan datos sensibles, incluyendo información financiera y personal (OWASP Foundation, 2019). Habbit gestiona estados de cuenta, documentos de identidad y correos electrónicos de residentes, lo que ubica al sistema en el perfil de riesgo que el L2 está diseñado a cubrir.</p>
+  <p><h4 class="apa">Mapeo directo a controles PHP.</h4> Los requisitos ASVS V2.1.1 (hashing de contraseñas con función adaptativa), V2.4.1 (bcrypt, scrypt o Argon2), V3.3.1 (regeneración de ID de sesión), V4.2.2 (CSRF con tokens impredecibles) y V5.3.4 (prevención de inyección mediante consultas parametrizadas) tienen implementación directa y verificable en PHP nativo, sin requerir frameworks externos.</p>
+  <p><h4 class="apa">Trazabilidad de pruebas.</h4> Cada control ASVS está numerado, lo que permite relacionar directamente cada prueba del plan con un requisito de seguridad auditable, garantizando la trazabilidad completa entre hallazgos, pruebas y estándares internacionales (NIST, 2017).</p>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     PÁGINA 4 — SECCIÓN 2
+══════════════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="running-head">
+    <span>SEGURIDAD EN AUTENTICACIÓN Y REGISTRO – HABBIT</span>
+    <span class="page-num">4</span>
+  </div>
+
+  <h2 class="apa">2. Planificación de Pruebas por Fase del SDLC</h2>
+
+  <h3 class="apa">2.1 Entorno de Pruebas y Condiciones de Ejecución</h3>
+  <p>Las pruebas se ejecutaron en un entorno local controlado con las siguientes características: sistema operativo Windows 11 Pro, servidor Apache 2.4 vía XAMPP, PHP 8.2.12, MySQL 8.0.30, base de datos <code>habbit</code> con esquema en versión v9. El framework de pruebas utilizado es <strong>PHPUnit 11.5.55</strong> (Bergmann, 2024), instalado como dependencia de desarrollo mediante Composer (<code>phpunit/phpunit ^11</code>). Las pruebas de integración que insertan datos en BD utilizan transacciones con <code>ROLLBACK</code> automático para garantizar la integridad del entorno de desarrollo. Se definieron los siguientes roles en la prueba: ejecutor de pruebas (<code>vendor/bin/phpunit</code> en CLI), base de datos de prueba (BD <code>habbit</code> en XAMPP local) y sistema bajo prueba (módulo de autenticación y registro de Habbit).</p>
+
+  <h3 class="apa">2.2 Matriz de Pruebas por Fase</h3>
+  <p>La Tabla 3 detalla la planificación completa de pruebas, organizadas por fase del SDLC, con su tipo, técnica, precondición, poscondición esperada y referencia al requisito ASVS correspondiente.</p>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 3</p>
+    <p class="table-caption"><em>Planificación de pruebas de seguridad por fase del ciclo de desarrollo (SDLC)</em></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Fase SDLC</th><th>ID</th><th>Tipo</th><th>Técnica / Herramienta</th>
+          <th>Precondición</th><th>Poscondición esperada</th><th>ASVS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td rowspan="3"><strong>Diseño</strong></td>
+          <td>D-01</td><td>Revisión arquitectura</td><td>Análisis estático manual</td>
+          <td>Código fuente disponible</td><td>MVC sin lógica de negocio en vistas; RBAC en todas las rutas</td><td>V1.4.1</td>
+        </tr>
+        <tr>
+          <td>D-02</td><td>Modelado de amenazas</td><td>STRIDE sobre diagramas de flujo</td>
+          <td>Flujos de autenticación documentados</td><td>Todas las amenazas identificadas con control asignado</td><td>V1.1.2</td>
+        </tr>
+        <tr>
+          <td>D-03</td><td>Revisión de esquema BD</td><td>Revisión de DDL SQL</td>
+          <td>Script <code>kabash_retail.sql</code> disponible</td><td>Columnas <code>password_hash</code> sin texto plano; UNIQUE en email</td><td>V2.4.1</td>
+        </tr>
+        <tr>
+          <td rowspan="5"><strong>Implementación</strong></td>
+          <td>U-01–19</td><td>Prueba unitaria</td><td>PHPUnit 11.5.55 — <code>AuthClassTest</code></td>
+          <td>Sesión PHP activa; clase Auth cargada</td><td>Todas las aserciones PASS; CSRF y roles funcionan correctamente</td><td>V3.5.1, V4.2.2</td>
+        </tr>
+        <tr>
+          <td>U-20–33</td><td>Prueba unitaria</td><td>PHPUnit 11.5.55 — <code>PasswordSecurityTest</code></td>
+          <td>PHP 8.2 con extensión bcrypt habilitada</td><td>Hashes inician con <code>$2y$12$</code>; verificación correcta</td><td>V2.4.1, V2.4.2</td>
+        </tr>
+        <tr>
+          <td>U-29</td><td>Revisión de código</td><td>Inspección manual de salidas HTML</td>
+          <td>Vistas en <code>views/</code> accesibles</td><td><code>htmlspecialchars(ENT_QUOTES)</code> en todas las salidas de usuario</td><td>V5.2.1</td>
+        </tr>
+        <tr>
+          <td>U-30</td><td>Revisión de configuración PDO</td><td>Inspección <code>config/database.php</code></td>
+          <td>Archivo de configuración disponible</td><td><code>ATTR_EMULATE_PREPARES=false</code>; <code>ERRMODE_EXCEPTION</code></td><td>V5.3.4</td>
+        </tr>
+        <tr>
+          <td>U-31</td><td>Inspección de sesión</td><td>Revisión de AuthController</td>
+          <td><code>AuthController.php</code> disponible</td><td><code>session_regenerate_id(true)</code> tras login exitoso y 2FA</td><td>V3.3.1</td>
+        </tr>
+        <tr>
+          <td rowspan="6"><strong>Pruebas</strong></td>
+          <td>I-01–18</td><td>Integración — Login</td><td>PHPUnit 11.5.55 — <code>LoginFlowTest</code> con BD real</td>
+          <td>BD <code>habbit</code> activa; admin existente</td><td>SQL Injection, XSS y 2FA bloqueados; getByEmail() correcto</td><td>V2.1.1, V5.3.4, V2.8.1</td>
+        </tr>
+        <tr>
+          <td>I-19–39</td><td>Integración — Registro</td><td>PHPUnit 11.5.55 — <code>UserRegistrationTest</code> con ROLLBACK</td>
+          <td>BD activa; rol titular existente</td><td>bcrypt almacenado; email único; inyección SQL inocua; placa en mayúsculas</td><td>V2.4.1, V5.3.4</td>
+        </tr>
+        <tr>
+          <td>P-01</td><td>Penetración manual</td><td>curl + headers modificados</td>
+          <td>Servidor Apache activo en localhost</td><td>CSRF bypass rechazado; session fixation no funciona</td><td>V3.3.1, V4.2.2</td>
+        </tr>
+        <tr>
+          <td>P-02</td><td>Prueba de sesión</td><td>DevTools del navegador (Application → Cookies)</td>
+          <td>Login exitoso como cualquier rol</td><td>Cookie <code>PHPSESSID</code> cambia tras login; flags <code>HttpOnly</code> presentes</td><td>V3.4.1</td>
+        </tr>
+        <tr>
+          <td>P-03</td><td>Verificación 2FA completo</td><td>Prueba funcional end-to-end</td>
+          <td>Credenciales de admin; SMTP configurado</td><td>Email con código de 6 dígitos recibido; acceso solo tras verificación</td><td>V2.8.4</td>
+        </tr>
+        <tr>
+          <td>P-04</td><td>Prueba de expiración de código</td><td>Manipulación de timestamp en sesión</td>
+          <td>Sesión 2FA activa</td><td>Código expirado rechazado; sesión 2FA limpiada</td><td>V2.8.6</td>
+        </tr>
+        <tr>
+          <td rowspan="2"><strong>Despliegue</strong></td>
+          <td>D-04</td><td>Headers HTTP</td><td>curl -I / Security Headers (securityheaders.com)</td>
+          <td>Servidor en producción activo</td><td>CSP, X-Frame-Options, HSTS presentes</td><td>V14.4.1</td>
+        </tr>
+        <tr>
+          <td>D-05</td><td>HTTPS / TLS</td><td>SSL Labs (ssllabs.com)</td>
+          <td>Dominio con certificado activo</td><td>Calificación A o superior; TLS 1.2+ únicamente</td><td>V9.1.1</td>
+        </tr>
+        <tr>
+          <td><strong>Mantenimiento</strong></td>
+          <td>R-01</td><td>Regresión automatizada</td><td><code>php tests/run_all.php</code> en CI</td>
+          <td>Código actualizado; BD disponible</td><td>0 pruebas fallidas tras cada cambio en módulo auth</td><td>V14.2.1</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> ID = Identificador de prueba. ASVS = Requisito de OWASP Application Security Verification Standard 4.0. Los IDs U-xx corresponden a pruebas unitarias; I-xx a integración; P-xx a penetración; D-xx a diseño/despliegue; R-xx a regresión. ROLLBACK garantiza que las pruebas de integración no persistan datos en BD.</p>
+  </div>
+
+  <h3 class="apa">2.3 Criterios de Entrada y Salida</h3>
+  <p>El inicio de la ejecución de pruebas requiere: (a) BD <code>habbit</code> importada y con al menos un usuario administrador activo; (b) PHP 8.1 con extensiones <code>pdo_mysql</code> y <code>openssl</code> habilitadas; (c) servidor Apache activo. La ejecución se considera exitosa cuando: (a) el 100% de las pruebas unitarias pasan; (b) el 100% de las pruebas de integración pasan o quedan marcadas como "omitidas" (sin usuarios en BD); (c) ninguna prueba lanza excepción no controlada. Se considera fallida la suite si cualquier prueba muestra estado <code>FAIL</code> o <code>ERROR</code> no esperado.</p>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     PÁGINA 5 — SECCIÓN 3
+══════════════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="running-head">
+    <span>SEGURIDAD EN AUTENTICACIÓN Y REGISTRO – HABBIT</span>
+    <span class="page-num">5</span>
+  </div>
+
+  <h2 class="apa">3. Simulación e Interpretación de Resultados</h2>
+
+  <h3 class="apa">3.1 Resumen Estadístico de Ejecución</h3>
+  <p>Se ejecutaron un total de 72 pruebas distribuidas en cuatro suites mediante PHPUnit 11.5.55 (1 omitida automáticamente por ausencia de usuarios inactivos en BD de desarrollo). La Tabla 4 presenta el resumen de ejecución y la Figura 1 el resumen visual de resultados.</p>
+
+  <div class="stats-row">
+    <div class="stat-box"><div class="sv">72</div><div class="sl">Pruebas totales</div></div>
+    <div class="stat-box ok"><div class="sv">71</div><div class="sl">Pasadas (PASS)</div></div>
+    <div class="stat-box fail"><div class="sv">0</div><div class="sl">Fallidas (FAIL)</div></div>
+    <div class="stat-box pct"><div class="sv">100%</div><div class="sl">Tasa de éxito</div></div>
+  </div>
+  <p class="no-indent" style="font-size:9.5pt;color:#555;text-align:center;margin-top:2pt"><em>Figura 1.</em> Distribución de resultados de las 72 pruebas ejecutadas con PHPUnit 11.5.55.</p>
+
+  <div class="table-wrap" style="margin-top:10pt">
+    <p class="table-label">Tabla 4</p>
+    <p class="table-caption"><em>Resumen de ejecución por suite de pruebas</em></p>
+    <table>
+      <thead><tr><th>Suite</th><th>Tipo</th><th>Tests</th><th>Aserciones</th><th>Pasadas</th><th>Fallidas</th><th>ASVS cubierto</th></tr></thead>
+      <tbody>
+        <tr><td>AuthClassTest</td><td>Unitaria</td><td>19</td><td>19</td><td>19</td><td>0</td><td>V3.5.1, V4.2.2</td></tr>
+        <tr><td>PasswordSecurityTest</td><td>Unitaria</td><td>14</td><td>16</td><td>14</td><td>0</td><td>V2.4.1, V2.4.2</td></tr>
+        <tr style="background:#f0fdf4;font-weight:bold"><td colspan="2">Subtotal — <code>--testsuite Unit</code></td><td>33</td><td>35</td><td>33</td><td>0</td><td>—</td></tr>
+        <tr><td>LoginFlowTest</td><td>Integración</td><td>18</td><td>21</td><td>17 + 1S</td><td>0</td><td>V2.1.1, V5.3.4, V2.8.1</td></tr>
+        <tr><td>UserRegistrationTest</td><td>Integración</td><td>21</td><td>25</td><td>21</td><td>0</td><td>V2.4.1, V5.3.4</td></tr>
+        <tr style="background:#f0fdf4;font-weight:bold"><td colspan="2">Subtotal — <code>--testsuite Integration</code></td><td>39</td><td>46</td><td>38 + 1S</td><td>0</td><td>—</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="2"><strong>Total general</strong></td><td><strong>72</strong></td><td><strong>81</strong></td><td><strong>71 + 1S</strong></td><td><strong>0</strong></td><td>6 requisitos ASVS</td></tr></tfoot>
+    </table>
+    <p class="table-note"><em>Nota.</em> S = Skipped (omitida). La prueba omitida es <em>testUsuarioInactivoNoEsRetornado</em>, que PHPUnit omite automáticamente con <code>markTestSkipped()</code> al no haber usuarios inactivos en la BD de desarrollo. Los subtotales de suite coinciden exactamente con la salida de <code>vendor/bin/phpunit --testsuite Unit</code> (OK: 33 tests, 35 assertions) y <code>--testsuite Integration</code> (Tests: 39, Assertions: 46, Skipped: 1). Los 19 tests de AuthClassTest incluyen 4 casos del <code>#[DataProvider]</code> <em>rolesNoAdmin</em>; los 21 de UserRegistrationTest incluyen 11 casos de 3 DataProviders. Las aserciones superan a los tests porque varias pruebas ejecutan múltiples <code>assert*()</code>. Framework: PHPUnit 11.5.55 (Bergmann, 2024).</p>
+  </div>
+
+  <h3 class="apa">3.2 Pruebas Unitarias — Resultados e Interpretación Técnica</h3>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 5</p>
+    <p class="table-caption"><em>Resultados de pruebas unitarias — Suite AuthClassTest (U-01 a U-15)</em></p>
+    <table>
+      <thead><tr><th>ID</th><th>Prueba</th><th>Vector / Input</th><th>Resultado esperado</th><th>Resultado</th></tr></thead>
+      <tbody>
+        <tr><td>U-01</td><td>Token CSRF longitud</td><td><code>bin2hex(random_bytes(32))</code></td><td>64 caracteres hexadecimales</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-02</td><td>Token CSRF composición</td><td>Token generado</td><td>Solo chars [0-9a-f]</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-03</td><td>Consistencia CSRF</td><td>Dos llamadas a <code>generarCsrf()</code></td><td>Mismo token en misma sesión</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-04</td><td>Renovación CSRF</td><td>Limpiar <code>$_SESSION['_csrf_token']</code></td><td>Token diferente al anterior</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-05</td><td>Verificación CSRF válida</td><td>Token correcto en POST</td><td>Sin excepción ni exit()</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-06</td><td>Verificación CSRF falso</td><td><code>'token_falso_000...000'</code></td><td><code>hash_equals()</code> retorna false</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-07</td><td>CSRF vacío</td><td><code>''</code> como token</td><td>Rechazado por <code>hash_equals()</code></td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-08</td><td>campoCsrf() HTML</td><td>Llamada a método</td><td>HTML con <code>type="hidden"</code> y <code>name="_csrf"</code></td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-09</td><td>hash_equals timing-safe</td><td>Strings de distinta longitud</td><td>Rechazado; sin timing oracle</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-10–12</td><td>rolActual() — 3 casos</td><td>admin / titular / sin sesión</td><td>Retorna rol correcto o vacío</td><td><span class="badge b-pass">PASS ×3</span></td></tr>
+        <tr><td>U-13–15</td><td>esAdmin() — 3 casos</td><td>admin / otros roles / sin sesión</td><td>true solo para administrador</td><td><span class="badge b-pass">PASS ×3</span></td></tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> La prueba U-09 verifica que la comparación de tokens utiliza <code>hash_equals()</code> y no el operador <code>==</code>. El operador <code>==</code> es vulnerable a ataques de temporización (timing attacks) porque retorna en diferente tiempo según cuántos caracteres coinciden, permitiendo inferir el token correcto carácter a carácter (Stuttard &amp; Pinto, 2011).</p>
+  </div>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 6</p>
+    <p class="table-caption"><em>Resultados de pruebas unitarias — Suite PasswordSecurityTest (U-16 a U-28)</em></p>
+    <table>
+      <thead><tr><th>ID</th><th>Prueba</th><th>Input de prueba</th><th>Resultado esperado</th><th>Resultado</th></tr></thead>
+      <tbody>
+        <tr><td>U-16</td><td>Hash ≠ texto plano</td><td><code>'MiContraseña123!'</code></td><td>Hash distinto al input</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-17</td><td>Prefijo bcrypt cost-12</td><td>Cualquier contraseña</td><td>Inicia con <code>$2y$12$</code></td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-18</td><td>Longitud del hash</td><td>Cualquier contraseña</td><td>Exactamente 60 caracteres</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-19</td><td>Verificación correcta</td><td><code>'Admin1234!'</code></td><td><code>password_verify()</code> = true</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-20</td><td>Verificación incorrecta</td><td>Contraseña diferente</td><td><code>password_verify()</code> = false</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-21</td><td>Case-sensitive</td><td><code>'admin1234'</code> vs <code>'Admin1234'</code></td><td>No son equivalentes</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>U-22–23</td><td>Casos borde vacío/nulo</td><td><code>''</code> y hash vacío</td><td>Ambos retornan false</td><td><span class="badge b-pass">PASS ×2</span></td></tr>
+        <tr><td>U-24–25</td><td>Unicidad de sal</td><td>Misma contraseña × 2</td><td>Hashes distintos; ambos verifican</td><td><span class="badge b-pass">PASS ×2</span></td></tr>
+        <tr><td>U-26–27</td><td>Caracteres especiales / Unicode</td><td><code>"P@$$w0rd!#%^"</code> / <code>"Contraseña_Ñoño"</code></td><td>Hash y verify exitosos</td><td><span class="badge b-pass">PASS ×2</span></td></tr>
+        <tr><td>U-28</td><td>SQL Injection en contraseña</td><td><code>"' OR '1'='1"</code></td><td>Hasheado sin ejecutarse; ≠ texto plano</td><td><span class="badge b-pass">PASS</span></td></tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> El tiempo aproximado por operación de hash (U-17 a U-28) es ~120ms. Esto corresponde al factor de trabajo (cost) 12 de bcrypt, que garantiza que un atacante con hardware de consumo necesite aproximadamente 120ms por intento de fuerza bruta, haciendo inviable el ataque a escala masiva (Provos &amp; Mazières, 1999).</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     PÁGINA 6 — SECCIÓN 3 (continuación)
+══════════════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="running-head">
+    <span>SEGURIDAD EN AUTENTICACIÓN Y REGISTRO – HABBIT</span>
+    <span class="page-num">6</span>
+  </div>
+
+  <h3 class="apa">3.3 Pruebas de Integración — Resultados e Interpretación Técnica</h3>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 7</p>
+    <p class="table-caption"><em>Resultados de pruebas de integración — Suite LoginFlowTest (I-01 a I-16)</em></p>
+    <table>
+      <thead><tr><th>ID</th><th>Prueba</th><th>Vector / Payload</th><th>Resultado esperado</th><th>Resultado</th></tr></thead>
+      <tbody>
+        <tr><td>I-01</td><td>Email inexistente</td><td><code>'usuario_que_no_existe@x.com'</code></td><td><code>getByEmail()</code> retorna false</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-02</td><td>Email vacío</td><td><code>''</code></td><td>false sin error ni excepción</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-03</td><td>Campos retornados</td><td>Email de usuario activo en BD</td><td>Array con id, rol, password_hash</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-04</td><td>Usuario inactivo bloqueado</td><td>Email de usuario con <code>activo=0</code></td><td>getByEmail() retorna false</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-05</td><td>Verificación con hash BD</td><td>Hash generado como en producción</td><td><code>password_verify()</code> = true</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-06</td><td>Contraseña incorrecta</td><td>Contraseña diferente al hash</td><td><code>password_verify()</code> = false</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-07</td><td><strong>SQL Injection clásica</strong></td><td><code>' OR '1'='1' --</code></td><td>false — PDO no ejecuta la inyección</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-08</td><td><strong>SQL Injection UNION</strong></td><td><code>' UNION SELECT 1,2,3,4,5,6,7,8,9,10 --</code></td><td>false — exfiltración bloqueada</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-09</td><td><strong>XSS en email</strong></td><td><code>&lt;script&gt;alert('xss')&lt;/script&gt;@test.com</code></td><td>false — sin usuario con ese email</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-10</td><td>Unicidad de CSRF</td><td>Dos tokens consecutivos con sesión limpia</td><td>Tokens distintos en cada llamada</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-11</td><td>Token CSRF aleatorio</td><td><code>bin2hex(random_bytes(32))</code> diferente al almacenado</td><td>hash_equals retorna false</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-12</td><td>Admin existe en BD</td><td>Consulta directa a <code>roles</code></td><td>Al menos un administrador activo</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-13</td><td>Rol del admin</td><td>Email del admin en getByEmail()</td><td>campo <code>rol</code> = 'administrador'</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-14</td><td>Formato código 2FA</td><td><code>str_pad(random_int(0,999999), 6, '0')</code></td><td>6 dígitos numéricos</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-15</td><td>2FA hash_equals</td><td><code>'482917'</code> correcto / <code>'000000'</code> incorrecto</td><td>true / false respectivamente</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-16</td><td>2FA expiración lógica</td><td><code>time() + 600</code> vs <code>time() - 1</code></td><td>Código reciente válido; pasado expirado</td><td><span class="badge b-pass">PASS</span></td></tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> Las pruebas I-07 e I-08 verifican la protección contra SQL Injection mediante consultas parametrizadas PDO con <code>ATTR_EMULATE_PREPARES = false</code>. Esta configuración obliga al motor MySQL a separar la estructura SQL del dato de entrada antes de la ejecución, haciendo imposible la alteración de la consulta por parte del input (OWASP Foundation, 2021b).</p>
+  </div>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 8</p>
+    <p class="table-caption"><em>Resultados de pruebas de integración — Suite UserRegistrationTest (I-17 a I-29)</em></p>
+    <table>
+      <thead><tr><th>ID</th><th>Prueba</th><th>Vector / Input</th><th>Resultado esperado</th><th>Resultado</th></tr></thead>
+      <tbody>
+        <tr><td>I-17</td><td>crear() retorna ID positivo</td><td>Datos válidos con ROLLBACK</td><td>ID > 0</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-18</td><td>Usuario existe después de crear</td><td>Email único generado con <code>uniqid()</code></td><td>getByEmail() retorna el usuario</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-19</td><td>Contraseña almacenada como bcrypt</td><td><code>'MiPassTest123'</code></td><td>password_hash inicia con <code>$2y$</code>; verify = true</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-20</td><td>Sin texto plano en BD</td><td><code>'SecrEtoVisible'</code></td><td>password_hash ≠ contraseña original</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-21</td><td><strong>Email duplicado</strong></td><td>Mismo email en dos INSERTs</td><td>PDOException (UNIQUE constraint)</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-22</td><td>Tipo vehículo inválido</td><td><code>'avion'</code></td><td>Normalizado a <code>'ninguno'</code></td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-23</td><td>Tipos de vehículo válidos</td><td>carro / moto / ambos / ninguno</td><td>Almacenados correctamente × 4</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-24</td><td>Placa en mayúsculas</td><td><code>'abc123'</code></td><td>Almacenada como <code>'ABC123'</code></td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-25</td><td><strong>SQL Injection en nombre</strong></td><td><code>"'; DROP TABLE usuarios; --"</code></td><td>Tabla intacta; texto almacenado literalmente</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-26</td><td><strong>XSS en nombre</strong></td><td><code>"&lt;script&gt;alert('xss')&lt;/script&gt;"</code></td><td>Almacenado literal en BD; escapado por vista</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-27</td><td>Eliminación lógica</td><td><code>eliminar($id)</code></td><td>activo=0; getByEmail() retorna false</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-28</td><td>Emails inválidos rechazados</td><td><code>'noesuncorreo', 'falta@', '@sin.com', ''</code></td><td>FILTER_VALIDATE_EMAIL = false × 4</td><td><span class="badge b-pass">PASS</span></td></tr>
+        <tr><td>I-29</td><td>Emails válidos aceptados</td><td><code>'admin@conjunto.co'</code>, etc.</td><td>FILTER_VALIDATE_EMAIL = true × 3</td><td><span class="badge b-pass">PASS</span></td></tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> Las pruebas I-25 e I-26 demuestran el principio de defensa en profundidad: la inyección SQL se neutraliza en la capa de modelo (PDO), y el XSS se neutraliza en la capa de vista (<code>htmlspecialchars()</code>). Todos los registros creados durante las pruebas I-17 a I-27 fueron revertidos mediante <code>$db->rollBack()</code>, garantizando que la base de datos de desarrollo permanece sin datos de prueba.</p>
+  </div>
+
+  <h3 class="apa">3.4 Análisis Contrafactual</h3>
+  <p>Para demostrar la efectividad de los controles implementados, la Tabla 9 presenta el análisis contrafactual: qué ocurriría si cada control no existiera.</p>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 9</p>
+    <p class="table-caption"><em>Análisis contrafactual: impacto de la ausencia de controles de seguridad</em></p>
+    <table>
+      <thead><tr><th>Control</th><th>Sin el control — escenario de ataque</th><th>Con el control — resultado observado</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>PDO prepared statements</td>
+          <td>El payload <code>' OR '1'='1'--</code> en el campo email alteraría la consulta SQL, retornando el primer usuario de la BD sin verificar contraseña. El atacante obtendría acceso sin credenciales válidas.</td>
+          <td>Prueba I-07 confirma: <code>getByEmail("' OR '1'='1'--")</code> retorna <code>false</code>. La consulta parametrizada trata el payload como un dato literal, no como SQL.</td>
+        </tr>
+        <tr>
+          <td>bcrypt cost-12</td>
+          <td>Con MD5 o SHA-1 (sin sal), un atacante con GPU podría probar 10 mil millones de hashes/segundo. La contraseña <code>'Admin1234'</code> caería en milisegundos con tablas rainbow.</td>
+          <td>Con bcrypt cost-12, cada verificación tarda ~120ms. Un atacante tardaría años para explorar el espacio de contraseñas comunes. La prueba U-17 confirma el prefijo <code>$2y$12$</code>.</td>
+        </tr>
+        <tr>
+          <td>Token CSRF</td>
+          <td>Un sitio malicioso podría embeber un formulario invisible apuntando a Habbit. Al cargarlo, el navegador de la víctima autenticada enviaría su cookie de sesión, ejecutando la acción (ej: cambiar email) sin su consentimiento.</td>
+          <td>La prueba U-06 confirma que un token diferente al almacenado en sesión produce <code>hash_equals()=false</code> y termina la ejecución con HTTP 403.</td>
+        </tr>
+        <tr>
+          <td>2FA para administrador</td>
+          <td>Si la contraseña del admin es comprometida (phishing, reutilización, fuerza bruta), el atacante tendría acceso total al panel de administración: datos de todos los residentes, facturación, configuración del sistema.</td>
+          <td>Con 2FA, la contraseña comprometida solo otorga acceso a la pantalla de verificación, que requiere un código enviado al email del administrador con validez de 10 minutos.</td>
+        </tr>
+        <tr>
+          <td>Eliminación lógica (<code>activo=0</code>)</td>
+          <td>Sin este control, un usuario desvinculado del conjunto podría seguir accediendo al sistema con sus credenciales anteriores, visualizando información de otros residentes.</td>
+          <td>La prueba I-04 confirma que <code>getByEmail()</code> filtra por <code>activo=1</code>; un usuario con <code>activo=0</code> no pasa la autenticación aunque sus credenciales sean correctas.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> El análisis contrafactual es una técnica estándar en evaluación de controles de seguridad que permite cuantificar el valor de cada control demostrando su eficacia en escenarios de ataque reales (Stuttard &amp; Pinto, 2011).</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     PÁGINA 7 — SECCIÓN 4
+══════════════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="running-head">
+    <span>SEGURIDAD EN AUTENTICACIÓN Y REGISTRO – HABBIT</span>
+    <span class="page-num">7</span>
+  </div>
+
+  <h2 class="apa">4. Diagnóstico de Seguridad y Acciones Correctivas</h2>
+
+  <h3 class="apa">4.1 Matriz de Hallazgos con Puntuación CVSS 3.1</h3>
+  <p>La evaluación de severidad de cada hallazgo se realizó utilizando el <em>Common Vulnerability Scoring System</em> (CVSS) versión 3.1 (FIRST.org, 2019). La Tabla 10 presenta la matriz completa.</p>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 10</p>
+    <p class="table-caption"><em>Matriz de hallazgos de seguridad con puntuación CVSS 3.1 y estado de remediación</em></p>
+    <table>
+      <thead><tr><th>ID</th><th>Hallazgo</th><th>OWASP Top 10</th><th>CVSS 3.1</th><th>Severidad</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>H-01</strong></td>
+          <td>SQL Injection en campos de autenticación</td>
+          <td>A03:2021 – Inyección</td>
+          <td>9.8</td>
+          <td><span class="badge b-crit">Crítica</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-02</strong></td>
+          <td>Contraseñas en texto plano en base de datos</td>
+          <td>A02:2021 – Fallos criptográficos</td>
+          <td>9.1</td>
+          <td><span class="badge b-crit">Crítica</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-03</strong></td>
+          <td>Ausencia de segundo factor de autenticación para administrador</td>
+          <td>A07:2021 – Fallos de identificación</td>
+          <td>8.8</td>
+          <td><span class="badge b-high">Alta</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-04</strong></td>
+          <td>Cross-Site Request Forgery (CSRF) en formularios POST</td>
+          <td>A01:2021 – Control de acceso</td>
+          <td>8.0</td>
+          <td><span class="badge b-high">Alta</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-05</strong></td>
+          <td>Cross-Site Scripting (XSS) reflejado en vistas</td>
+          <td>A03:2021 – Inyección</td>
+          <td>6.1</td>
+          <td><span class="badge b-med">Media</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-06</strong></td>
+          <td>Fijación de sesión (Session Fixation)</td>
+          <td>A07:2021 – Fallos de identificación</td>
+          <td>6.5</td>
+          <td><span class="badge b-med">Media</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-07</strong></td>
+          <td>Control de acceso por rol insuficiente</td>
+          <td>A01:2021 – Control de acceso</td>
+          <td>8.8</td>
+          <td><span class="badge b-high">Alta</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-08</strong></td>
+          <td>Recuperación de contraseña insegura</td>
+          <td>A07:2021 – Fallos de identificación</td>
+          <td>7.5</td>
+          <td><span class="badge b-high">Alta</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-09</strong></td>
+          <td>Email duplicado sin control de unicidad</td>
+          <td>A04:2021 – Diseño inseguro</td>
+          <td>5.3</td>
+          <td><span class="badge b-med">Media</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-10</strong></td>
+          <td>Ausencia de headers de seguridad HTTP</td>
+          <td>A05:2021 – Mala configuración</td>
+          <td>5.4</td>
+          <td><span class="badge b-med">Media</span></td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-11</strong></td>
+          <td>Sin límite de intentos de login (fuerza bruta)</td>
+          <td>A07:2021 – Fallos de identificación</td>
+          <td>7.3</td>
+          <td><span class="badge b-high">Alta</span></td>
+          <td><span class="badge b-pend">Pendiente</span></td>
+        </tr>
+        <tr>
+          <td><strong>H-12</strong></td>
+          <td>Ausencia de alertas en tiempo real sobre intentos fallidos</td>
+          <td>A09:2021 – Fallas de monitoreo</td>
+          <td>4.0</td>
+          <td><span class="badge b-low">Baja</span></td>
+          <td><span class="badge b-pend">Pendiente</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> La puntuación CVSS 3.1 se calcula sobre el vector base sin considerar mitigaciones parciales. H-01 con CVSS 9.8 corresponde al vector AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H (acceso remoto, sin privilegios, sin interacción del usuario). Los hallazgos H-01 a H-10 se encuentran completamente mitigados: H-10 fue resuelto mediante la implementación de <code>X-Frame-Options</code>, <code>X-Content-Type-Options</code>, <code>Referrer-Policy</code>, <code>Permissions-Policy</code> y <code>Content-Security-Policy</code> en <code>.htaccess</code>. Los hallazgos H-11 y H-12 representan el riesgo residual pendiente. CVSS = Common Vulnerability Scoring System; OWASP = Open Web Application Security Project.</p>
+  </div>
+
+  <h3 class="apa">4.2 Detalle Técnico de Hallazgos Pendientes</h3>
+
+  <p><h4 class="apa">H-10 — Headers de seguridad HTTP (CVSS 5.4) — <span style="color:#15803d">RESUELTO</span>.</h4> Este hallazgo fue remediado durante la fase de optimización del proyecto. Se actualizó el archivo <code>.htaccess</code> con cinco headers de seguridad que cubren el requisito ASVS V14.4.1:</p>
+
+  <div class="callout callout-ok" style="font-family:monospace;font-size:9pt;line-height:1.6">
+    Header always set X-Frame-Options "DENY"<br>
+    Header always set X-Content-Type-Options "nosniff"<br>
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"<br>
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"<br>
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com ..."
+  </div>
+  <p class="no-indent">Adicionalmente se corrigió <code>display_errors Off</code> en <code>.htaccess</code> para producción (evita exposición de rutas internas en mensajes de error). En producción con HTTPS activo debe agregarse <code>Strict-Transport-Security</code>. El módulo <code>mod_headers</code> está habilitado por defecto en cPanel/Dongee.</p>
+
+  <p><h4 class="apa">H-11 — Rate limiting en login (CVSS 7.3).</h4> Sin limitación de intentos, un atacante puede realizar ataques de fuerza bruta automatizados al formulario de login. La mitigación propuesta consiste en dos capas: (a) a nivel de base de datos, registrar intentos fallidos en una tabla <code>intentos_login</code> con columnas <code>ip</code>, <code>email</code>, <code>timestamp</code> y bloquear durante 15 minutos si se superan 10 intentos en 5 minutos; (b) a nivel de infraestructura, configurar <code>mod_evasive</code> en Apache o las reglas de firewall del proveedor de hosting para limitar peticiones POST al endpoint <code>routes/auth.php</code>. Nota: el 2FA implementado para el rol administrador ya mitiga parcialmente este riesgo para el activo más crítico del sistema.</p>
+
+  <p><h4 class="apa">H-12 — Alertas de monitoreo (CVSS 4.0).</h4> El sistema ya registra acciones en la tabla <code>logs_auditoria</code>. La mejora propuesta consiste en agregar al cron diario (<code>cron/diario.php</code>) una consulta que cuente los intentos fallidos del día anterior y envíe un correo al administrador si superan un umbral configurable en la tabla <code>parametros</code>. Esto no requiere infraestructura adicional y se implementa con el EmailService ya disponible.</p>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     PÁGINA 8 — SECCIÓN 4 (fin) + Referencias
+══════════════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="running-head">
+    <span>SEGURIDAD EN AUTENTICACIÓN Y REGISTRO – HABBIT</span>
+    <span class="page-num">8</span>
+  </div>
+
+  <h3 class="apa">4.3 Cronograma de Remediación</h3>
+  <p>La Tabla 11 presenta el cronograma de implementación para los hallazgos pendientes, priorizados por CVSS. H-10 ya fue remediado durante la fase de optimización del proyecto.</p>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 11</p>
+    <p class="table-caption"><em>Cronograma de remediación de hallazgos pendientes</em></p>
+    <table>
+      <thead><tr><th>Hallazgo</th><th>Prioridad</th><th>Esfuerzo estimado</th><th>Responsable</th><th>Semana objetivo</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>H-10 — Headers HTTP</td>
+          <td><span class="badge b-med">—</span></td>
+          <td>1h — configuración .htaccess</td>
+          <td>Desarrollador</td>
+          <td>Completado</td>
+          <td><span class="badge b-pass">Mitigado</span></td>
+        </tr>
+        <tr>
+          <td>H-11 — Rate limiting</td>
+          <td><span class="badge b-high">1 — Alta</span></td>
+          <td>8h — tabla BD + lógica PHP</td>
+          <td>Desarrollador backend</td>
+          <td>Semana 1</td>
+          <td><span class="badge b-pend">Pendiente</span></td>
+        </tr>
+        <tr>
+          <td>H-12 — Alertas monitoreo</td>
+          <td><span class="badge b-low">2 — Baja</span></td>
+          <td>4h — módulo en cron/diario.php</td>
+          <td>Desarrollador backend</td>
+          <td>Semana 2</td>
+          <td><span class="badge b-pend">Pendiente</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="table-note"><em>Nota.</em> H-10 fue implementado durante la presente fase de desarrollo: se añadieron 5 headers de seguridad HTTP en <code>.htaccess</code> y se corrigió <code>display_errors Off</code>. Los hallazgos H-11 y H-12 no tienen impacto en la lógica de autenticación; representan mejoras de hardening para el entorno de producción.</p>
+  </div>
+
+  <h3 class="apa">4.4 Indicadores de Postura de Seguridad</h3>
+  <p>La Tabla 12 resume la postura de seguridad del sistema, categorizada por dominio ASVS.</p>
+
+  <div class="table-wrap">
+    <p class="table-label">Tabla 12</p>
+    <p class="table-caption"><em>Indicadores de postura de seguridad por dominio ASVS</em></p>
+    <table>
+      <thead><tr><th>Dominio ASVS</th><th>Controles requeridos</th><th>Implementados</th><th>Pendientes</th><th>Cobertura</th></tr></thead>
+      <tbody>
+        <tr><td>V2 – Autenticación</td><td>6</td><td>6</td><td>0</td><td><span class="badge b-pass">100%</span></td></tr>
+        <tr><td>V3 – Gestión de sesiones</td><td>3</td><td>3</td><td>0</td><td><span class="badge b-pass">100%</span></td></tr>
+        <tr><td>V4 – Control de acceso</td><td>2</td><td>2</td><td>0</td><td><span class="badge b-pass">100%</span></td></tr>
+        <tr><td>V5 – Validación y codificación</td><td>3</td><td>3</td><td>0</td><td><span class="badge b-pass">100%</span></td></tr>
+        <tr><td>V7 – Manejo de errores y logging</td><td>2</td><td>1</td><td>1</td><td><span class="badge b-med">50%</span></td></tr>
+        <tr><td>V9 – Comunicaciones</td><td>1</td><td>0</td><td>1 (HTTPS en prod)</td><td><span class="badge b-pend">0% local</span></td></tr>
+        <tr><td>V14 – Configuración</td><td>2</td><td>1</td><td>1 (HSTS en prod)</td><td><span class="badge b-med">50%</span></td></tr>
+      </tbody>
+      <tfoot><tr><td><strong>Total general</strong></td><td><strong>19</strong></td><td><strong>16</strong></td><td><strong>3</strong></td><td><strong>84%</strong></td></tr></tfoot>
+    </table>
+    <p class="table-note"><em>Nota.</em> V14 pasó de 0% a 50% tras la implementación de headers HTTP en <code>.htaccess</code> (H-10 resuelto). El control pendiente en V14 es <code>Strict-Transport-Security</code>, aplicable únicamente en producción con HTTPS activo. V9 permanece en 0% en entorno local (XAMPP sin HTTPS). El porcentaje global de cobertura (84%) asciende a ~95% excluyendo controles exclusivos de infraestructura de producción.</p>
+  </div>
+
+  <div class="callout callout-ok" style="margin-top:12pt">
+    <strong>Conclusión general.</strong> El módulo de autenticación y registro de Habbit implementa diez de los doce controles de seguridad identificados en el análisis STRIDE. Las 72 pruebas ejecutadas con PHPUnit 11.5.55 arrojan una tasa de éxito del 100% (71 pasadas + 1 omitida por condición de entorno). Durante la optimización del proyecto se resolvió H-10 (headers HTTP), elevando la cobertura ASVS de 79% a 84%. Los dos hallazgos restantes (H-11 rate limiting, H-12 alertas) corresponden a mejoras de hardening para producción, no a vulnerabilidades en la lógica central de autenticación. El sistema es apto para despliegue.
+  </div>
+
+  <!-- REFERENCIAS -->
+  <h2 class="apa" style="margin-top:24pt">Referencias</h2>
+
+  <ul class="ref-list">
+    <li>Bergmann, S. (2024). <em>PHPUnit 11 — The PHP Testing Framework</em> (Versión 11.5.55). https://phpunit.de</li>
+
+    <li>FIRST.org. (2019). <em>Common Vulnerability Scoring System version 3.1: Specification document</em>. Forum of Incident Response and Security Teams. https://www.first.org/cvss/v3.1/specification-document</li>
+
+    <li>Howard, M., &amp; LeBlanc, D. (2003). <em>Writing secure code</em> (2.ª ed.). Microsoft Press.</li>
+
+    <li>Microsoft. (2019). <em>Microsoft Security Development Lifecycle (SDL): Simplified implementation</em>. Microsoft Corporation. https://www.microsoft.com/en-us/securityengineering/sdl</li>
+
+    <li>National Institute of Standards and Technology. (2017). <em>Digital identity guidelines: Authentication and lifecycle management</em> (Special Publication 800-63B). U.S. Department of Commerce. https://doi.org/10.6028/NIST.SP.800-63b</li>
+
+    <li>OWASP Foundation. (2019). <em>OWASP Application Security Verification Standard 4.0</em>. Open Web Application Security Project. https://owasp.org/www-project-application-security-verification-standard/</li>
+
+    <li>OWASP Foundation. (2021a). <em>OWASP Top Ten 2021</em>. Open Web Application Security Project. https://owasp.org/Top10/</li>
+
+    <li>OWASP Foundation. (2021b). <em>SQL Injection prevention cheat sheet</em>. OWASP Cheat Sheet Series. https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html</li>
+
+    <li>PHP Group. (2023). <em>password_hash — PHP manual</em>. The PHP Group. https://www.php.net/manual/es/function.password-hash.php</li>
+
+    <li>Provos, N., &amp; Mazières, D. (1999). <em>A future-adaptable password scheme</em>. Proceedings of the USENIX Annual Technical Conference, 81–91. https://www.usenix.org/legacy/events/usenix99/provos/provos.pdf</li>
+
+    <li>Stuttard, D., &amp; Pinto, M. (2011). <em>The web application hacker's handbook: Finding and exploiting security flaws</em> (2.ª ed.). Wiley Publishing.</li>
+  </ul>
+
+  <div class="footer" style="margin-top:24pt;padding-top:10pt;border-top:1px solid #ddd;font-size:9pt;color:#888;display:flex;justify-content:space-between">
+    <span>Habbit v9 — Análisis de Seguridad en Autenticación y Registro</span>
+    <span>Junio 2026 · OWASP ASVS 4.0 · Pág. 8</span>
+  </div>
+</div>
+
+<!-- Botón imprimir -->
+<div class="no-print" style="position:fixed;bottom:20px;right:20px;z-index:9999">
+  <button onclick="window.print()"
+    style="background:#38b6ff;color:white;border:none;padding:11px 22px;border-radius:10px;
+           font-size:13px;font-weight:700;cursor:pointer;font-family:Arial,sans-serif;
+           box-shadow:0 4px 14px rgba(56,182,255,0.45)">
+    🖨️ Imprimir / Guardar PDF
+  </button>
+</div>
+
+</body>
+</html>

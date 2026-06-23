@@ -197,6 +197,21 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     background: #38b6ff;
 }
 
+/* ── Marca de agua ── */
+#habbit-watermark {
+    background: #f8fafc;
+}
+#habbit-watermark span {
+    color: #94a3b8;
+}
+html.dark #habbit-watermark {
+    background: var(--bg-page);
+    border-top: 1px solid var(--border);
+}
+html.dark #habbit-watermark span {
+    color: var(--text-3);
+}
+
 /* ── Transición suave al cambiar tema ── */
 html.dark *,
 html.transitioning * {

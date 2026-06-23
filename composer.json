@@ -2,5 +2,8 @@
     "require": {
         "phpmailer/phpmailer": "^7.1",
         "smalot/pdfparser": "^2.12"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11"
     }
 }

@@ -18,11 +18,15 @@ DirectoryIndex index.php
     RewriteRule ^ index.php [L]
 </IfModule>
 
-# Cabeceras de seguridad
+# Cabeceras de seguridad HTTP (OWASP ASVS V14.4)
 <IfModule mod_headers.c>
-    Header always set X-Frame-Options        "SAMEORIGIN"
+    Header always set X-Frame-Options        "DENY"
     Header always set X-Content-Type-Options "nosniff"
     Header always set Referrer-Policy        "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy     "camera=(), microphone=(), geolocation=()"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; frame-ancestors 'none'"
+    # En producción con HTTPS agregar:
+    # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 </IfModule>
 
 # Limites PHP
@@ -30,5 +34,6 @@ DirectoryIndex index.php
     php_value upload_max_filesize 5M
     php_value post_max_size       6M
     php_value max_execution_time  30
-    php_flag  display_errors      On
+    php_flag  display_errors      Off
+    php_flag  log_errors          On
 </IfModule>

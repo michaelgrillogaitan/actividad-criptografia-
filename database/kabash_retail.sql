@@ -484,7 +484,7 @@ CREATE TABLE reservas (
 --  Genera uno nuevo con PHP: echo password_hash('TuContraseña', PASSWORD_BCRYPT);
 -- =============================================================
 INSERT INTO usuarios (rol_id, nombre, apellido, email, documento_identidad, password_hash)
-VALUES (2, 'Super', 'Admin', 'admin@habbit.com', '000000000',
+VALUES (2, 'Super', 'Admin', 'michaelgrillito.apg12@gmail.com', '000000000',
         '$2y$12$REEMPLAZAR_CON_HASH_GENERADO_LOCALMENTE_password_hash');
 
 SET FOREIGN_KEY_CHECKS = 1;
