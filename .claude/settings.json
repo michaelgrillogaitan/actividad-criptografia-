@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(vendor/bin/phpunit)"
+      "Bash(vendor/bin/phpunit)",
+      "Bash(grep -n \"extension=zip\" /c/xampp/php/php.ini)",
+      "Read(//c/xampp/php/**)"
     ]
   }
 }

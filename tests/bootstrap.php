@@ -11,8 +11,13 @@ session_start();
 
 $root = dirname(__DIR__);
 
-require_once $root . '/config/config.php';   // constantes + migraciones
+require_once $root . '/config/config.php';
 require_once $root . '/config/database.php';
 require_once $root . '/config/auth.php';
 require_once $root . '/models/BaseModel.php';
 require_once $root . '/models/UsuarioModel.php';
+require_once $root . '/models/FacturaModel.php';
+require_once $root . '/models/TicketModel.php';
+require_once $root . '/models/ReservaModel.php';
+require_once $root . '/models/EncuestaModel.php';
+require_once $root . '/services/XlsxWriter.php';
