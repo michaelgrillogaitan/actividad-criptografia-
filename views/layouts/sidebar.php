@@ -14,7 +14,7 @@ $menus = [
     ],
     'administrador' => [
         ['icon' => 'fa-house',               'label' => 'Inicio',              'href' => $base . 'administrador/dashboard.php'],
-        ['icon' => 'fa-user-group',          'label' => 'Residentes',          'href' => $base . 'administrador/usuarios.php'],
+        ['icon' => 'fa-user-group',          'label' => 'Usuarios',            'href' => $base . 'administrador/usuarios.php'],
         ['icon' => 'fa-building',            'label' => 'Apartamentos',        'href' => $base . 'administrador/apartamentos.php'],
         ['icon' => 'fa-id-badge',            'label' => 'Parqueaderos',        'href' => $base . 'administrador/parqueaderos.php'],
         ['icon' => 'fa-credit-card',         'label' => 'Cartera y Financiero','href' => $base . 'administrador/facturas.php'],
@@ -32,9 +32,11 @@ $menus = [
         ['icon' => 'fa-file-export', 'label' => 'Exportar', 'href' => $base . 'contador/exportar.php'],
     ],
     'celador' => [
-        ['icon' => 'fa-house',       'label' => 'Inicio',          'href' => $base . 'celador/dashboard.php'],
-        ['icon' => 'fa-circle-plus', 'label' => 'Nueva Solicitud', 'href' => $base . 'celador/crear_ticket.php'],
-        ['icon' => 'fa-list-check',  'label' => 'Mis Solicitudes', 'href' => $base . 'celador/mis_tickets.php'],
+        ['icon' => 'fa-house',          'label' => 'Inicio',           'href' => $base . 'celador/dashboard.php'],
+        ['icon' => 'fa-circle-plus',    'label' => 'Nueva Solicitud',  'href' => $base . 'celador/crear_ticket.php'],
+        ['icon' => 'fa-list-check',     'label' => 'Mis Solicitudes',  'href' => $base . 'celador/mis_tickets.php'],
+        ['icon' => 'fa-building',       'label' => 'Mapa de Torres',   'href' => $base . 'administrador/apartamentos.php'],
+        ['icon' => 'fa-square-parking', 'label' => 'Parqueaderos',     'href' => $base . 'administrador/parqueaderos.php'],
     ],
     'convivencia' => [
         ['icon' => 'fa-house',     'label' => 'Inicio',                'href' => $base . 'convivencia/dashboard.php'],

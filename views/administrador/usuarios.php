@@ -164,8 +164,18 @@ $pageTitle = 'Usuarios – Habbit';
                                     <input type="hidden" name="id"     value="<?= $u['id'] ?>">
                                     <?= Auth::campoCsrf() ?>
                                     <button type="submit"
-                                            class="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition" title="Desactivar">
+                                            class="p-1.5 rounded-lg text-slate-400 hover:text-amber-500 hover:bg-amber-50 transition" title="Desactivar">
                                         <i class="fa-solid fa-ban"></i>
+                                    </button>
+                                </form>
+                                <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php"
+                                      onsubmit="return confirm('⚠️ ¿Eliminar permanentemente a <?= htmlspecialchars(addslashes($u['nombre'] . ' ' . $u['apellido'])) ?>?\n\nEsta acción no se puede deshacer.\nSolo es posible si el usuario no tiene facturas, tickets ni historial.')">
+                                    <input type="hidden" name="action" value="eliminar_definitivo">
+                                    <input type="hidden" name="id"     value="<?= $u['id'] ?>">
+                                    <?= Auth::campoCsrf() ?>
+                                    <button type="submit"
+                                            class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition" title="Eliminar permanentemente">
+                                        <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </form>
                                 <?php endif; ?>

@@ -42,12 +42,14 @@ $pageTitle = 'Auditoría – Habbit';
                     <?php
                     $esSistema    = empty($l['id_admin']);
                     $esCobro      = $l['accion'] === 'cobro_masivo';
-                    $extraJson    = $esCobro && !empty($l['datos_json'])
+                    $esGenAuto    = $l['accion'] === 'generar_automatico';
+                    $esFactura    = $l['accion'] === 'crear_factura';
+                    $extraJson    = ($esCobro || $esGenAuto || $esFactura) && !empty($l['datos_json'])
                                     ? json_decode($l['datos_json'], true)
                                     : [];
                     $accionColor  = match(true) {
                         $esCobro                                  => 'bg-purple-100 text-purple-700',
-                        str_contains($l['accion'], 'automatico')  => 'bg-indigo-100 text-indigo-700',
+                        $esGenAuto                                => 'bg-indigo-100 text-indigo-700',
                         str_contains($l['accion'], 'crear')       => 'bg-blue-100 text-blue-700',
                         str_contains($l['accion'], 'eliminar'),
                         str_contains($l['accion'], 'desactivar')  => 'bg-red-100 text-red-700',
@@ -85,6 +87,24 @@ $pageTitle = 'Auditoría – Habbit';
                                     <?php endif; ?>
                                 </p>
                                 <?php endif; ?>
+                            <?php elseif ($esGenAuto): ?>
+                                <p class="font-medium text-indigo-700">Generación automática</p>
+                                <p class="text-slate-400 mt-0.5">
+                                    <?php
+                                        $partes = [];
+                                        if (!empty($extraJson['admin']))   $partes[] = $extraJson['admin'] . ' adm.';
+                                        if (!empty($extraJson['parqueo'])) $partes[] = $extraJson['parqueo'] . ' parq.';
+                                        echo implode(' · ', $partes);
+                                    ?>
+                                    <?php if (!empty($extraJson['periodo'])): ?>
+                                    · <?= date('M Y', strtotime($extraJson['periodo'])) ?>
+                                    <?php endif; ?>
+                                </p>
+                            <?php elseif ($esFactura): ?>
+                                <p class="font-medium text-blue-700"><?= htmlspecialchars($l['tabla_afectada'] ?? '—') ?></p>
+                                <?php if (!empty($extraJson['periodo'])): ?>
+                                <p class="text-slate-400 mt-0.5"><?= date('M Y', strtotime($extraJson['periodo'] . '-01')) ?></p>
+                                <?php endif; ?>
                             <?php else: ?>
                                 <span class="text-slate-400"><?= htmlspecialchars($l['tabla_afectada'] ?? '—') ?></span>
                             <?php endif; ?>
@@ -103,6 +123,9 @@ $pageTitle = 'Auditoría – Habbit';
                             <?php if ($esCobro && $l['monto_nuevo'] !== null): ?>
                                 <span class="font-semibold text-dark">$<?= number_format($l['monto_nuevo'], 0, ',', '.') ?></span>
                                 <span class="text-slate-400"> c/u</span>
+                            <?php elseif ($esGenAuto && $l['monto_nuevo'] !== null): ?>
+                                <span class="font-semibold text-indigo-700"><?= (int)$l['monto_nuevo'] ?></span>
+                                <span class="text-slate-400"> factura(s)</span>
                             <?php elseif ($l['monto_nuevo'] !== null): ?>
                                 <span class="font-medium text-dark">
                                     <?= $esSistema

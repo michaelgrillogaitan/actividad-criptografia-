@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../models/UsuarioModel.php';
 require_once __DIR__ . '/../../models/AuditoriaModel.php';
 
 Auth::requerir('administrador');
+session_write_close();
 
 $fm        = new FacturaModel();
 $fm->actualizarMora();
@@ -54,6 +55,16 @@ if ($autoAdmin + $autoParqueo > 0 && empty($_SESSION['success'])) {
     $cartera   = $fm->getEstadisticasCartera();
     $recaudado = $fm->getRecaudadoMes();
     $moraTotal = $fm->getMoraTotal();
+
+    $auditoria->registrar(
+        $_SESSION['usuario_id'],
+        'generar_automatico',
+        'facturas',
+        null,
+        null,
+        (float)($autoAdmin + $autoParqueo),
+        ['admin' => $autoAdmin, 'parqueo' => $autoParqueo, 'periodo' => date('Y-m-01')]
+    );
 }
 
 // Datos para formularios
@@ -732,16 +743,21 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
         <input type="hidden" name="action" value="actualizar_config_financiera">
         <?= Auth::campoCsrf() ?>
         <div class="p-6 space-y-5">
-            <!-- Días para pagar -->
+            <!-- Días para entrar en mora (fecha límite) -->
             <div class="pb-4 border-b border-slate-100">
                 <label for="pDiasPago" class="block text-xs font-semibold text-slate-600 mb-2">
-                    <i class="fa-solid fa-calendar-days text-primary mr-1"></i>Días para pagar la factura
+                    <i class="fa-solid fa-calendar-days text-primary mr-1"></i>Días para entrar en mora (fecha límite de las facturas)
                 </label>
                 <div class="flex gap-2 items-center">
                     <input id="pDiasPago" type="number" name="parametros[dias_pago]" value="<?= $diasPago ?>" min="1" max="365" required
                            class="w-28 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <span class="text-sm text-slate-400">días · actual: <strong><?= $diasPago ?> días</strong></span>
                 </div>
+                <p class="text-xs text-slate-400 mt-1">
+                    <i class="fa-solid fa-circle-info mr-1"></i>
+                    Las facturas generadas automáticamente vencen <strong><?= $diasPago ?> día(s)</strong> después de su fecha de creación.
+                    Pasada esa fecha, la factura entra en mora.
+                </p>
             </div>
             <!-- Descuento puntual -->
             <div class="pb-4 border-b border-slate-100">

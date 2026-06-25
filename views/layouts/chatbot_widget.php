@@ -115,21 +115,42 @@ $chatbotApiUrl = BASE_URL . 'routes/chatbot.php';
 
     let isOpen = false;
 
+    const msgInicial = `<div class="flex gap-2">
+        <div class="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="fa-solid fa-robot text-primary text-xs"></i>
+        </div>
+        <div class="bg-slate-100 rounded-2xl rounded-tl-none px-4 py-2.5 max-w-[80%]">
+            <p class="text-slate-700 text-sm leading-relaxed">
+                Hola, soy el asistente de convivencia. Puedo responder preguntas
+                basadas en el <strong>Manual de Convivencia</strong> del conjunto.
+                ¿En qué te puedo ayudar?
+            </p>
+        </div>
+    </div>`;
+
     // ── Abrir / cerrar ────────────────────────────────────────────────────────
+    function openPanel() {
+        isOpen = true;
+        panel.classList.remove('translate-y-4', 'opacity-0', 'pointer-events-none');
+        toggleIcon.className = 'fa-solid fa-xmark text-xl';
+        input.focus();
+    }
+
+    function closePanel() {
+        isOpen = false;
+        panel.classList.add('translate-y-4', 'opacity-0', 'pointer-events-none');
+        toggleIcon.className = 'fa-solid fa-robot text-xl';
+        // Limpiar historial en servidor y resetear UI
+        fetch(CHATBOT_API + '?action=limpiar').catch(() => {});
+        messages.innerHTML = msgInicial;
+    }
+
     function togglePanel() {
-        isOpen = !isOpen;
-        if (isOpen) {
-            panel.classList.remove('translate-y-4', 'opacity-0', 'pointer-events-none');
-            toggleIcon.className = 'fa-solid fa-xmark text-xl';
-            input.focus();
-        } else {
-            panel.classList.add('translate-y-4', 'opacity-0', 'pointer-events-none');
-            toggleIcon.className = 'fa-solid fa-robot text-xl';
-        }
+        isOpen ? closePanel() : openPanel();
     }
 
     toggleBtn.addEventListener('click', togglePanel);
-    closeBtn.addEventListener('click', togglePanel);
+    closeBtn.addEventListener('click', closePanel);
 
     // ── Renderizar mensaje ────────────────────────────────────────────────────
     function appendMessage(text, sender) {

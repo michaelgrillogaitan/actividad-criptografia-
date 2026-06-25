@@ -3,7 +3,11 @@
     "allow": [
       "Bash(vendor/bin/phpunit)",
       "Bash(grep -n \"extension=zip\" /c/xampp/php/php.ini)",
-      "Read(//c/xampp/php/**)"
+      "Read(//c/xampp/php/**)",
+      "WebFetch(domain:www.dongee.com)",
+      "Bash(vendor/bin/phpunit --testsuite System --colors=never --verbose)",
+      "Bash(vendor/bin/phpunit --testsuite System --colors=never -v)",
+      "Bash(vendor/bin/phpunit --testsuite System --colors=never --display-skipped)"
     ]
   }
 }

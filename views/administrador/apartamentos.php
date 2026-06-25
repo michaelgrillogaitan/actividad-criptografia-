@@ -3,7 +3,8 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
 
-Auth::requerir('administrador');
+Auth::requerir(['administrador', 'celador']);
+$esCelador = $_SESSION['usuario_rol'] === 'celador';
 
 class ApartamentoModel extends BaseModel {
     public function getTorresConApartamentos(): array {
@@ -142,7 +143,7 @@ class ApartamentoModel extends BaseModel {
 
 $am = new ApartamentoModel();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$esCelador) {
     $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
     if ($action === 'editar_torre') {
         $am->editarTorre(
@@ -210,11 +211,28 @@ $pageTitle = 'Apartamentos – Habbit';
             <h1 class="text-2xl font-bold text-dark">Torres y Apartamentos</h1>
             <p class="text-slate-500">Mapa físico del conjunto residencial.</p>
         </div>
+        <?php if (!$esCelador): ?>
         <button onclick="toggleModal('modalTorre'); actualizarPreviewTorre()"
                 class="border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
             <i class="fa-solid fa-building-circle-arrow-right"></i> Nueva torre
         </button>
+        <?php endif; ?>
     </div>
+
+    <?php if ($esCelador): ?>
+    <!-- Buscador celador -->
+    <div class="mb-6 relative">
+        <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="text" id="buscadorTorres"
+                   placeholder="Buscar por torre, apartamento o nombre del titular..."
+                   autocomplete="off"
+                   class="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white shadow-sm">
+        </div>
+        <div id="buscadorTorresResultados"
+             class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 z-30 max-h-80 overflow-y-auto"></div>
+    </div>
+    <?php endif; ?>
 
     <!-- Tarjetas de torres -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -233,10 +251,12 @@ $pageTitle = 'Apartamentos – Habbit';
             </div>
         </button>
         <div class="flex items-center gap-2 flex-shrink-0">
+            <?php if (!$esCelador): ?>
             <button onclick="abrirEditarTorre(<?= $torre['id'] ?>, '<?= htmlspecialchars(addslashes($torre['nombre'])) ?>', <?= $torre['pisos'] ?>)"
                     class="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition" title="Editar torre">
                 <i class="fa-solid fa-pen-to-square"></i>
             </button>
+            <?php endif; ?>
             <span class="bg-primary/10 text-primary text-sm font-bold px-3 py-1.5 rounded-full">
                 <?= count($torre['apartamentos']) ?>
             </span>
@@ -678,6 +698,54 @@ document.addEventListener('DOMContentLoaded', actualizarPreviewTorre);
 document.addEventListener('click', e => {
     if (e.target.id === 'modalDetalle') e.target.classList.add('hidden');
 });
+
+// ── Buscador celador (Torres) ─────────────────────────────────────────────
+(function () {
+    const inp = document.getElementById('buscadorTorres');
+    const box = document.getElementById('buscadorTorresResultados');
+    if (!inp || !box) return;
+
+    inp.addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        if (!q) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+
+        const hits = [];
+        for (const [id, a] of Object.entries(aptoData)) {
+            const nombre = (a.titular?.nombre ?? '').toLowerCase();
+            const torre  = (a.torre  ?? '').toLowerCase();
+            const num    = (a.numero ?? '').toLowerCase();
+            if (torre.includes(q) || num.includes(q) || nombre.includes(q)) {
+                hits.push({id, ...a});
+                if (hits.length >= 12) break;
+            }
+        }
+
+        if (!hits.length) {
+            box.innerHTML = '<p class="text-sm text-slate-400 text-center py-5">Sin resultados</p>';
+        } else {
+            box.innerHTML = hits.map(a => {
+                const titNombre = a.titular ? escHtml(a.titular.nombre) : '<span class="text-slate-400">Sin titular</span>';
+                const placa = a.titular?.placa ? `<span class="text-[10px] font-mono bg-slate-100 px-1.5 py-0.5 rounded-full ml-1">${escHtml(a.titular.placa)}</span>` : '';
+                return `
+                <button onclick="abrirDetalle(${a.id}); document.getElementById('buscadorTorresResultados').classList.add('hidden')"
+                        class="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-slate-50 border-b border-slate-50 last:border-0 transition">
+                    <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-door-open text-primary text-xs"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold text-dark leading-tight">${escHtml(a.torre)} – Apto ${escHtml(a.numero)}</p>
+                        <p class="text-xs text-slate-500 truncate">${titNombre}${placa}</p>
+                    </div>
+                </button>`;
+            }).join('');
+        }
+        box.classList.remove('hidden');
+    });
+
+    document.addEventListener('click', e => {
+        if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.add('hidden');
+    });
+})();
 </script>
 
 </div></body></html>

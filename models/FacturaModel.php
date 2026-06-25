@@ -3,6 +3,8 @@ require_once __DIR__ . '/BaseModel.php';
 
 class FacturaModel extends BaseModel {
 
+    private static array $paramCache = [];
+
     // Devuelve todas las facturas de un usuario con su estado semáforo
     public function getByUsuario(int $usuarioId, bool $soloActivas = true): array {
         $sql = "SELECT f.*, cc.nombre AS concepto, cc.tipo,
@@ -283,6 +285,11 @@ class FacturaModel extends BaseModel {
         return (int) $this->db->lastInsertId();
     }
 
+    public function getConceptoNombreById(int $id): string {
+        $row = $this->query("SELECT nombre FROM conceptos_cobro WHERE id = ?", [$id])->fetch();
+        return $row ? (string) $row['nombre'] : '';
+    }
+
     public function getConceptosFacturables(): array {
         return $this->query(
             "SELECT id, nombre, tipo, valor_defecto FROM conceptos_cobro
@@ -359,8 +366,18 @@ class FacturaModel extends BaseModel {
     }
 
     public function getParametro(string $clave): float {
+        if (isset(self::$paramCache[$clave])) return self::$paramCache[$clave];
+        $apcKey = 'habbit_param_' . $clave;
+        if (function_exists('apcu_fetch')) {
+            $found = false;
+            $val   = apcu_fetch($apcKey, $found);
+            if ($found) { self::$paramCache[$clave] = $val; return $val; }
+        }
         $row = $this->query("SELECT valor FROM parametros WHERE clave = ?", [$clave])->fetch();
-        return $row ? (float) $row['valor'] : 0.0;
+        $val = $row ? (float) $row['valor'] : 0.0;
+        self::$paramCache[$clave] = $val;
+        if (function_exists('apcu_store')) apcu_store($apcKey, $val, 300);
+        return $val;
     }
 
     // Descuento por pago puntual: devuelve el monto a descontar si la factura aún está dentro del plazo.
@@ -383,6 +400,8 @@ class FacturaModel extends BaseModel {
              ON DUPLICATE KEY UPDATE valor = VALUES(valor)",
             [$clave, $valor]
         );
+        unset(self::$paramCache[$clave]);
+        if (function_exists('apcu_delete')) apcu_delete('habbit_param_' . $clave);
     }
 
     public function agregarConceptoMulta(string $nombre, ?float $valorDefecto = null): int {

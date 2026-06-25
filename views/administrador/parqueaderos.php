@@ -3,7 +3,8 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/ParqueaderoModel.php';
 
-Auth::requerir('administrador');
+Auth::requerir(['administrador', 'celador']);
+$esCelador = $_SESSION['usuario_rol'] === 'celador';
 
 $pm             = new ParqueaderoModel();
 $zonas          = $pm->getZonasConParqueaderos();
@@ -51,10 +52,12 @@ $pageTitle = 'Parqueaderos – Habbit';
             <h1 class="text-2xl font-bold text-dark">Parqueaderos</h1>
             <p class="text-slate-500">Gestión de zonas, asignaciones y sorteo.</p>
         </div>
+        <?php if (!$esCelador): ?>
         <button onclick="toggleModal('modalNuevaZona')"
                 class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
             <i class="fa-solid fa-square-parking"></i> Nueva zona
         </button>
+        <?php endif; ?>
     </div>
 
     <!-- Alertas -->
@@ -189,7 +192,23 @@ $pageTitle = 'Parqueaderos – Habbit';
 
     </div>
 
+    <?php if ($esCelador): ?>
+    <!-- Buscador celador -->
+    <div class="mb-6 relative">
+        <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="text" id="buscadorParqueaderos"
+                   placeholder="Buscar por placa o número de parqueadero..."
+                   autocomplete="off"
+                   class="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white shadow-sm">
+        </div>
+        <div id="buscadorParqResultados"
+             class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 z-30 max-h-80 overflow-y-auto"></div>
+    </div>
+    <?php endif; ?>
+
     <!-- Panel de sorteo -->
+    <?php if (!$esCelador): ?>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
         <?php foreach (['carro' => ['label'=>'Carros','icon'=>'fa-car','color'=>'blue'], 'moto' => ['label'=>'Motos','icon'=>'fa-motorcycle','color'=>'indigo']] as $tipo => $cfg):
             $s = $stats[$tipo];
@@ -236,6 +255,7 @@ $pageTitle = 'Parqueaderos – Habbit';
         </div>
         <?php endforeach; ?>
     </div>
+    <?php endif; ?>
 
     <!-- Mapa de zonas -->
     <?php if (empty($zonas)): ?>
@@ -264,9 +284,17 @@ $pageTitle = 'Parqueaderos – Habbit';
                     <p class="font-bold text-dark truncate"><?= htmlspecialchars($z['nombre']) ?></p>
                     <p class="text-xs text-slate-400"><?= $esCarro ? 'Carros' : 'Motos' ?> · <?= $ocupados ?>/<?= count($z['parqueaderos']) ?> ocupados</p>
                 </div>
-                <span class="bg-primary/10 text-primary text-sm font-bold px-3 py-1.5 rounded-full flex-shrink-0">
-                    <?= count($z['parqueaderos']) ?>
-                </span>
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <?php if (!$esCelador): ?>
+                    <button onclick="event.stopPropagation(); abrirEditarZona(<?= $z['id'] ?>, '<?= htmlspecialchars(addslashes($z['nombre'])) ?>', '<?= $z['tipo'] ?>', <?= count($z['parqueaderos']) ?>, <?= $ocupados ?>)"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition" title="Editar zona">
+                        <i class="fa-solid fa-pen-to-square text-sm"></i>
+                    </button>
+                    <?php endif; ?>
+                    <span class="bg-primary/10 text-primary text-sm font-bold px-3 py-1.5 rounded-full">
+                        <?= count($z['parqueaderos']) ?>
+                    </span>
+                </div>
             </div>
             <!-- Mini-mapa rápido -->
             <div class="flex flex-wrap gap-1">
@@ -335,6 +363,56 @@ $pageTitle = 'Parqueaderos – Habbit';
     </div>
 </div>
 
+<!-- ─── Modal Editar Zona ─────────────────────────────────────────── -->
+<div id="modalEditarZona" class="modal-back fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <div class="flex items-center justify-between mb-5">
+            <h3 class="font-bold text-dark">Editar zona de parqueadero</h3>
+            <button onclick="toggleModal('modalEditarZona')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="space-y-4">
+            <input type="hidden" name="action"  value="editar_zona">
+            <input type="hidden" name="zona_id" id="editZonaId">
+            <?= Auth::campoCsrf() ?>
+            <div>
+                <label for="editZonaNombre" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre de la zona *</label>
+                <input type="text" id="editZonaNombre" name="nombre" required placeholder="Ej: Zona A, Sótano 1"
+                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            </div>
+            <div>
+                <p class="block text-sm font-medium text-slate-700 mb-1.5">Tipo *</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="flex items-center gap-2 border border-slate-200 rounded-xl px-4 py-3 cursor-pointer hover:border-blue-400 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                        <input type="radio" name="tipo" value="carro" id="editTipoCarro" class="accent-blue-500">
+                        <span class="text-sm font-medium"><i class="fa-solid fa-car text-blue-500 mr-1.5"></i>Carros</span>
+                    </label>
+                    <label class="flex items-center gap-2 border border-slate-200 rounded-xl px-4 py-3 cursor-pointer hover:border-indigo-400 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
+                        <input type="radio" name="tipo" value="moto" id="editTipoMoto" class="accent-indigo-500">
+                        <span class="text-sm font-medium"><i class="fa-solid fa-motorcycle text-indigo-500 mr-1.5"></i>Motos</span>
+                    </label>
+                </div>
+            </div>
+            <div>
+                <label for="editZonaTotal" class="block text-sm font-medium text-slate-700 mb-1.5">
+                    Total de parqueaderos
+                </label>
+                <input type="number" id="editZonaTotal" name="nuevo_total" min="0"
+                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <p id="editZonaInfoAsignados" class="text-xs text-slate-400 mt-1"></p>
+                <p class="text-xs text-amber-600 mt-0.5"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Solo se eliminan puestos libres; los asignados no se tocan.</p>
+            </div>
+            <div class="flex gap-3">
+                <button type="button" onclick="toggleModal('modalEditarZona')"
+                        class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm">Cancelar</button>
+                <button type="submit"
+                        class="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-500 transition">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- ─── Modal Mapa de Zona ────────────────────────────────────────── -->
 <div id="modalZona" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto">
@@ -395,11 +473,12 @@ $pageTitle = 'Parqueaderos – Habbit';
 </div>
 
 <script>
-const zonasData       = <?= json_encode($zonasJS, JSON_UNESCAPED_UNICODE) ?>;
+const zonasData        = <?= json_encode($zonasJS, JSON_UNESCAPED_UNICODE) ?>;
 const titularesPorTipo = {
     carro: <?= json_encode($titularesCarro, JSON_UNESCAPED_UNICODE) ?>,
     moto:  <?= json_encode($titularesMoto,  JSON_UNESCAPED_UNICODE) ?>,
 };
+const esCelador = <?= $esCelador ? 'true' : 'false' ?>;
 
 let zonaActual = null;
 let spotSeleccionado = null;
@@ -530,28 +609,45 @@ function seleccionarSpot(spot, el) {
                 </form>
             </div>`;
     } else {
-        // Libre → mostrar formulario de asignación
-        const tipo = zonasData[zonaActual].tipo;
+        // Libre
         titulo.textContent = `Parqueadero #${spot.numero} — Libre`;
-        const titulares = titularesPorTipo[tipo] ?? [];
-        const opts = titulares.length
-            ? titulares.map(t => `<option value="${t.id}">${escHtml(t.nombre + ' ' + t.apellido)}</option>`).join('')
-            : '<option value="">Sin titulares con vehículo de este tipo</option>';
-        contenido.innerHTML = `
-            <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="flex gap-2">
-                <input type="hidden" name="action"         value="asignar">
-                <input type="hidden" name="parqueadero_id" value="${spot.id}">
-                <input type="hidden" name="_csrf"          value="${document.querySelector('meta[name=csrf-token]').content}">
-                <select name="usuario_id" required class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                    <option value="">— Selecciona titular —</option>
-                    ${opts}
-                </select>
-                <button type="submit"
-                        class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
-                    <i class="fa-solid fa-user-plus mr-1"></i> Asignar
-                </button>
-            </form>`;
+        if (esCelador) {
+            contenido.innerHTML = '<p class="text-sm text-slate-400 text-center py-2">Parqueadero disponible</p>';
+        } else {
+            const tipo = zonasData[zonaActual].tipo;
+            const titulares = titularesPorTipo[tipo] ?? [];
+            const opts = titulares.length
+                ? titulares.map(t => `<option value="${t.id}">${escHtml(t.nombre + ' ' + t.apellido)}</option>`).join('')
+                : '<option value="">Sin titulares con vehículo de este tipo</option>';
+            contenido.innerHTML = `
+                <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="flex gap-2">
+                    <input type="hidden" name="action"         value="asignar">
+                    <input type="hidden" name="parqueadero_id" value="${spot.id}">
+                    <input type="hidden" name="_csrf"          value="${document.querySelector('meta[name=csrf-token]').content}">
+                    <select name="usuario_id" required class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        <option value="">— Selecciona titular —</option>
+                        ${opts}
+                    </select>
+                    <button type="submit"
+                            class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
+                        <i class="fa-solid fa-user-plus mr-1"></i> Asignar
+                    </button>
+                </form>`;
+        }
     }
+}
+
+function abrirEditarZona(id, nombre, tipo, total, ocupados) {
+    document.getElementById('editZonaId').value     = id;
+    document.getElementById('editZonaNombre').value  = nombre;
+    document.getElementById('editTipoCarro').checked = tipo === 'carro';
+    document.getElementById('editTipoMoto').checked  = tipo === 'moto';
+    const inp = document.getElementById('editZonaTotal');
+    inp.value = total;
+    inp.min   = ocupados;
+    document.getElementById('editZonaInfoAsignados').textContent =
+        `Actual: ${total} puestos · ${ocupados} asignados · ${total - ocupados} libres`;
+    toggleModal('modalEditarZona');
 }
 
 function prevZona(input) {
@@ -572,6 +668,69 @@ document.getElementById('modalNuevaZona')?.addEventListener('click', function(e)
 document.getElementById('modalZona')?.addEventListener('click', function(e) {
     if (e.target === this) cerrarModalZona();
 });
+
+// ── Buscador celador (Parqueaderos) ───────────────────────────────────────
+(function () {
+    const inp = document.getElementById('buscadorParqueaderos');
+    const box = document.getElementById('buscadorParqResultados');
+    if (!inp || !box) return;
+
+    inp.addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        if (!q) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+
+        const hits = [];
+        for (const [zonaId, z] of Object.entries(zonasData)) {
+            const esCarro = z.tipo === 'carro';
+            for (const spot of z.spots) {
+                const num   = (spot.numero ?? '').toLowerCase();
+                const placa = (spot.placa  ?? '').toLowerCase();
+                if (num.includes(q) || placa.includes(q)) {
+                    hits.push({zonaId, zonaNombre: z.nombre, tipo: z.tipo, esCarro, ...spot});
+                    if (hits.length >= 12) break;
+                }
+            }
+            if (hits.length >= 12) break;
+        }
+
+        if (!hits.length) {
+            box.innerHTML = '<p class="text-sm text-slate-400 text-center py-5">Sin resultados</p>';
+        } else {
+            box.innerHTML = hits.map(h => {
+                const ocupado   = !!h.asignacion_id;
+                const titular   = ocupado ? escHtml((h.nombre ?? '') + ' ' + (h.apellido ?? '')).trim() : 'Libre';
+                const placaBadge = h.placa
+                    ? `<span class="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">${escHtml(h.placa)}</span>`
+                    : '';
+                const iconColor = h.esCarro ? 'text-blue-500' : 'text-indigo-500';
+                const iconName  = h.esCarro ? 'fa-car' : 'fa-motorcycle';
+                const estadoBg  = ocupado ? 'bg-primary/10' : 'bg-green-50';
+                const estadoTxt = ocupado ? 'text-primary' : 'text-green-600';
+                return `
+                <button onclick="abrirZona(${h.zonaId}); document.getElementById('buscadorParqResultados').classList.add('hidden')"
+                        class="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-slate-50 border-b border-slate-50 last:border-0 transition">
+                    <div class="w-8 h-8 rounded-lg ${estadoBg} flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid ${iconName} ${iconColor} text-xs"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold text-dark leading-tight">
+                            ${escHtml(h.zonaNombre)} · Puesto <span class="font-mono">${escHtml(h.numero)}</span>
+                        </p>
+                        <p class="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+                            <span class="${estadoTxt} font-medium">${titular}</span>
+                            ${placaBadge}
+                        </p>
+                    </div>
+                </button>`;
+            }).join('');
+        }
+        box.classList.remove('hidden');
+    });
+
+    document.addEventListener('click', e => {
+        if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.add('hidden');
+    });
+})();
 </script>
 
 </div></body></html>

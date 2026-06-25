@@ -8,34 +8,86 @@ class ParqueaderoModel extends BaseModel {
         $zonas = $this->query(
             "SELECT * FROM zonas_parqueadero WHERE activo = 1 ORDER BY tipo, nombre"
         )->fetchAll();
+        if (!$zonas) return [];
+
+        // Verificar columnas una sola vez fuera del loop
+        $tieneVehiculo = $this->columnaExiste('usuarios', 'tipo_vehiculo');
+        $tienePlaca    = $this->columnaExiste('usuarios', 'placa_vehiculo');
+        $vSql  = $tieneVehiculo ? ', u.tipo_vehiculo' : '';
+        $pSql  = $tienePlaca    ? ', u.placa_vehiculo' : '';
+
+        // Traer todos los parqueaderos de todas las zonas en una sola query
+        $zonaIds      = array_column($zonas, 'id');
+        $placeholders = implode(',', array_fill(0, count($zonaIds), '?'));
+        $todos = $this->query(
+            "SELECT p.*,
+                    ap.id AS asignacion_id, ap.tipo_asignacion, ap.fecha_inicio,
+                    u.id AS titular_id, u.nombre, u.apellido,
+                    u.email, u.telefono, u.documento_identidad{$vSql}{$pSql}
+             FROM parqueaderos p
+             LEFT JOIN asignaciones_parqueadero ap ON ap.parqueadero_id = p.id AND ap.fecha_fin IS NULL
+             LEFT JOIN usuarios u ON u.id = ap.usuario_id
+             WHERE p.zona_id IN ($placeholders) AND p.activo = 1
+             ORDER BY p.zona_id, CAST(p.numero AS UNSIGNED), p.numero",
+            $zonaIds
+        )->fetchAll();
+
+        // Agrupar por zona
+        $porZona = [];
+        foreach ($todos as $p) {
+            if (!$tieneVehiculo) $p['tipo_vehiculo']  = 'ninguno';
+            if (!$tienePlaca)    $p['placa_vehiculo'] = null;
+            $porZona[$p['zona_id']][] = $p;
+        }
+
         foreach ($zonas as &$z) {
-            $tieneVehiculo = $this->columnaExiste('usuarios', 'tipo_vehiculo');
-            $tienePlaca    = $this->columnaExiste('usuarios', 'placa_vehiculo');
-            $vSql  = $tieneVehiculo ? ', u.tipo_vehiculo' : '';
-            $pSql  = $tienePlaca    ? ', u.placa_vehiculo' : '';
-            $z['parqueaderos'] = $this->query(
-                "SELECT p.*,
-                        ap.id AS asignacion_id, ap.tipo_asignacion, ap.fecha_inicio,
-                        u.id AS titular_id, u.nombre, u.apellido,
-                        u.email, u.telefono, u.documento_identidad{$vSql}{$pSql}
-                 FROM parqueaderos p
-                 LEFT JOIN asignaciones_parqueadero ap ON ap.parqueadero_id = p.id AND ap.fecha_fin IS NULL
-                 LEFT JOIN usuarios u ON u.id = ap.usuario_id
-                 WHERE p.zona_id = ? AND p.activo = 1
-                 ORDER BY CAST(p.numero AS UNSIGNED), p.numero",
-                [$z['id']]
-            )->fetchAll();
-            if (!$tieneVehiculo) {
-                foreach ($z['parqueaderos'] as &$p) { $p['tipo_vehiculo'] = 'ninguno'; }
-                unset($p);
-            }
-            if (!$tienePlaca) {
-                foreach ($z['parqueaderos'] as &$p) { $p['placa_vehiculo'] = null; }
-                unset($p);
-            }
+            $z['parqueaderos'] = $porZona[$z['id']] ?? [];
         }
         unset($z);
         return $zonas;
+    }
+
+    public function editarZona(int $id, string $nombre, string $tipo, ?int $nuevoTotal = null): void {
+        $validos = ['carro', 'moto'];
+        if (!in_array($tipo, $validos, true)) return;
+        $this->query(
+            "UPDATE zonas_parqueadero SET nombre = ?, tipo = ? WHERE id = ?",
+            [trim($nombre), $tipo, $id]
+        );
+
+        if ($nuevoTotal === null || $nuevoTotal < 0) return;
+
+        $total = (int) $this->query(
+            "SELECT COUNT(*) FROM parqueaderos WHERE zona_id = ? AND activo = 1", [$id]
+        )->fetchColumn();
+
+        if ($nuevoTotal > $total) {
+            $maxNum = (int) $this->query(
+                "SELECT COALESCE(MAX(CAST(numero AS UNSIGNED)), 0) FROM parqueaderos WHERE zona_id = ?", [$id]
+            )->fetchColumn();
+            $add = $nuevoTotal - $total;
+            for ($i = 1; $i <= $add; $i++) {
+                $this->query(
+                    "INSERT INTO parqueaderos (zona_id, numero, activo) VALUES (?, ?, 1)",
+                    [$id, (string)($maxNum + $i)]
+                );
+            }
+        } elseif ($nuevoTotal < $total) {
+            $toRemove = $total - $nuevoTotal;
+            $freeIds  = $this->query(
+                "SELECT p.id FROM parqueaderos p
+                 LEFT JOIN asignaciones_parqueadero ap ON ap.parqueadero_id = p.id AND ap.fecha_fin IS NULL
+                 WHERE p.zona_id = ? AND p.activo = 1 AND ap.id IS NULL
+                 ORDER BY CAST(p.numero AS UNSIGNED) DESC",
+                [$id]
+            )->fetchAll(PDO::FETCH_COLUMN);
+
+            $idsToDelete = array_slice($freeIds, 0, $toRemove);
+            if (!empty($idsToDelete)) {
+                $ph = implode(',', array_fill(0, count($idsToDelete), '?'));
+                $this->query("DELETE FROM parqueaderos WHERE id IN ($ph)", $idsToDelete);
+            }
+        }
     }
 
     public function crearZona(string $nombre, string $tipo, int $cantidad = 0): int {

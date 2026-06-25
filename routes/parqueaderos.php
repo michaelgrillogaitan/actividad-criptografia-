@@ -8,6 +8,7 @@ $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS)
 
 match ($action) {
     'crear_zona'        => $ctrl->crearZona(),
+    'editar_zona'       => $ctrl->editarZona(),
     'crear_parqueadero' => $ctrl->crearParqueadero(),
     'asignar'           => $ctrl->asignar(),
     'desasignar'        => $ctrl->desasignar(),

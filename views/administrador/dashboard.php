@@ -79,61 +79,167 @@ try {
 } catch (PDOException) {}
 
 $pageTitle = 'Panel Administrador – Habbit';
+
+// Logo del conjunto
+$logoExts = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
+$logoUrl  = null;
+foreach ($logoExts as $ext) {
+    if (file_exists(ROOT_DIR . '/uploads/logo_conjunto.' . $ext)) {
+        $logoUrl = BASE_URL . 'uploads/logo_conjunto.' . $ext;
+        break;
+    }
+}
+
+// Tickets urgentes (prioridad alta)
+$ticketsUrgentes = count(array_filter($tickets, fn($t) => $t['prioridad'] === 'alta'));
+
+// Usuarios activos
+$usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ?? 1) === 1));
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
+
+    <?php if (!empty($_SESSION['success'])): ?>
+    <div class="mb-5 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 flex items-center gap-2 text-sm">
+        <i class="fa-solid fa-circle-check"></i>
+        <?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?>
+    </div>
+    <?php endif; ?>
+    <?php if (!empty($_SESSION['error'])): ?>
+    <div class="mb-5 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 flex items-center gap-2 text-sm">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <?= htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?>
+    </div>
+    <?php endif; ?>
+
+    <!-- ── Encabezado ── -->
+    <div class="flex items-start justify-between mb-6 gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-dark">Panel de Administración</h1>
+            <p class="text-sm font-medium text-primary">Rol: Administrador</p>
+        </div>
+
+        <!-- Logo del conjunto -->
+        <div class="flex-shrink-0">
+            <div class="flex items-center gap-3 mb-1">
+                <?php if ($logoUrl): ?>
+                <img src="<?= htmlspecialchars($logoUrl) ?>" alt="Logo conjunto"
+                     class="h-24 max-w-[220px] object-contain">
+                <?php else: ?>
+                <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <i class="fa-solid fa-building text-primary text-xl"></i>
+                </div>
+                <?php endif; ?>
+                <button onclick="toggleModal('modalLogo')"
+                        title="Cambiar logo"
+                        class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition">
+                    <i class="fa-solid fa-camera text-slate-500 text-xs"></i>
+                </button>
+            </div>
+            <p class="text-sm font-semibold text-dark"><?= htmlspecialchars(CONJUNTO_NOMBRE) ?></p>
+        </div>
+    </div>
+
+    <!-- ── Saludo ── -->
     <div class="mb-8">
-        <h1 class="text-2xl font-bold text-dark">Panel de Administración</h1>
-        <p class="text-slate-500">Monitor global del conjunto residencial</p>
+        <h2 class="text-xl font-bold text-dark">Hola, <?= htmlspecialchars($_SESSION['usuario_nombre']) ?> 👋</h2>
+        <p class="text-slate-500 text-sm">Aquí encontrarás un resumen de tu panel de control como Administrador</p>
     </div>
 
-    <!-- KPIs -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
-            <div class="flex items-center justify-between mb-3">
-                <p class="text-slate-500 text-sm">Total usuarios</p>
-                <div class="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <i class="fa-solid fa-users text-primary text-sm"></i>
+    <!-- ── 3 KPI Cards ── -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+
+        <!-- Solicitudes y PQR's -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
+            <div class="flex items-center gap-3 mb-5">
+                <div class="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-headset text-primary text-lg"></i>
+                </div>
+                <div>
+                    <p class="font-bold text-dark text-sm leading-tight">Solicitudes y PQR's</p>
+                    <p class="text-xs text-slate-400">Resumen de Solicitudes</p>
                 </div>
             </div>
-            <p class="text-3xl font-bold text-dark"><?= count($usuarios) ?></p>
+            <div class="flex-1">
+                <p class="text-4xl font-black text-dark leading-none mb-1"><?= count($tickets) ?></p>
+                <p class="text-base font-semibold text-slate-500 mb-2">Tickets Abiertos</p>
+                <?php if ($ticketsUrgentes > 0): ?>
+                <p class="text-xs text-red-500 font-semibold mb-5">Urgentes o Críticos: <?= $ticketsUrgentes ?></p>
+                <?php else: ?>
+                <p class="text-xs text-slate-400 mb-5">Sin tickets urgentes</p>
+                <?php endif; ?>
+            </div>
+            <a href="tickets.php" class="text-sm text-primary hover:underline font-medium flex items-center gap-1.5 mt-auto">
+                Ver todas las solicitudes <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
         </div>
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
-            <div class="flex items-center justify-between mb-3">
-                <p class="text-slate-500 text-sm">Pagados</p>
-                <div class="w-9 h-9 rounded-xl bg-success/10 flex items-center justify-center">
-                    <i class="fa-solid fa-circle-check text-success text-sm"></i>
+
+        <!-- Estado de Cartera -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
+            <div class="flex items-center gap-3 mb-5">
+                <div class="w-11 h-11 rounded-full bg-success/10 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-coins text-success text-lg"></i>
+                </div>
+                <div>
+                    <p class="font-bold text-dark text-sm leading-tight">Estado de Cartera</p>
+                    <p class="text-xs text-slate-400">Resumen Financiero</p>
                 </div>
             </div>
-            <p class="text-3xl font-bold text-success"><?= $stats['pagado'] ?></p>
-            <p class="text-xs text-slate-400 mt-1">$<?= number_format($montos['pagado'], 0, ',', '.') ?></p>
+            <div class="flex-1 space-y-2.5 mb-5">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-success flex-shrink-0"></span>
+                    <p class="text-sm text-slate-600">
+                        Inmuebles al Día: <span class="font-bold text-dark"><?= $stats['pagado'] ?></span>
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-warning flex-shrink-0"></span>
+                    <p class="text-sm text-slate-600">
+                        Inmuebles Pendientes: <span class="font-bold text-dark"><?= $stats['pendiente'] ?></span>
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-danger text-xs flex-shrink-0"></i>
+                    <p class="text-sm text-slate-600">
+                        Inmuebles en Mora: <span class="font-bold text-dark"><?= $stats['mora'] ?></span>
+                    </p>
+                </div>
+                <?php if ($montos['mora'] > 0): ?>
+                <p class="text-xs text-red-500 font-semibold pl-4">
+                    Valor en mora: $<?= number_format($montos['mora'], 0, ',', '.') ?>
+                </p>
+                <?php endif; ?>
+            </div>
+            <a href="<?= BASE_URL ?>views/contador/reporte.php" class="text-sm text-primary hover:underline font-medium flex items-center gap-1.5 mt-auto">
+                Ver Informe Completo <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
         </div>
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
-            <div class="flex items-center justify-between mb-3">
-                <p class="text-slate-500 text-sm">Pendientes</p>
-                <div class="w-9 h-9 rounded-xl bg-warning/10 flex items-center justify-center">
-                    <i class="fa-solid fa-clock text-warning text-sm"></i>
+
+        <!-- Total de Usuarios -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
+            <div class="flex items-center gap-3 mb-5">
+                <div class="w-11 h-11 rounded-full bg-indigo-50 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-users text-indigo-500 text-lg"></i>
+                </div>
+                <div>
+                    <p class="font-bold text-dark text-sm leading-tight">Total de Usuarios</p>
+                    <p class="text-xs text-slate-400">Miembros registrados</p>
                 </div>
             </div>
-            <p class="text-3xl font-bold text-warning"><?= $stats['pendiente'] ?></p>
-            <p class="text-xs text-slate-400 mt-1">$<?= number_format($montos['pendiente'], 0, ',', '.') ?></p>
-        </div>
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
-            <div class="flex items-center justify-between mb-3">
-                <p class="text-slate-500 text-sm">En mora</p>
-                <div class="w-9 h-9 rounded-xl bg-danger/10 flex items-center justify-center">
-                    <i class="fa-solid fa-triangle-exclamation text-danger text-sm"></i>
-                </div>
+            <div class="flex-1">
+                <p class="text-4xl font-black text-dark leading-none mb-1"><?= $usuariosActivos ?></p>
+                <p class="text-base font-semibold text-slate-500 mb-5">Usuarios Activos</p>
             </div>
-            <p class="text-3xl font-bold text-danger"><?= $stats['mora'] ?></p>
-            <p class="text-xs text-slate-400 mt-1">$<?= number_format($montos['mora'], 0, ',', '.') ?></p>
+            <a href="usuarios.php" class="text-sm text-primary hover:underline font-medium flex items-center gap-1.5 mt-auto">
+                Ver todos los usuarios <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
         </div>
     </div>
 
-    <!-- Botones emergentes -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+    <!-- ── Accesos rápidos ── -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <button onclick="toggleModal('modalMapaTorres')"
                 class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex items-center justify-between hover:border-primary/40 hover:shadow-md transition text-left w-full group">
             <div class="flex items-center gap-3">
@@ -141,7 +247,7 @@ $pageTitle = 'Panel Administrador – Habbit';
                     <i class="fa-solid fa-building text-primary"></i>
                 </div>
                 <div>
-                    <p class="font-bold text-dark">Mapa de Torres</p>
+                    <p class="font-bold text-dark text-sm">Mapa de Torres</p>
                     <p class="text-xs text-slate-400">Estado de apartamentos</p>
                 </div>
             </div>
@@ -150,25 +256,6 @@ $pageTitle = 'Panel Administrador – Habbit';
             </span>
         </button>
 
-        <button onclick="toggleModal('modalTickets')"
-                class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex items-center justify-between hover:border-warning/40 hover:shadow-md transition text-left w-full group">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-warning/10 flex items-center justify-center group-hover:bg-warning/20 transition">
-                    <i class="fa-solid fa-ticket text-warning"></i>
-                </div>
-                <div>
-                    <p class="font-bold text-dark">Solicitudes abiertas</p>
-                    <p class="text-xs text-slate-400">Reportes pendientes</p>
-                </div>
-            </div>
-            <span class="bg-warning/15 text-warning text-sm font-bold px-3 py-1.5 rounded-full">
-                <?= count($tickets) ?>
-            </span>
-        </button>
-    </div>
-
-    <!-- Botón Monitor de morosidad -->
-    <div class="mt-4">
         <button onclick="toggleModal('modalMorosidad')"
                 class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex items-center justify-between hover:border-danger/40 hover:shadow-md transition text-left w-full group">
             <div class="flex items-center gap-3">
@@ -176,8 +263,8 @@ $pageTitle = 'Panel Administrador – Habbit';
                     <i class="fa-solid fa-chart-line text-danger"></i>
                 </div>
                 <div>
-                    <p class="font-bold text-dark">Monitor de morosidad</p>
-                    <p class="text-xs text-slate-400">Residentes con deudas activas</p>
+                    <p class="font-bold text-dark text-sm">Monitor de morosidad</p>
+                    <p class="text-xs text-slate-400">Residentes con deudas</p>
                 </div>
             </div>
             <span class="bg-danger/10 text-danger text-sm font-bold px-3 py-1.5 rounded-full">
@@ -186,6 +273,38 @@ $pageTitle = 'Panel Administrador – Habbit';
         </button>
     </div>
 </main>
+
+<!-- Modal subir logo -->
+<div id="modalLogo" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <div class="flex items-center justify-between mb-5">
+            <h3 class="font-bold text-dark text-lg">Logo del conjunto</h3>
+            <button onclick="toggleModal('modalLogo')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <?php if ($logoUrl): ?>
+        <div class="flex justify-center mb-4">
+            <img src="<?= htmlspecialchars($logoUrl) ?>" alt="Logo actual" class="h-28 object-contain">
+        </div>
+        <?php endif; ?>
+        <form method="POST" action="<?= BASE_URL ?>routes/admin.php" enctype="multipart/form-data" class="space-y-4">
+            <input type="hidden" name="action" value="subir_logo">
+            <?= Auth::campoCsrf() ?>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1.5">
+                    Imagen (PNG, JPG, WEBP o SVG · máx. 2 MB)
+                </label>
+                <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" required
+                       class="w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-medium file:bg-primary/10 file:text-primary hover:file:bg-primary/20 transition">
+            </div>
+            <button type="submit"
+                    class="w-full py-2.5 rounded-xl bg-primary hover:bg-blue-500 text-white font-semibold text-sm transition">
+                <i class="fa-solid fa-upload mr-2"></i>Subir logo
+            </button>
+        </form>
+    </div>
+</div>
 
 <!-- Modal Mapa de Torres -->
 <div id="modalMapaTorres" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">

@@ -157,6 +157,24 @@ class UsuarioModel extends BaseModel {
         $this->query("UPDATE usuarios SET activo = 0 WHERE id = ?", [$id]);
     }
 
+    public function eliminarDefinitivo(int $id): bool {
+        $checks = [
+            "SELECT 1 FROM facturas           WHERE usuario_id  = ? LIMIT 1",
+            "SELECT 1 FROM historial_propiedad WHERE usuario_id  = ? LIMIT 1",
+            "SELECT 1 FROM tickets             WHERE creado_por  = ? LIMIT 1",
+            "SELECT 1 FROM pagos               WHERE usuario_id  = ? LIMIT 1",
+        ];
+        foreach ($checks as $sql) {
+            if ($this->query($sql, [$id])->fetch()) return false;
+        }
+        $this->query("DELETE FROM residentes_hogar         WHERE titular_id = ?", [$id]);
+        $this->query("DELETE FROM asignaciones_parqueadero WHERE usuario_id = ?", [$id]);
+        $this->query("DELETE FROM votos_encuesta           WHERE usuario_id = ?", [$id]);
+        $this->query("DELETE FROM reservas                 WHERE usuario_id = ?", [$id]);
+        $this->query("DELETE FROM usuarios                 WHERE id         = ?", [$id]);
+        return true;
+    }
+
     public function getRoles(): array {
         return $this->query("SELECT * FROM roles")->fetchAll();
     }

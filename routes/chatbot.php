@@ -9,6 +9,13 @@ require_once __DIR__ . '/../services/ChatbotService.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
+// Limpiar historial al cerrar el chat
+if (($_GET['action'] ?? '') === 'limpiar') {
+    unset($_SESSION['chatbot_history']);
+    echo json_encode(['success' => true]);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'error' => 'Método no permitido.']);
@@ -30,9 +37,24 @@ if (!in_array($role, $rolesValidos, true)) {
     $role = 'administrador';
 }
 
+// Historial de conversación en sesión (máx. 20 turnos = 10 intercambios)
+$history = $_SESSION['chatbot_history'] ?? [];
+
 try {
     $service = new ChatbotService();
-    $answer  = $service->chat($message, $role);
+    $answer  = $service->chat($message, $role, $history);
+
+    // Guardar el mensaje del usuario y la respuesta en el historial
+    $history[] = ['role' => 'user',  'parts' => [['text' => $message]]];
+    $history[] = ['role' => 'model', 'parts' => [['text' => $answer]]];
+
+    // Limitar a los últimos 20 mensajes para no crecer indefinidamente
+    if (count($history) > 20) {
+        $history = array_slice($history, -20);
+    }
+
+    $_SESSION['chatbot_history'] = $history;
+
     echo json_encode(['success' => true, 'answer' => $answer], JSON_UNESCAPED_UNICODE);
 } catch (\Throwable $e) {
     error_log('[Chatbot PHP] ' . $e->getMessage());

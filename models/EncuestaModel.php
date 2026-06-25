@@ -5,7 +5,10 @@ class EncuestaModel extends BaseModel {
 
     public function __construct() {
         parent::__construct();
-        $this->migrar();
+        if (empty($_SESSION['_encuesta_migrada'])) {
+            $this->migrar();
+            $_SESSION['_encuesta_migrada'] = true;
+        }
     }
 
     private function migrar(): void {
@@ -48,9 +51,11 @@ class EncuestaModel extends BaseModel {
             // Auto-crear opciones para encuestas si_no/calificacion sin opciones
             if ($this->tablaExiste('encuestas') && $this->tablaExiste('opciones_encuesta')) {
                 $sinOps = $this->query(
-                    "SELECT id, tipo FROM encuestas
-                     WHERE tipo IN ('si_no','calificacion')
-                       AND (SELECT COUNT(*) FROM opciones_encuesta WHERE encuesta_id = encuestas.id) = 0"
+                    "SELECT e.id, e.tipo FROM encuestas e
+                     LEFT JOIN opciones_encuesta o ON o.encuesta_id = e.id
+                     WHERE e.tipo IN ('si_no','calificacion')
+                     GROUP BY e.id, e.tipo
+                     HAVING COUNT(o.id) = 0"
                 )->fetchAll();
                 foreach ($sinOps as $enc) {
                     if ($enc['tipo'] === 'si_no') {

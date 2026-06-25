@@ -141,6 +141,23 @@ class UsuarioController {
         exit;
     }
 
+    public function eliminarDefinitivo(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
+        Auth::verificarCsrf();
+        $id = (int) filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
+        if ($id === $_SESSION['usuario_id']) {
+            $_SESSION['error'] = 'No puedes eliminar tu propia cuenta.';
+        } elseif ($this->usuarios->eliminarDefinitivo($id)) {
+            $this->auditoria->registrar($_SESSION['usuario_id'], 'eliminar_usuario', 'usuarios', $id);
+            $_SESSION['success'] = 'Usuario eliminado permanentemente.';
+        } else {
+            $_SESSION['error'] = 'No se puede eliminar: el usuario tiene facturas, tickets o historial asociado. Puedes desactivarlo en su lugar.';
+        }
+        header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+        exit;
+    }
+
     private function sanitizarInput(): array {
         return [
             'nombre'              => filter_input(INPUT_POST, 'nombre',              FILTER_SANITIZE_SPECIAL_CHARS),

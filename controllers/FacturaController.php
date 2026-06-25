@@ -201,7 +201,16 @@ class FacturaController {
             'fecha_limite'   => $fechaLimite,
         ]);
 
-        $this->auditoria->registrar($_SESSION['usuario_id'], 'crear_factura', 'facturas', $nuevoId, null, $montoBase);
+        $conceptoNombre = $this->facturas->getConceptoNombreById($conceptoId);
+        $this->auditoria->registrar(
+            $_SESSION['usuario_id'],
+            'crear_factura',
+            $conceptoNombre ?: 'facturas',
+            $nuevoId,
+            null,
+            $montoBase,
+            ['periodo' => $periodo, 'usuario_id' => $usuarioId]
+        );
 
         $_SESSION['success'] = 'Factura creada correctamente.';
         header('Location: ' . BASE_URL . 'views/administrador/facturas.php');

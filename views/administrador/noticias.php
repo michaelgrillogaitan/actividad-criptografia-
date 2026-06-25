@@ -43,6 +43,33 @@ class NoticiaAdminModel extends BaseModel {
 
 $nm = new NoticiaAdminModel();
 
+function _noticias_enviar_email(NoticiaAdminModel $nm, string $titulo, string $contenidoPlano): int {
+    try {
+        require_once __DIR__ . '/../../services/EmailService.php';
+        $titulares = $nm->getEmailsTitulares();
+        if (empty($titulares)) return 0;
+        $mailer    = new EmailService();
+        $enviados  = 0;
+        foreach ($titulares as $t) {
+            $html = EmailService::renderPlantilla('noticia_circular', [
+                'titulo'            => $titulo,
+                'contenido_noticia' => $contenidoPlano,
+                'fecha_publicacion' => date('Y-m-d'),
+                'autor_nombre'      => $_SESSION['usuario_nombre'],
+                'etiqueta'          => 'Comunicado',
+                'base_url'          => BASE_URL,
+            ]);
+            if ($mailer->enviar($t['email'], $titulo . ' – Habbit', $html)) {
+                $enviados++;
+            }
+        }
+        return $enviados;
+    } catch (\Throwable $e) {
+        error_log('[Noticias email] ' . $e->getMessage());
+        return -1;
+    }
+}
+
 function renderContenidoNoticia(string $texto): string {
     $lines  = explode("\n", $texto);
     $html   = '';
@@ -62,7 +89,11 @@ function renderContenidoNoticia(string $texto): string {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::verificarCsrf();
     $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
+
+    $emailTitulo    = null;
+    $emailContenido = null;
 
     if ($action === 'crear') {
         $titulo    = filter_input(INPUT_POST, 'titulo',    FILTER_SANITIZE_SPECIAL_CHARS);
@@ -72,9 +103,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $imagenUrl = null;
 
             if (!empty($_FILES['imagen']['name'])) {
-                $ext       = strtolower(pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION));
+                $ext        = strtolower(pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION));
                 $permitidos = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-                $maxBytes  = 5 * 1024 * 1024;
+                $maxBytes   = 5 * 1024 * 1024;
 
                 if (!in_array($ext, $permitidos) || $_FILES['imagen']['size'] > $maxBytes || $_FILES['imagen']['error'] !== UPLOAD_ERR_OK) {
                     $_SESSION['error'] = 'Imagen inválida. Solo JPG, PNG, GIF o WEBP · máximo 5 MB.';
@@ -92,31 +123,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $nm->crear($_SESSION['usuario_id'], $titulo, strip_tags($contenido), $imagenUrl);
-            $_SESSION['success'] = 'Comunicado publicado.';
-
-            // Enviar email a todos los titulares
-            try {
-                require_once __DIR__ . '/../../services/EmailService.php';
-                $titulares = $nm->getEmailsTitulares();
-                if (!empty($titulares)) {
-                    $mailer = new EmailService();
-                    foreach ($titulares as $t) {
-                        $html = EmailService::renderPlantilla('noticia_circular', [
-                            'titulo'            => $titulo,
-                            'contenido_noticia' => strip_tags($contenido),
-                            'fecha_publicacion' => date('Y-m-d'),
-                            'autor_nombre'      => $_SESSION['usuario_nombre'],
-                            'etiqueta'          => 'Comunicado',
-                            'base_url'          => BASE_URL,
-                        ]);
-                        $mailer->enviar($t['email'], $titulo . ' – Habbit', $html);
-                    }
-                }
-            } catch (\Throwable) {}
+            $_SESSION['success']  = 'Comunicado publicado.';
+            $emailTitulo          = $titulo;
+            $emailContenido       = strip_tags($contenido);
         }
 
     } elseif ($action === 'toggle') {
-        $nm->togglePublicado((int)filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT));
+        $id    = (int)filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
+        $antes = $nm->getById($id);
+        $nm->togglePublicado($id);
+        if ($antes && (int)$antes['publicado'] === 0) {
+            $emailTitulo    = $antes['titulo'];
+            $emailContenido = strip_tags($antes['contenido']);
+        }
 
     } elseif ($action === 'eliminar') {
         $id      = (int)filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
@@ -129,7 +148,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['success'] = 'Comunicado eliminado.';
     }
 
+    // Enviar redirect al browser ANTES de los emails para no bloquear Apache
+    session_write_close();
     header('Location: noticias.php');
+    header('Connection: close');
+    header('Content-Length: 0');
+    if (ob_get_level()) ob_end_flush();
+    flush();
+
+    // Emails en background: el browser ya recibió el redirect
+    if ($emailTitulo !== null) {
+        ignore_user_abort(true);
+        set_time_limit(120);
+        _noticias_enviar_email($nm, $emailTitulo, $emailContenido);
+    }
     exit;
 }
 

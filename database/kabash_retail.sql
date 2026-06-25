@@ -478,7 +478,37 @@ CREATE TABLE reservas (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =============================================================
---  11. USUARIO ADMINISTRADOR INICIAL
+--  11. ÍNDICES DE RENDIMIENTO (v10)
+-- =============================================================
+-- facturas
+ALTER TABLE facturas ADD INDEX idx_f_usuario_arch_estado (usuario_id, status_archivado, estado);
+ALTER TABLE facturas ADD INDEX idx_f_estado_arch         (estado, status_archivado);
+ALTER TABLE facturas ADD INDEX idx_f_periodo             (periodo);
+ALTER TABLE facturas ADD INDEX idx_f_fecha_limite        (fecha_limite);
+ALTER TABLE facturas ADD INDEX idx_f_mora_notif          (notif_mora_enviada, estado, status_archivado);
+
+-- tickets
+ALTER TABLE tickets ADD INDEX idx_t_creado_arch (creado_por, status_archivado);
+ALTER TABLE tickets ADD INDEX idx_t_estado_arch (estado, status_archivado);
+
+-- historial_propiedad
+ALTER TABLE historial_propiedad ADD INDEX idx_hp_fin_usuario (fecha_fin, usuario_id);
+ALTER TABLE historial_propiedad ADD INDEX idx_hp_fin_apto    (fecha_fin, apartamento_id);
+
+-- asignaciones_parqueadero
+ALTER TABLE asignaciones_parqueadero ADD INDEX idx_ap_usuario_fin (usuario_id, fecha_fin);
+ALTER TABLE asignaciones_parqueadero ADD INDEX idx_ap_parq_fin    (parqueadero_id, fecha_fin);
+
+-- reservas
+ALTER TABLE reservas ADD INDEX idx_r_espacio_fecha_estado (espacio_id, fecha_reserva, estado);
+ALTER TABLE reservas ADD INDEX idx_r_usuario_estado       (usuario_id, estado);
+
+-- pagos
+ALTER TABLE pagos ADD INDEX idx_p_factura (factura_id);
+ALTER TABLE pagos ADD INDEX idx_p_fecha   (fecha_pago);
+
+-- =============================================================
+--  12. USUARIO ADMINISTRADOR INICIAL
 --  Correo: admin@habbit.com
 --  IMPORTANTE: reemplaza el hash antes de importar en producción.
 --  Genera uno nuevo con PHP: echo password_hash('TuContraseña', PASSWORD_BCRYPT);

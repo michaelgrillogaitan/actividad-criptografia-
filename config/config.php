@@ -286,4 +286,49 @@ if (empty($_SESSION['_migrated_v9'])) {
     $_SESSION['_migrated_v9'] = true;
 }
 
+
+if (empty($_SESSION['_migrated_v10'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Una sola query reemplaza las 16 anteriores a information_schema
+        $__existIdx = array_flip($__pdo->query(
+            "SELECT INDEX_NAME FROM information_schema.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME IN ('facturas','tickets','historial_propiedad',
+                                  'asignaciones_parqueadero','reservas','pagos')"
+        )->fetchAll(PDO::FETCH_COLUMN));
+
+        $__alters = [
+            'idx_f_usuario_arch_estado' => "ALTER TABLE facturas ADD INDEX idx_f_usuario_arch_estado (usuario_id, status_archivado, estado)",
+            'idx_f_estado_arch'         => "ALTER TABLE facturas ADD INDEX idx_f_estado_arch (estado, status_archivado)",
+            'idx_f_periodo'             => "ALTER TABLE facturas ADD INDEX idx_f_periodo (periodo)",
+            'idx_f_fecha_limite'        => "ALTER TABLE facturas ADD INDEX idx_f_fecha_limite (fecha_limite)",
+            'idx_f_mora_notif'          => "ALTER TABLE facturas ADD INDEX idx_f_mora_notif (notif_mora_enviada, estado, status_archivado)",
+            'idx_t_creado_arch'         => "ALTER TABLE tickets ADD INDEX idx_t_creado_arch (creado_por, status_archivado)",
+            'idx_t_estado_arch'         => "ALTER TABLE tickets ADD INDEX idx_t_estado_arch (estado, status_archivado)",
+            'idx_hp_fin_usuario'        => "ALTER TABLE historial_propiedad ADD INDEX idx_hp_fin_usuario (fecha_fin, usuario_id)",
+            'idx_hp_fin_apto'           => "ALTER TABLE historial_propiedad ADD INDEX idx_hp_fin_apto (fecha_fin, apartamento_id)",
+            'idx_ap_usuario_fin'        => "ALTER TABLE asignaciones_parqueadero ADD INDEX idx_ap_usuario_fin (usuario_id, fecha_fin)",
+            'idx_ap_parq_fin'           => "ALTER TABLE asignaciones_parqueadero ADD INDEX idx_ap_parq_fin (parqueadero_id, fecha_fin)",
+            'idx_r_espacio_fecha_estado'=> "ALTER TABLE reservas ADD INDEX idx_r_espacio_fecha_estado (espacio_id, fecha_reserva, estado)",
+            'idx_r_usuario_estado'      => "ALTER TABLE reservas ADD INDEX idx_r_usuario_estado (usuario_id, estado)",
+            'idx_p_factura'             => "ALTER TABLE pagos ADD INDEX idx_p_factura (factura_id)",
+            'idx_p_fecha'               => "ALTER TABLE pagos ADD INDEX idx_p_fecha (fecha_pago)",
+        ];
+
+        foreach ($__alters as $__name => $__sql) {
+            if (!isset($__existIdx[$__name])) {
+                try { $__pdo->exec($__sql); } catch (Throwable) {}
+            }
+        }
+
+        unset($__pdo, $__existIdx, $__alters, $__name, $__sql);
+    } catch (Throwable $e) {
+        error_log('[Migración v10] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v10'] = true;
+}
+
 require_once __DIR__ . '/helpers.php';

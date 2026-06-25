@@ -20,6 +20,28 @@ class ParqueaderoController {
         include_once __DIR__ . '/../views/administrador/parqueaderos.php';
     }
 
+    public function editarZona(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { $this->mostrar(); return; }
+        Auth::verificarCsrf();
+
+        $id     = (int) filter_input(INPUT_POST, 'zona_id', FILTER_SANITIZE_NUMBER_INT);
+        $nombre = trim(filter_input(INPUT_POST, 'nombre',  FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
+        $tipo   = filter_input(INPUT_POST, 'tipo',   FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
+
+        $nuevoTotal = filter_input(INPUT_POST, 'nuevo_total', FILTER_SANITIZE_NUMBER_INT);
+        $nuevoTotal = ($nuevoTotal !== null && $nuevoTotal !== '') ? (int)$nuevoTotal : null;
+
+        if (!$id || !$nombre || !in_array($tipo, ['carro', 'moto'], true)) {
+            $_SESSION['error'] = 'Datos inválidos. Nombre y tipo son obligatorios.';
+        } else {
+            $this->pm->editarZona($id, $nombre, $tipo, $nuevoTotal);
+            $_SESSION['success'] = "Zona «{$nombre}» actualizada correctamente.";
+        }
+        header('Location: ' . BASE_URL . 'views/administrador/parqueaderos.php');
+        exit;
+    }
+
     public function crearZona(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { $this->mostrar(); return; }
@@ -108,13 +130,13 @@ class ParqueaderoController {
 
     private function publicarNoticiaSorteo(array $res, string $tipo): void {
         require_once __DIR__ . '/../models/NoticiaModel.php';
-        $nm    = new NoticiaModel();
+        $nm   = new NoticiaModel();
         $etiq = $tipo === 'carro' ? 'Carros' : 'Motos';
 
         $lineas = [];
         foreach ($res['asignados'] as $a) {
-            $torre  = $a['torre']       ?? '—';
-            $apto   = $a['apartamento'] ?? '—';
+            $torre    = $a['torre']       ?? '—';
+            $apto     = $a['apartamento'] ?? '—';
             $lineas[] = "• Torre {$torre} – Apto {$apto} → {$a['puesto']}";
         }
 
@@ -124,6 +146,29 @@ class ParqueaderoController {
                    . implode("\n", $lineas);
 
         $nm->crear($_SESSION['usuario_id'], $titulo, $contenido);
+
+        // Notificar a titulares con notificaciones activas
+        try {
+            require_once __DIR__ . '/../services/EmailService.php';
+            $titulares = $nm->getEmailsTitulares();
+            if (!empty($titulares)) {
+                ignore_user_abort(true);
+                $mailer = new EmailService();
+                foreach ($titulares as $t) {
+                    $html = EmailService::renderPlantilla('noticia_circular', [
+                        'titulo'            => $titulo,
+                        'contenido_noticia' => $contenido,
+                        'fecha_publicacion' => date('Y-m-d'),
+                        'autor_nombre'      => $_SESSION['usuario_nombre'],
+                        'etiqueta'          => 'Parqueaderos',
+                        'base_url'          => BASE_URL,
+                    ]);
+                    $mailer->enviar($t['email'], $titulo . ' – Habbit', $html);
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('[Sorteo email] ' . $e->getMessage());
+        }
     }
 
     public function actualizarVehiculo(): void {

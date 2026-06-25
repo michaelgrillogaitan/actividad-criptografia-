@@ -38,6 +38,7 @@ class EmailService
 
     private function configurarSMTP(): void
     {
+        ini_set('default_socket_timeout', '10');
         $this->mailer->isSMTP();
         $this->mailer->Host       = SMTP_HOST;
         $this->mailer->SMTPAuth   = true;
@@ -46,6 +47,7 @@ class EmailService
         $this->mailer->SMTPSecure = SMTP_SECURE;
         $this->mailer->Port       = SMTP_PORT;
         $this->mailer->CharSet    = 'UTF-8';
+        $this->mailer->Timeout    = 10;
         $this->mailer->setFrom(SMTP_FROM, SMTP_FROM_NAME);
     }
 
@@ -68,6 +70,7 @@ class EmailService
         array  $adjuntos = []
     ): bool {
         try {
+            set_time_limit(30);
             $this->mailer->clearAllRecipients();
             $this->mailer->clearAttachments();
 

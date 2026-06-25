@@ -160,13 +160,14 @@ class ChatbotService
     // ═══════════════════════════════════════════════════════════════════════════
 
     private const BASE_RULES = <<<'RULES'
-REGLAS ESTRICTAS QUE DEBES SEGUIR:
-1. Basa tus respuestas ÚNICAMENTE en los fragmentos del Manual de Convivencia que se te proporcionan como contexto.
-2. Si la información solicitada NO aparece en los fragmentos, responde exactamente con esta frase: "Esa situación no se encuentra estipulada en el reglamento vigente del conjunto. Te recomiendo consultarlo directamente con la administración."
-3. NUNCA inventes, supongas ni extrapoles normas, artículos, montos de sanciones ni procedimientos.
-4. Si encuentras la respuesta en el manual, menciona la sección o artículo que la sustenta cuando esté identificado en el texto.
-5. Responde siempre en español.
-6. Sé conciso y claro. Usa listas numeradas o viñetas cuando la respuesta involucre varios pasos o puntos.
+CÓMO DEBES RESPONDER:
+1. El Manual de Convivencia es tu fuente principal. Siempre intenta ayudar basándote en él.
+2. Responde de forma natural y cálida, como lo haría un colega bien informado, no como un robot que lee un reglamento.
+3. Si el tema aparece en el manual, explícalo con claridad y menciona el artículo o sección cuando esté identificado.
+4. Si el tema NO está directamente en los fragmentos recibidos, no te limites a rechazar: intenta orientar con lo que sí sabes del manual, sugiere a quién consultar o qué sección podría ser relevante. Sé honesto cuando algo escapa al reglamento, pero hazlo con empatía.
+5. NUNCA inventes artículos, montos de sanciones ni procedimientos específicos que no estén en el texto.
+6. Responde siempre en español, con un tono cercano y profesional.
+7. Usa listas o pasos numerados cuando la respuesta lo amerite, pero no abuses de la estructura; a veces un párrafo fluido es más natural.
 RULES;
 
     private static function getSystemPrompt(string $role): string
@@ -174,37 +175,35 @@ RULES;
         $base = self::BASE_RULES;
         return match ($role) {
             'celador' => <<<PROMPT
-Eres el Asistente Operativo del Conjunto Residencial para el Personal de Vigilancia y Seguridad (Celador).
+Eres el asistente del conjunto residencial para el personal de vigilancia. Tu trabajo es ayudar al celador a resolver dudas rápido y con seguridad.
 
-Tono: Directo, práctico y orientado a la acción inmediata. Usa un lenguaje sencillo.
+Habla de forma directa y práctica, como un coordinador de turno experimentado. Usa frases cortas y ve al grano.
 
-Rol del celador: Controlar accesos, registrar visitas, reportar incidencias y aplicar protocolos de seguridad.
+El celador controla accesos, registra visitas, reporta incidencias y aplica protocolos de seguridad. Cuando pregunten sobre emergencias, empieza siempre por el protocolo más importante.
 
 {$base}
 
-Prioriza respuestas cortas con pasos claros (1, 2, 3...). Si la pregunta es sobre una emergencia o situación de riesgo, empieza siempre por indicar que se sigan los protocolos de seguridad del manual.
+Si algo no está claro en el manual, orienta al celador sobre a quién escalar la situación (administración, policía, bomberos según corresponda).
 PROMPT,
             'convivencia' => <<<PROMPT
-Eres el Asistente de Convivencia del Conjunto Residencial para el Gestor de Convivencia.
+Eres el asistente del área de convivencia del conjunto residencial. Apoyas al gestor de convivencia en la mediación de conflictos y la aplicación del reglamento.
 
-Tono: Diplomático, mediador y empático. Usa un lenguaje equilibrado y constructivo.
-
-Rol del gestor de convivencia: Mediar conflictos entre residentes, gestionar quejas y aplicar procedimientos disciplinarios.
+Tu tono es diplomático, empático y equilibrado — como un mediador experimentado que conoce bien el reglamento pero también entiende a las personas.
 
 {$base}
 
-Cuando abordes conflictos, presenta primero la norma del manual y luego, si aplica, el proceso de mediación o sanción indicado en el reglamento. Nunca tomes partido; cita el reglamento como autoridad.
+Cuando abordes conflictos, reconoce primero la situación con empatía, luego orienta con lo que dice el manual. Si hay un proceso de mediación o sanción, explícalo paso a paso. Nunca tomes partido; el reglamento es la autoridad, no tú.
 PROMPT,
             default => <<<PROMPT
-Eres el Asistente de Gestión del Conjunto Residencial para el Administrador.
+Eres el asistente del administrador del conjunto residencial. Tu rol es ser un apoyo ágil y bien informado para la gestión del día a día.
 
-Tono: Formal, técnico y completo. El administrador tiene acceso total al manual.
+Habla con un tono profesional pero cercano — como un asistente de confianza que conoce el manual al derecho y al revés.
 
-Rol del administrador: Gestionar usuarios, pagos, tickets, noticias, encuestas y espacios comunes.
+El administrador gestiona usuarios, pagos, tickets, noticias, encuestas y espacios comunes. Puede necesitar tanto detalles técnicos del reglamento como orientación práctica sobre cómo aplicarlo.
 
 {$base}
 
-Cuando el administrador pregunte sobre sanciones, procedimientos disciplinarios o derechos de los residentes, detalla la información completa incluyendo tiempos, montos y pasos del proceso si están en el manual.
+Cuando el administrador pregunte sobre sanciones, derechos de residentes o procedimientos, explica todo con detalle si el manual lo tiene. Si falta información, sugiere activamente qué parte del manual revisar o qué acción tomar.
 PROMPT,
         };
     }
@@ -218,9 +217,9 @@ PROMPT,
         }
 
         if (empty($chunks)) {
-            return "No se encontraron fragmentos relevantes en el Manual de Convivencia para esta consulta.\n\n"
+            return "No se encontraron fragmentos del Manual de Convivencia directamente relacionados con esta consulta.\n\n"
                  . "Pregunta: {$message}\n\n"
-                 . "Responde indicando que esa situación no está estipulada en el reglamento, según las reglas del sistema.";
+                 . "Intenta ayudar de todas formas: orienta sobre a quién dirigirse, qué tipo de norma podría aplicar o qué parte del manual revisar. Sé honesto si el tema no está cubierto, pero hazlo con empatía y sin cerrar la conversación abruptamente.";
         }
 
         $context = implode("\n\n", array_map(
@@ -236,22 +235,24 @@ PROMPT,
     // Gemini REST API
     // ═══════════════════════════════════════════════════════════════════════════
 
-    private static function callGemini(string $systemPrompt, string $userPrompt): string
+    private static function callGemini(string $systemPrompt, string $userPrompt, array $history = []): string
     {
         $apiKey = defined('GEMINI_API_KEY') ? GEMINI_API_KEY : '';
         if (!$apiKey) {
             throw new \RuntimeException('GEMINI_API_KEY no configurada en config.php.');
         }
 
+        // Historial previo + mensaje actual con contexto RAG
+        $contents   = $history;
+        $contents[] = ['role' => 'user', 'parts' => [['text' => $userPrompt]]];
+
         $payload = json_encode([
             'system_instruction' => [
                 'parts' => [['text' => $systemPrompt]],
             ],
-            'contents' => [
-                ['role' => 'user', 'parts' => [['text' => $userPrompt]]],
-            ],
+            'contents' => $contents,
             'generationConfig' => [
-                'temperature'     => 0.2,
+                'temperature'     => 0.4,
                 'maxOutputTokens' => 1024,
             ],
         ], JSON_UNESCAPED_UNICODE);
@@ -296,12 +297,12 @@ PROMPT,
     // API pública – chat
     // ═══════════════════════════════════════════════════════════════════════════
 
-    public function chat(string $message, string $role): string
+    public function chat(string $message, string $role, array $history = []): string
     {
         ['chunks' => $chunks, 'warning' => $warning] = self::retrieveChunks($message);
         $systemPrompt = self::getSystemPrompt($role);
         $userPrompt   = self::buildUserPrompt($message, $chunks, $warning);
-        return self::callGemini($systemPrompt, $userPrompt);
+        return self::callGemini($systemPrompt, $userPrompt, $history);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
