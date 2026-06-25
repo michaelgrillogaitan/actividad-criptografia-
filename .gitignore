@@ -1,0 +1,33 @@
+# ── Dependencias PHP ──────────────────────────────────────────────────────────
+/vendor/
+
+# ── Configuración local / secretos ────────────────────────────────────────────
+.env
+.env.*
+config/local.php
+
+# ── Uploads generados en runtime ──────────────────────────────────────────────
+/uploads/*
+!/uploads/.gitkeep
+
+# ── Chatbot: índice generado ───────────────────────────────────────────────────
+/chatbot/data/manual_index.json
+
+# ── Caché y logs ──────────────────────────────────────────────────────────────
+*.log
+/logs/
+
+# ── PHPUnit ───────────────────────────────────────────────────────────────────
+.phpunit.result.cache
+phpunit.xml
+
+# ── IDEs y SO ─────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Node (legacy chatbot) ─────────────────────────────────────────────────────
+/chatbot/node_modules/
+/chatbot/.env

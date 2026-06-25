@@ -1,0 +1,15 @@
+# Normaliza todos los archivos de texto a LF en el repositorio
+* text=auto eol=lf
+
+# Archivos binarios — nunca convertir
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.gif  binary
+*.svg  binary
+*.ico  binary
+*.pdf  binary
+*.xlsx binary
+*.zip  binary
+*.phar binary
