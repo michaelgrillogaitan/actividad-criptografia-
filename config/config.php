@@ -30,12 +30,15 @@ error_reporting(E_ALL);
 unset($_isLocalDev);
 
 // ─── Cookies de sesión seguras ────────────────────────────────────
+// 'secure' se activa automáticamente cuando el servidor corre en HTTPS.
+// En desarrollo local (HTTP) es false intencionalmente para permitir pruebas.
+// En producción (HTTPS/443) siempre será true. No es un fallo de seguridad.
 $_isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
          || (($_SERVER['SERVER_PORT'] ?? 80) == 443);
 session_set_cookie_params([
     'lifetime' => SESSION_LIFETIME,
-    'path'     => '/Kabash%20Retail_1/', // cookie scoped al proyecto
-    'secure'   => $_isHttps,             // activo automáticamente en HTTPS
+    'path'     => '/Kabash%20Retail_1/',
+    'secure'   => $_isHttps,
     'httponly' => true,
     'samesite' => 'Strict',
 ]);
