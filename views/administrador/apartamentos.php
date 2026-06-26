@@ -224,9 +224,11 @@ $pageTitle = 'Apartamentos – Habbit';
     <div class="mb-6 relative">
         <div class="relative">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <label for="buscadorTorres" class="sr-only">Buscar por torre, apartamento o nombre</label>
             <input type="text" id="buscadorTorres"
                    placeholder="Buscar por torre, apartamento o nombre del titular..."
                    autocomplete="off"
+                   aria-label="Buscar por torre, apartamento o nombre"
                    class="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white shadow-sm">
         </div>
         <div id="buscadorTorresResultados"

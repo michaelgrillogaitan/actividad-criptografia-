@@ -197,9 +197,11 @@ $pageTitle = 'Parqueaderos – Habbit';
     <div class="mb-6 relative">
         <div class="relative">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <label for="buscadorParqueaderos" class="sr-only">Buscar por placa o número de parqueadero</label>
             <input type="text" id="buscadorParqueaderos"
                    placeholder="Buscar por placa o número de parqueadero..."
                    autocomplete="off"
+                   aria-label="Buscar por placa o número de parqueadero"
                    class="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white shadow-sm">
         </div>
         <div id="buscadorParqResultados"

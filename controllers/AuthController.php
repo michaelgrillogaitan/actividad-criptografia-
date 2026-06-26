@@ -193,6 +193,6 @@ class AuthController {
     }
 
     private function render2fa(string $error = ''): void {
-        include __DIR__ . '/../views/auth/verificar_2fa.php';
+        include_once __DIR__ . '/../views/auth/verificar_2fa.php';
     }
 }

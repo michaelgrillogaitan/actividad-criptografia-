@@ -292,10 +292,10 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
             <input type="hidden" name="action" value="subir_logo">
             <?= Auth::campoCsrf() ?>
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1.5">
+                <label for="input-logo" class="block text-xs font-medium text-slate-600 mb-1.5">
                     Imagen (PNG, JPG, WEBP o SVG · máx. 2 MB)
                 </label>
-                <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" required
+                <input type="file" id="input-logo" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" required
                        class="w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-medium file:bg-primary/10 file:text-primary hover:file:bg-primary/20 transition">
             </div>
             <button type="submit"

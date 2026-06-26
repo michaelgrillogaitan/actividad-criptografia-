@@ -358,12 +358,12 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
 
                         <!-- Email -->
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                            <label for="login-email" class="block text-sm font-medium text-slate-700 mb-1.5">
                                 Correo electrónico
                             </label>
                             <div class="relative">
                                 <i class="fa-solid fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                                <input type="email" name="email" required
+                                <input type="email" id="login-email" name="email" required
                                        class="input-field"
                                        placeholder="tu@correo.com"
                                        value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
@@ -372,7 +372,7 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
 
                         <!-- Password -->
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                            <label for="password" class="block text-sm font-medium text-slate-700 mb-1.5">
                                 Contraseña
                             </label>
                             <div class="relative">

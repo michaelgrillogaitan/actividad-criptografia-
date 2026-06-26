@@ -18,7 +18,7 @@ validateEnv();
 
 module.exports = {
   geminiApiKey:      process.env.GEMINI_API_KEY,
-  port:              parseInt(process.env.PORT || '3001', 10),
+  port:              Number.parseInt(process.env.PORT || '3001', 10),
   allowedOrigin:     process.env.ALLOWED_ORIGIN || 'http://localhost',
   adminSecretToken:  process.env.ADMIN_SECRET_TOKEN,
   dataDir:           process.env.DATA_DIR || './data',

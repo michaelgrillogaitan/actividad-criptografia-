@@ -38,8 +38,8 @@ function tokenizeWords(text) {
 function buildChunks(rawText) {
   // 1. Normalizar saltos de línea excesivos
   const normalized = rawText
-    .replace(/\r\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
+    .replaceAll('\r\n', '\n')
+    .replaceAll(/\n{3,}/g, '\n\n')
     .trim();
 
   // 2. Dividir en párrafos
