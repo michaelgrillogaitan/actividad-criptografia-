@@ -47,6 +47,7 @@ $pageTitle = 'Mis Reportes – Habbit';
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 flex gap-4">
             <?php if ($t['evidencia_url'] && in_array(pathinfo($t['evidencia_url'], PATHINFO_EXTENSION), ['jpg','jpeg','png','webp'])): ?>
             <img src="<?= BASE_URL . htmlspecialchars($t['evidencia_url']) ?>"
+                 alt="Evidencia del ticket #<?= $t['id'] ?>"
                  class="w-16 h-16 rounded-xl object-cover flex-shrink-0">
             <?php else: ?>
             <div class="w-16 h-16 rounded-xl bg-slate-100 flex items-center justify-center flex-shrink-0">

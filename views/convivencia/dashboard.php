@@ -167,4 +167,4 @@ $pageTitle = 'Dashboard – Convivencia';
     </div>
 </main>
 
-<?php include __DIR__ . '/../layouts/chatbot_widget.php'; ?>
+<?php include_once __DIR__ . '/../layouts/chatbot_widget.php'; ?>

@@ -82,7 +82,11 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
             </label>
             <div id="dropZone"
                  class="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center cursor-pointer hover:border-primary/50 transition"
-                 onclick="document.getElementById('evidencia').click()">
+                 role="button"
+                 tabindex="0"
+                 aria-label="Adjuntar evidencia: toca para seleccionar foto o archivo"
+                 onclick="document.getElementById('evidencia').click()"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('evidencia').click()}">
                 <i class="fa-solid fa-camera text-slate-300 text-3xl mb-2"></i>
                 <p class="text-slate-400 text-sm">Toca para tomar foto o adjuntar archivo</p>
                 <p id="fileName" class="text-primary text-sm font-medium mt-1 hidden"></p>
@@ -91,7 +95,7 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
                    accept="image/*,.pdf" capture="environment" class="hidden"
                    onchange="mostrarNombre(this)">
             <!-- Vista previa de imagen -->
-            <img id="preview" class="mt-3 rounded-xl max-h-48 object-cover hidden w-full">
+            <img id="preview" alt="Vista previa de la evidencia seleccionada" class="mt-3 rounded-xl max-h-48 object-cover hidden w-full">
         </div>
 
         <button type="submit"

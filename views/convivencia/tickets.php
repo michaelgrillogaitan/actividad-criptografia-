@@ -62,13 +62,18 @@ $pageTitle = 'Solicitudes – Convivencia';
             <!-- Month picker -->
             <div class="relative">
                 <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-dark cursor-pointer select-none"
-                     onclick="document.getElementById('mesInput').showPicker?.()??document.getElementById('mesInput').click()">
+                     role="button"
+                     tabindex="-1"
+                     aria-hidden="true"
+                     onclick="document.getElementById('mesInput').showPicker?.()??document.getElementById('mesInput').click()"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('mesInput').showPicker?.()??document.getElementById('mesInput').click()}">
                     <i class="fa-solid fa-calendar-days text-primary"></i>
                     <span><?= htmlspecialchars($mesLabel) ?></span>
                     <i class="fa-solid fa-chevron-down text-slate-400 text-xs"></i>
                 </div>
                 <input type="month" id="mesInput"
                        value="<?= date('Y-m', strtotime($fechaDesde)) ?>"
+                       aria-label="Seleccionar mes del reporte"
                        class="absolute inset-0 opacity-0 cursor-pointer w-full"
                        onchange="cambiarMes(this.value)">
             </div>
@@ -81,7 +86,7 @@ $pageTitle = 'Solicitudes – Convivencia';
     </div>
 
     <!-- ═══ STATS CARDS ═══ -->
-    <?php include __DIR__ . '/../layouts/_ticket_kpis.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_ticket_kpis.php'; ?>
 
     <!-- ═══ FILTERS ═══ -->
     <form method="GET" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-5 no-print">
@@ -230,7 +235,9 @@ $pageTitle = 'Solicitudes – Convivencia';
                             ?>
                             <tr class="hover:bg-slate-50/80 transition cursor-pointer ticket-row"
                                 data-ticket="<?= htmlspecialchars(json_encode($td), ENT_QUOTES) ?>"
-                                onclick="abrirDetalle(JSON.parse(this.dataset.ticket), this)">
+                                tabindex="0"
+                                onclick="abrirDetalle(JSON.parse(this.dataset.ticket), this)"
+                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirDetalle(JSON.parse(this.dataset.ticket),this)}">
                                 <td class="px-4 py-3 font-semibold text-primary text-sm">#<?= $t['id'] ?></td>
                                 <td class="px-4 py-3">
                                     <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">
@@ -263,7 +270,7 @@ $pageTitle = 'Solicitudes – Convivencia';
                                         <?= (int)date('H', strtotime($t['creado_en'])) < 12 ? 'a.m.' : 'p.m.' ?>
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-center" onclick="event.stopPropagation()">
+                                <td class="px-4 py-3 text-center" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
                                     <button type="button"
                                             onclick="abrirDetalle(JSON.parse(this.closest('tr').dataset.ticket), this.closest('tr'))"
                                             class="bg-slate-100 hover:bg-primary hover:text-white text-slate-600 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
