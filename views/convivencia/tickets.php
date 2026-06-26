@@ -289,7 +289,9 @@ $pageTitle = 'Solicitudes – Convivencia';
                     </p>
                     <div class="flex items-center gap-2">
                         <nav class="flex items-center gap-1" id="paginationNav"></nav>
+                        <label for="perPageSelect" class="sr-only">Resultados por página</label>
                         <select id="perPageSelect"
+                                aria-label="Resultados por página"
                                 class="px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none"
                                 onchange="renderPage(1)">
                             <option value="10">10 por página</option>

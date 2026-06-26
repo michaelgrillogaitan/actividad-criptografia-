@@ -146,7 +146,7 @@ $pageTitle = 'Verificación de acceso – Habbit';
                     <?= Auth::campoCsrf() ?>
 
                     <div class="mb-5">
-                        <label class="block text-sm font-medium text-slate-600 mb-2 text-center">
+                        <label for="codigoInput" class="block text-sm font-medium text-slate-600 mb-2 text-center">
                             Ingresa el código de verificación
                         </label>
                         <input type="text" name="codigo" id="codigoInput"
