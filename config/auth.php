@@ -7,7 +7,12 @@ class Auth {
             exit;
         }
         $rolesPermitidos = (array) $rolesPermitidos;
-        if (!in_array($_SESSION['usuario_rol'], $rolesPermitidos, true)) {
+        $rolActual       = $_SESSION['usuario_rol'] ?? '';
+        // "ingeniero" tiene todos los poderes de "administrador" (rol interno, no expuesto en la UI)
+        if ($rolActual === 'ingeniero' && in_array('administrador', $rolesPermitidos, true)) {
+            return;
+        }
+        if (!in_array($rolActual, $rolesPermitidos, true)) {
             http_response_code(403);
             include_once __DIR__ . '/../views/errors/403.php';
             exit;
@@ -15,7 +20,7 @@ class Auth {
     }
 
     public static function esAdmin(): bool {
-        return ($_SESSION['usuario_rol'] ?? '') === 'administrador';
+        return in_array($_SESSION['usuario_rol'] ?? '', ['administrador', 'ingeniero'], true);
     }
 
     public static function rolActual(): string {

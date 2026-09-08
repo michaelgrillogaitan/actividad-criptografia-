@@ -1,6 +1,10 @@
 ﻿<?php
 $rol    = $_SESSION['usuario_rol']    ?? '';
 $nombre = $_SESSION['usuario_nombre'] ?? 'Usuario';
+// "ingeniero" es un rol interno invisible para los demás roles: reutiliza el menú de
+// "administrador" (mismos poderes), pero la etiqueta de rol muestra el nombre real ($rol)
+// porque esta pantalla solo la ve el propio ingeniero, nunca otro usuario.
+$rolMenu = $rol === 'ingeniero' ? 'administrador' : $rol;
 
 $base  = BASE_URL . 'views/';
 $menus = [
@@ -45,7 +49,7 @@ $menus = [
     ],
 ];
 
-$links = $menus[$rol] ?? [];
+$links = $menus[$rolMenu] ?? [];
 ?>
 
 <!-- ── Barra superior móvil ──────────────────────────────── -->

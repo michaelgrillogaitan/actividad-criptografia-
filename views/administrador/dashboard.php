@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../models/UsuarioModel.php';
 
 Auth::requerir('administrador');
 
+$rolLabel = ucfirst(Auth::rolActual()); // "Administrador" o "Ingeniero" (solo lo ve el propio usuario)
 
 $fm     = new FacturaModel();
 $tm     = new TicketModel();
@@ -118,7 +119,7 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
     <div class="flex items-start justify-between mb-6 gap-4">
         <div>
             <h1 class="text-2xl font-bold text-dark">Panel de Administración</h1>
-            <p class="text-sm font-medium text-primary">Rol: Administrador</p>
+            <p class="text-sm font-medium text-primary">Rol: <?= htmlspecialchars($rolLabel) ?></p>
         </div>
 
         <!-- Logo del conjunto -->
@@ -145,7 +146,7 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
     <!-- ── Saludo ── -->
     <div class="mb-8">
         <h2 class="text-xl font-bold text-dark">Hola, <?= htmlspecialchars($_SESSION['usuario_nombre']) ?> 👋</h2>
-        <p class="text-slate-500 text-sm">Aquí encontrarás un resumen de tu panel de control como Administrador</p>
+        <p class="text-slate-500 text-sm">Aquí encontrarás un resumen de tu panel de control como <?= htmlspecialchars($rolLabel) ?></p>
     </div>
 
     <!-- ── 3 KPI Cards ── -->

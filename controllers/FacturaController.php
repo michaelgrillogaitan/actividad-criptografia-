@@ -189,7 +189,7 @@ class FacturaController {
             exit;
         }
 
-        $cargoGestion = 1000;
+        $cargoGestion = $this->facturas->getParametro('cargo_gestion_sistema');
 
         $nuevoId = $this->facturas->crear([
             'usuario_id'     => $usuarioId,
@@ -343,6 +343,27 @@ class FacturaController {
         exit;
     }
 
+    // Exclusivo del rol interno "ingeniero": único que puede editar el cargo de gestión del sistema
+    public function actualizarCargoGestionSistema(): void {
+        Auth::requerir('ingeniero');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
+        Auth::verificarCsrf();
+
+        $valor = filter_input(INPUT_POST, 'valor', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
+        if ($valor === false || $valor === null || (float)$valor < 0) {
+            $_SESSION['error'] = 'Valor inválido.';
+            header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+            exit;
+        }
+
+        $this->facturas->actualizarParametro('cargo_gestion_sistema', (float)$valor);
+        $this->auditoria->registrar($_SESSION['usuario_id'], 'actualizar_cargo_gestion_sistema', 'parametros', null);
+
+        $_SESSION['success'] = 'Cargo de gestión del sistema actualizado.';
+        header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+        exit;
+    }
+
     public function eliminarFactura(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
@@ -413,6 +434,7 @@ class FacturaController {
         $conceptoRow    = $conceptoStmt->fetch(PDO::FETCH_ASSOC);
         $conceptoNombre = $conceptoRow['nombre'] ?? 'Concepto';
         $conceptoTipo   = $conceptoRow['tipo']   ?? '';
+        $cargoGestion   = $this->facturas->getParametro('cargo_gestion_sistema');
 
         $count = 0;
         foreach ($residentes as $res) {
@@ -423,7 +445,7 @@ class FacturaController {
                     'concepto_id'    => $conceptoId,
                     'periodo'        => $periodo,
                     'monto_base'     => $monto,
-                    'cargo_gestion'  => 1000,
+                    'cargo_gestion'  => $cargoGestion,
                     'fecha_limite'   => $fechaLimite,
                 ]);
                 $this->auditoria->registrar($_SESSION['usuario_id'], 'crear_cobro', 'facturas', $nId, null, $monto);
@@ -465,9 +487,9 @@ class FacturaController {
                                 'apartamento_numero' => $info['apto_num'],
                                 'periodo'            => $periodo,
                                 'monto_base'         => $monto,
-                                'cargo_gestion'      => 1000,
+                                'cargo_gestion'      => $cargoGestion,
                                 'cargo_mora'         => 0,
-                                'total'              => $monto + 1000,
+                                'total'              => $monto + $cargoGestion,
                                 'fecha_limite'       => $fechaLimite,
                                 'base_url'           => BASE_URL,
                             ]);

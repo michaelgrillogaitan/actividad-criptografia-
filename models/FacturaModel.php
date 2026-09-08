@@ -427,7 +427,7 @@ class FacturaModel extends BaseModel {
                     (SELECT id FROM conceptos_cobro WHERE tipo = 'administracion' AND activo = 1 LIMIT 1),
                     DATE_FORMAT(CURDATE(), '%Y-%m-01'),
                     (SELECT valor FROM parametros WHERE clave = 'cargo_administracion'),
-                    1000,
+                    (SELECT valor FROM parametros WHERE clave = 'cargo_gestion_sistema'),
                     DATE_ADD(CURDATE(), INTERVAL (SELECT COALESCE(valor, 30) FROM parametros WHERE clave = 'dias_pago') DAY),
                     1
              FROM historial_propiedad hp

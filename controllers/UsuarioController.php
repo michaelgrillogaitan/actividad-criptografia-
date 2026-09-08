@@ -31,6 +31,13 @@ class UsuarioController {
             exit;
         }
 
+        // El rol "ingeniero" es interno y nunca se crea desde la aplicación (solo por BD)
+        if ($this->usuarios->esRolIngeniero($data['rol_id'])) {
+            $_SESSION['error'] = 'Rol inválido.';
+            header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+            exit;
+        }
+
         $roles     = $this->usuarios->getRoles();
         $rolNombre = '';
         foreach ($roles as $r) {
@@ -86,6 +93,14 @@ class UsuarioController {
         }
 
         $antes = $this->usuarios->getById($id);
+
+        // El rol "ingeniero" es interno: no se puede asignar ni quitar desde la aplicación
+        if (($antes && $antes['rol'] === 'ingeniero') || $this->usuarios->esRolIngeniero($data['rol_id'])) {
+            $_SESSION['error'] = 'Rol inválido.';
+            header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
+            exit;
+        }
+
         try {
             $this->usuarios->actualizar($id, $data);
         } catch (\Throwable $e) {

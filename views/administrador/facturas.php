@@ -43,6 +43,8 @@ $topeLegal       = $fm->getParametro('tope_legal_mora');
 $diasPago        = (int)($fm->getParametro('dias_pago') ?: 30);
 $diasDescuento   = (int)$fm->getParametro('dias_descuento_puntual');
 $montoDescuento  = $fm->getParametro('descuento_puntual');
+$esIngeniero        = Auth::rolActual() === 'ingeniero';
+$cargoGestionSistema = $esIngeniero ? $fm->getParametro('cargo_gestion_sistema') : null;
 
 // Generación automática
 try { $autoAdmin   = $fm->generarMesAutomatico();        } catch (PDOException) { $autoAdmin   = 0; }
@@ -832,6 +834,26 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
             </button>
         </div>
         </form>
+        <?php if ($esIngeniero): ?>
+        <div class="px-6 pb-6 pt-2 border-t border-slate-100">
+            <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
+                <input type="hidden" name="action" value="actualizar_cargo_gestion_sistema">
+                <?= Auth::campoCsrf() ?>
+                <label for="pCargoGestionSistema" class="block text-xs font-semibold text-slate-600 mb-2">
+                    <i class="fa-solid fa-gear text-primary mr-1"></i>Cargo de gestión del sistema ($/factura)
+                </label>
+                <div class="flex gap-2 items-center">
+                    <input id="pCargoGestionSistema" type="number" name="valor" value="<?= $cargoGestionSistema ?>" min="0" step="0.01" required
+                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <button type="submit"
+                            class="px-4 py-2 bg-dark hover:bg-slate-700 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
+                        Actualizar
+                    </button>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">Actual: $<?= number_format($cargoGestionSistema,0,',','.') ?>/factura</p>
+            </form>
+        </div>
+        <?php endif; ?>
     </div>
 </div>
 

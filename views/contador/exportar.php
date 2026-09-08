@@ -204,6 +204,7 @@ if ($format === 'pdf') {
 <head>
     <meta charset="UTF-8">
     <title>Reporte Financiero – Habbit</title>
+    <link rel="icon" type="image/png" href="<?= BASE_URL ?>assets/logos/FAVICON.png?v=2">
     <style>
         * { margin:0; padding:0; box-sizing:border-box; }
         body { font-family:'Segoe UI',Arial,sans-serif; font-size:12px; color:#1e293b; padding:28px; }

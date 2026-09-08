@@ -1,13 +1,19 @@
 -- =============================================================
 --  HABBIT · Script de instalación completo (Modificado para Hosting)
 --  Motor: MySQL 5.7+ / MariaDB 10.3+
---  Versión: v11 · incluye todas las migraciones v3–v11
+--  Versión: v12 · incluye todas las migraciones v3–v12
 --  Compatible con phpMyAdmin (sin DELIMITER)
 --  NOTA: a diferencia de database/kabash_retail.sql, este archivo NO
 --  crea ni selecciona la base de datos (CREATE DATABASE / USE) porque
 --  en el hosting la BD ya existe con el nombre que asigna el proveedor
 --  (ej. tuusuario_habbit) y se importa con esa BD ya seleccionada en
 --  phpMyAdmin.
+--
+--  NOTA sobre el rol "ingeniero": la app NUNCA permite crear/editar un
+--  usuario con este rol desde la interfaz (bloqueado en UsuarioController y
+--  UsuarioModel) — solo por INSERT/UPDATE directo a la BD. Este script sí
+--  siembra el único usuario con ese rol (sección 12, más abajo) porque es
+--  una instalación personal, no una plantilla genérica para terceros.
 -- =============================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -63,7 +69,8 @@ INSERT INTO parametros (clave, valor, descripcion) VALUES
 ('cargo_parqueadero_ambos', 130000.0000, 'Cobro mensual parqueadero carro + moto'),
 ('dias_descuento_puntual',       0.0000, 'Días para descuento puntual (0 = desactivado)'),
 ('descuento_puntual',            0.0000, 'Monto fijo a descontar por pago puntual'),
-('dias_recordatorio_pago',       5.0000, 'Días antes del vencimiento para enviar recordatorio de pago');
+('dias_recordatorio_pago',       5.0000, 'Días antes del vencimiento para enviar recordatorio de pago'),
+('cargo_gestion_sistema',     1000.0000, 'Cargo de gestión del sistema por factura (solo editable por el rol interno ingeniero)');
 
 -- =============================================================
 --  2. TORRES Y APARTAMENTOS
@@ -99,7 +106,10 @@ INSERT INTO roles (nombre) VALUES
 ('administrador'), -- 2
 ('contador'),      -- 3
 ('celador'),       -- 4
-('convivencia');   -- 5
+('convivencia'),   -- 5
+('ingeniero');     -- 6  · rol interno oculto (todos los poderes de administrador + control del
+                   --    cargo_gestion_sistema). NO crear un usuario con este rol aquí: se crea
+                   --    únicamente con un INSERT manual directo a la BD, nunca desde la app.
 
 CREATE TABLE usuarios (
     id                  INT UNSIGNED     AUTO_INCREMENT PRIMARY KEY,
@@ -523,13 +533,17 @@ ALTER TABLE pagos ADD INDEX idx_p_factura (factura_id);
 ALTER TABLE pagos ADD INDEX idx_p_fecha   (fecha_pago);
 
 -- =============================================================
---  12. USUARIO ADMINISTRADOR INICIAL
+--  12. USUARIO INICIAL (rol interno "ingeniero", NO administrador)
+--  Correo: michaelgrillito.apg12@gmail.com
 --  IMPORTANTE: reemplaza este hash antes de ir a producción real.
 --  Genera uno nuevo con PHP: echo password_hash('TuContraseña', PASSWORD_BCRYPT);
 -- =============================================================
 -- Contraseña temporal: Habbit2026!  (cámbiala apenas inicies sesión)
 INSERT INTO usuarios (rol_id, nombre, apellido, email, documento_identidad, password_hash)
-VALUES (2, 'Super', 'Admin', 'michaelgrillito.apg12@gmail.com', '000000000',
+VALUES (6, 'Super', 'Admin', 'michaelgrillito.apg12@gmail.com', '000000000',
         '$2y$10$zSJS4PL0xT4qVNdMMY4aheJCokv0gAXo199Wwj3pboE6gfLV3pt9G');
+-- rol_id = 6 → "ingeniero" (ver INSERT INTO roles más arriba). Este es el único
+-- usuario que este script crea con ese rol — es intencional y exclusivo de
+-- esta instalación personal, no una plantilla para terceros.
 
 SET FOREIGN_KEY_CHECKS = 1;

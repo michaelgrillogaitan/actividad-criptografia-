@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= Auth::generarCsrf() ?>">
     <title><?= htmlspecialchars($pageTitle ?? 'Habbit') ?></title>
-    <link rel="icon" type="image/png" href="<?= BASE_URL ?>assets/logos/FAVICON.png">
+    <link rel="icon" type="image/png" href="<?= BASE_URL ?>assets/logos/FAVICON.png?v=2">
 
     <!-- ── Tema: aplicar ANTES de renderizar para evitar flash ── -->
     <script>

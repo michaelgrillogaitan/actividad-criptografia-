@@ -28,7 +28,7 @@ $pageTitle = 'Verificación de acceso – Habbit';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($pageTitle) ?></title>
-    <link rel="icon" type="image/png" href="<?= BASE_URL ?>assets/logos/FAVICON.png">
+    <link rel="icon" type="image/png" href="<?= BASE_URL ?>assets/logos/FAVICON.png?v=2">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {

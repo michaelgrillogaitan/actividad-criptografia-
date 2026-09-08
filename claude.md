@@ -12,7 +12,7 @@ Permite manejar usuarios, pagos, tickets, facturación, noticias, encuestas, res
 
 ## Roles del Sistema
 
-El sistema tiene **5 roles**:
+El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero`, ver sección dedicada más abajo):
 
 | Rol | Descripción |
 |---|---|
@@ -21,6 +21,7 @@ El sistema tiene **5 roles**:
 | **Contador** | Reportes financieros, exportación de datos, y gestión completa de las solicitudes que le llegan (`destino_rol='contador'`): paz y salvo, copia de factura, trámites contables, acuerdos de pago. |
 | **Celador** | Reporta incidencias vía solicitudes/tickets. Acceso al Chatbot IA. |
 | **Convivencia** | Gestiona conflictos entre residentes vía las solicitudes que le llegan (`destino_rol='convivencia'`). Puede escalar un caso al Administrador. Acceso al Chatbot IA. |
+| **Ingeniero** *(oculto)* | Rol interno con todos los poderes de Administrador + control exclusivo de `cargo_gestion_sistema`. Nunca aparece en ninguna UI/dropdown/lista. Ver «Rol Interno: Ingeniero». |
 
 > El rol "residente" fue renombrado a **"titular"** en toda la codebase. Los titulares pueden registrar residentes del hogar bajo su cargo.
 
@@ -64,7 +65,7 @@ El sistema tiene **5 roles**:
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v11
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v12
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -123,6 +124,8 @@ El sistema tiene **5 roles**:
 **Nombre de la BD**: `habbit`
 Script: `database/kabash_retail.sql` (importar en phpMyAdmin sobre BD vacía)
 
+> ⚠️ **`database/kabash_retail.sql` trae su propio `CREATE DATABASE IF NOT EXISTS habbit; USE habbit;`** y empieza con `DROP TABLE IF EXISTS` de todas las tablas. Si necesitas probarlo/validarlo, **nunca** lo corras con `mysql -u... < kabash_retail.sql` sin más — eso apunta directo a la BD `habbit` real y la borra por completo (ya pasó una vez en esta sesión). Para probarlo de forma segura, edita una copia temporal cambiando el nombre de la BD, o usa `database/kabash_retail - copia.sql` (la variante "para hosting" que SÍ es segura de importar con `mysql -u... <db_de_prueba> < archivo.sql` porque no trae `CREATE DATABASE`/`USE`).
+
 Las migraciones nuevas se hacen con flags de sesión en `config/config.php`:
 ```php
 if (empty($_SESSION['_migrated_vN'])) {
@@ -131,7 +134,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 }
 ```
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -147,17 +150,19 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `facturas`, `tickets`, `historial_propiedad`, `asignaciones_parqueadero`, `reservas`, `pagos` | Índices de rendimiento (varios) | v10 |
 | `categorias_ticket` | `criticidad ENUM('baja','media','urgente')`, `destino_rol ENUM('administrador','contador','convivencia')`, `exencion_admin TINYINT(1)`, `activo TINYINT(1)` | v11 |
 | `tickets` | `destino_rol ENUM('administrador','contador','convivencia')`, `visible_admin_exencion TINYINT(1)`, `escalado_admin TINYINT(1)`; `prioridad` pasa de `ENUM('baja','media','alta')` a `ENUM('baja','media','urgente')` | v11 |
+| `roles` | fila `ingeniero` (id 6) — rol interno oculto, ver «Rol Interno: Ingeniero» | v12 |
+| `parametros` | fila `cargo_gestion_sistema` (valor por defecto 1000.0000) — antes hardcodeado en varios sitios, ahora editable solo por `ingeniero` | v12 |
 
-> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v11 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
+> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v12 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
 
 ### Tablas
 
 | Tabla | Descripción |
 |---|---|
-| `parametros` | Configuración global (cuotas, tasas, días) |
+| `parametros` | Configuración global (cuotas, tasas, días, `cargo_gestion_sistema`) |
 | `torres` | Torres del conjunto |
 | `apartamentos` | Unidades residenciales |
-| `roles` | titular, administrador, contador, celador, convivencia |
+| `roles` | titular, administrador, contador, celador, convivencia, **ingeniero** (interno, oculto — nunca listar en UI) |
 | `usuarios` | Todos los usuarios; incluye `notif_noticias`, `tipo_vehiculo`, `dia_cobro` |
 | `historial_propiedad` | Relación titular ↔ apartamento (propietario/arrendatario) |
 | `residentes_hogar` | Residentes del hogar registrados por el titular |
@@ -204,9 +209,45 @@ if (empty($_SESSION['_migrated_vN'])) {
 
 - **Conceptos**: Administración, Arriendo, Multas, Cuotas Extraordinarias, Parqueadero
 - **Estados**: Pagado (verde) · Pendiente (amarillo) · Mora/Vencido (rojo)
-- **Cargo fijo**: $1.000 de gestión por factura
+- **Cargo fijo**: gestión por factura, configurable en `parametros.cargo_gestion_sistema` (default $1.000) — se lee con `FacturaModel::getParametro('cargo_gestion_sistema')`; **solo el rol interno `ingeniero` puede editarlo** (ver «Rol Interno: Ingeniero»)
 - **Mora**: tasa mensual configurable en `parametros`; se recalcula en cada `actualizarMora()`
 - Pasarela de pagos: pendiente
+
+---
+
+## Rol Interno: Ingeniero
+
+Rol invisible añadido en v12 para uso exclusivo del dueño/operador de la plataforma (no es un rol de negocio del conjunto residencial). Tiene **todos los poderes de `administrador`** más el control exclusivo del cargo de gestión del sistema.
+
+### Cómo funciona la herencia de permisos
+`Auth::requerir()` (`config/auth.php`) centraliza todo:
+```php
+$rolActual = $_SESSION['usuario_rol'] ?? '';
+if ($rolActual === 'ingeniero' && in_array('administrador', $rolesPermitidos, true)) {
+    return; // autorizado — no hace falta tocar cada vista
+}
+```
+Como casi toda la app usa `Auth::requerir('administrador')` (o listas que incluyen `'administrador'`), `ingeniero` pasa automáticamente por **todas** esas vistas sin necesidad de editarlas una por una. `Auth::esAdmin()` también trata `ingeniero` como admin. Excepciones puntuales donde el rol se compara "a mano" contra `$_SESSION['usuario_rol']` (no vía `Auth::requerir()`) se normalizan manualmente a `'administrador'` en cada archivo: `views/layouts/sidebar.php` (menú y etiqueta de rol mostrados), `views/layouts/chatbot_widget.php` (visibilidad del widget), `index.php` (redirect post-login), `controllers/AuthController.php` (disparo de 2FA).
+
+### Invisibilidad total (nunca aparece en la UI)
+- `UsuarioModel::getRoles()` excluye `ingeniero` con `WHERE nombre <> 'ingeniero'` — es la única fuente de los `<select>` de rol y del JSON embebido en `views/administrador/usuarios.php`, así que basta este filtro para ocultarlo en toda esa pantalla.
+- `UsuarioModel::getTodos()` (lista de usuarios del admin) excluye cualquier usuario cuyo rol sea `ingeniero`.
+- `UsuarioModel::getRolPorNombre()` rechaza explícitamente el string `"ingeniero"` (cierra también la vía de importación CSV en `ImportController`).
+- El sidebar reutiliza el menú de `administrador` (`$rolMenu = $rol === 'ingeniero' ? 'administrador' : $rol;`) — mismos enlaces/poderes. La etiqueta de rol bajo el nombre sí muestra el valor real (`$rol`, "Ingeniero") porque esa pantalla solo la ve el propio ingeniero al iniciar sesión, nunca otro usuario — no rompe la invisibilidad frente a los demás roles.
+
+### Solo se crea por base de datos, nunca por la app
+- `UsuarioController::crear()` y `actualizar()` rechazan (con `UsuarioModel::esRolIngeniero($rolId)`) cualquier intento de asignar ese rol vía POST, sin importar el origen del request — la interfaz jamás puede crear ni convertir a nadie en `ingeniero`.
+- `database/kabash_retail.sql` y `database/kabash_retail - copia.sql` **sí siembran directamente** el único usuario con este rol (sección 12 del script, `rol_id = 6`, correo `michaelgrillito.apg12@gmail.com`) — es una decisión deliberada porque son instalaciones personales de Michael, no una plantilla genérica para terceros. La fila del rol en `roles` existe para integridad referencial; el usuario semilla existe porque así lo pidió explícitamente el dueño del proyecto.
+- Para convertir a `ingeniero` cualquier otra cuenta ya existente: `UPDATE usuarios SET rol_id = (SELECT id FROM roles WHERE nombre='ingeniero') WHERE id = ?;` directo en la BD.
+
+### 2FA igual que administrador
+`AuthController::login()` dispara el código por correo para `in_array($usuario['rol'], ['administrador','ingeniero'], true)` (antes era solo `=== 'administrador'`). El resto del flujo (`iniciar2fa`, `verificar2fa`, plantilla `codigo_2fa`) es idéntico y no necesitó cambios.
+
+### Poder exclusivo: `cargo_gestion_sistema`
+- Antes era el literal `1000` hardcodeado en `FacturaModel::generarMesAutomatico()` y en 3 puntos de `FacturaController` (crear factura, cobro masivo, email). Ahora vive en `parametros.cargo_gestion_sistema` y se lee con `FacturaModel::getParametro('cargo_gestion_sistema')` (mismo helper cacheado que usan `cargo_administracion`, etc.).
+- **Nunca** se agregó a `$clavesPermitidas` de `FacturaController::actualizarParametro()` / `actualizarConfigFinanciera()` (los endpoints normales del admin) — así ni un administrador real puede tocarlo, ni siquiera manipulando el POST.
+- Único punto de escritura: `FacturaController::actualizarCargoGestionSistema()`, gateado con `Auth::requerir('ingeniero')` **exacto** (sin el fallback de administrador — aquí si excluye a los admins reales). Ruta: `routes/facturas.php` → `action=actualizar_cargo_gestion_sistema`.
+- El campo para editarlo vive en `views/administrador/facturas.php`, dentro del mismo modal "Configuración financiera", pero solo se renderiza si `Auth::rolActual() === 'ingeniero'` — un admin normal ni siquiera ve el `<input>` en el HTML.
 
 ---
 
@@ -452,7 +493,8 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Código modular, estructura MVC básica, sin frameworks PHP
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
-- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v11**)
+- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v12**)
+- El rol `ingeniero` es interno y oculto (ver «Rol Interno: Ingeniero»): cualquier consulta/vista nueva que liste roles o usuarios debe excluirlo explícitamente, y cualquier endpoint de creación/edición de usuario debe seguir rechazando ese rol_id
 - La base de datos se llama **`habbit`**; contraseñas en columna **`password_hash`**
 - El chatbot es **PHP puro** en `services/ChatbotService.php`. No crear ni modificar el código Node.js en `/chatbot/`.
 - El chatbot ya tiene TF-IDF propio en PHP; no agregar dependencias de vectores o embeddings externos
@@ -534,7 +576,8 @@ Cambiar también el path de la cookie de sesión (línea ~37):
 - Panel contador con gráficas (`views/contador/dashboard.php`): gráfica de barras de recaudo mensual (cobrado vs mora, 12 meses) y gráfica de cartera por torre (cobrado / pendiente / mora). Usa Chart.js 4 vía CDN. Datos desde `getReporteMensual()` y `getReportePorTorre()`.
 - Cambio de contraseña con código de verificación por email (sin requerir contraseña actual): flujo de 2 pasos, código 6 dígitos en sesión con expiración 15 min, plantilla `views/emails/codigo_verificacion.php`
 
-- 2FA para el rol administrador: al iniciar sesión, si el rol es `administrador`, se envía código 6 dígitos al correo (válido 10 min, máx. 5 intentos). Flujo: `AuthController::iniciar2fa()` → `views/auth/verificar_2fa.php` → `AuthController::verificar2fa()`. Plantilla: `views/emails/codigo_2fa.php`. Se puede reenviar o cancelar (vuelve a login).
+- 2FA para el rol administrador (e ingeniero): al iniciar sesión, si el rol es `administrador` o `ingeniero`, se envía código 6 dígitos al correo (válido 10 min, máx. 5 intentos). Flujo: `AuthController::iniciar2fa()` → `views/auth/verificar_2fa.php` → `AuthController::verificar2fa()`. Plantilla: `views/emails/codigo_2fa.php`. Se puede reenviar o cancelar (vuelve a login).
+- Rol interno `ingeniero` (v12): invisible en toda la UI, todos los poderes de administrador (heredados centralizadamente en `Auth::requerir()`), solo creable con un `UPDATE`/`INSERT` directo en la BD, recibe 2FA igual que administrador, y es el único que puede editar `parametros.cargo_gestion_sistema` (el cargo de $1.000 por factura, antes hardcodeado). Ver «Rol Interno: Ingeniero».
 
 ### Pendientes
 - Pasarela de pagos en línea

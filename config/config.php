@@ -464,4 +464,31 @@ if (empty($_SESSION['_migrated_v11'])) {
     $_SESSION['_migrated_v11'] = true;
 }
 
+if (empty($_SESSION['_migrated_v12'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Rol interno "ingeniero" (invisible en la UI, con todos los poderes de administrador)
+        $__existeRol = $__pdo->query("SELECT COUNT(*) FROM roles WHERE nombre = 'ingeniero'")->fetchColumn();
+        if (!$__existeRol) {
+            $__pdo->exec("INSERT INTO roles (nombre) VALUES ('ingeniero')");
+        }
+
+        // Parámetro editable del cargo de gestión del sistema (antes hardcodeado en 1000)
+        $__existeParam = $__pdo->query("SELECT COUNT(*) FROM parametros WHERE clave = 'cargo_gestion_sistema'")->fetchColumn();
+        if (!$__existeParam) {
+            $__pdo->exec(
+                "INSERT INTO parametros (clave, valor, descripcion) VALUES
+                 ('cargo_gestion_sistema', 1000.0000, 'Cargo de gestión del sistema por factura (solo editable por el rol interno ingeniero)')"
+            );
+        }
+
+        unset($__pdo, $__existeRol, $__existeParam);
+    } catch (Throwable $e) {
+        error_log('[Migración v12] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v12'] = true;
+}
+
 require_once __DIR__ . '/helpers.php';

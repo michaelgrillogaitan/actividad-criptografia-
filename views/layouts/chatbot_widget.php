@@ -10,6 +10,7 @@
  */
 
 $rolActual    = $_SESSION['usuario_rol'] ?? '';
+if ($rolActual === 'ingeniero') { $rolActual = 'administrador'; }
 $rolesPermitidos = ['administrador', 'celador', 'convivencia'];
 
 if (!in_array($rolActual, $rolesPermitidos, true)) return;

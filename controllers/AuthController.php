@@ -32,8 +32,8 @@ class AuthController {
             return;
         }
 
-        // Administrador → 2FA
-        if ($usuario['rol'] === 'administrador') {
+        // Administrador (e Ingeniero, rol interno con los mismos poderes) → 2FA
+        if (in_array($usuario['rol'], ['administrador', 'ingeniero'], true)) {
             $this->iniciar2fa($usuario);
             return;
         }

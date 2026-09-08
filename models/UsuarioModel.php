@@ -38,6 +38,7 @@ class UsuarioModel extends BaseModel {
              LEFT JOIN historial_propiedad hp ON hp.usuario_id = u.id AND hp.fecha_fin IS NULL
              LEFT JOIN apartamentos a ON a.id = hp.apartamento_id
              LEFT JOIN torres t ON t.id = a.torre_id
+             WHERE r.nombre <> 'ingeniero'
              ORDER BY u.creado_en DESC"
         )->fetchAll();
         if (!$tieneParqueadero) {
@@ -176,7 +177,14 @@ class UsuarioModel extends BaseModel {
     }
 
     public function getRoles(): array {
-        return $this->query("SELECT * FROM roles")->fetchAll();
+        // "ingeniero" es un rol interno oculto: nunca debe listarse en ningún selector/UI
+        return $this->query("SELECT * FROM roles WHERE nombre <> 'ingeniero'")->fetchAll();
+    }
+
+    // Verifica si un rol_id corresponde al rol interno "ingeniero" (para bloquear su creación vía la app)
+    public function esRolIngeniero(int $rolId): bool {
+        $row = $this->query("SELECT 1 FROM roles WHERE id = ? AND nombre = 'ingeniero'", [$rolId])->fetch();
+        return $row !== false;
     }
 
     public function obtenerOCrearTorre(string $nombre): int {
@@ -199,6 +207,7 @@ class UsuarioModel extends BaseModel {
 
     public function getRolPorNombre(string $nombre): array|false {
         $nombre = strtolower(trim($nombre));
+        if ($nombre === 'ingeniero') return false; // rol interno: nunca resoluble desde import/formularios
         $row = $this->query("SELECT id FROM roles WHERE LOWER(nombre) = ?", [$nombre])->fetch();
         if ($row) return $row;
         // Alias y correcciones comunes

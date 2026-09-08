@@ -91,6 +91,7 @@ if (!empty($_SESSION['usuario_id'])) {
         'celador'       => 'views/celador/dashboard.php',
     ];
     $rol  = $_SESSION['usuario_rol'] ?? '';
+    if ($rol === 'ingeniero') { $rol = 'administrador'; }
     $dest = $destinos[$rol] ?? 'views/auth/login.php';
 } else {
     $dest = 'views/auth/login.php';
