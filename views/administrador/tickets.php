@@ -22,10 +22,10 @@ $categoriasResidente = $tm->getCategorias('titular');
 $categoriasCelador   = $tm->getCategorias('celador');
 
 // Stats — unfiltered (only by role)
-$statsBase = $tm->getTodos(['rol_creador' => $tabActual]);
+$statsBase = $tm->getParaAdministrador(['rol_creador' => $tabActual]);
 
 // Filtered tickets + date filter in PHP
-$tickets = $tm->getTodos($filtros);
+$tickets = $tm->getParaAdministrador($filtros);
 $tickets = array_values(array_filter(
     $tickets,
     fn($t) => substr($t['creado_en'], 0, 10) >= $fechaDesde
@@ -137,7 +137,7 @@ $pageTitle = 'Solicitudes – Habbit';
                 <label for="tktPrioridad" class="block text-xs text-slate-500 mb-1">Prioridad</label>
                 <select id="tktPrioridad" name="prioridad" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
-                    <?php foreach (['alta'=>'Alta','media'=>'Media','baja'=>'Baja'] as $v=>$l): ?>
+                    <?php foreach (['urgente'=>'Urgente','media'=>'Media','baja'=>'Baja'] as $v=>$l): ?>
                     <option value="<?= $v ?>" <?= $filtros['prioridad'] === $v ? 'selected' : '' ?>><?= $l ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -147,12 +147,11 @@ $pageTitle = 'Solicitudes – Habbit';
                 <label for="tktCategoria" class="block text-xs text-slate-500 mb-1">Categoría</label>
                 <select id="tktCategoria" name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
-                    <?php foreach ($categorias as $cat): if (strtolower($cat['nombre']) === 'otros') continue; ?>
+                    <?php foreach ($categorias as $cat): ?>
                     <option value="<?= $cat['id'] ?>" <?= $filtros['categoria_id'] == $cat['id'] ? 'selected' : '' ?>>
                         <?= htmlspecialchars($cat['nombre']) ?>
                     </option>
                     <?php endforeach; ?>
-                    <option value="otros" <?= $filtros['categoria_id'] === 'otros' ? 'selected' : '' ?>>Otros</option>
                 </select>
             </div>
             <!-- Buttons -->
@@ -213,12 +212,12 @@ $pageTitle = 'Solicitudes – Habbit';
                             <?php endif; ?>
                             <?php foreach ($tickets as $t):
                                 $prioBadge = match($t['prioridad']) {
-                                    'alta'  => 'bg-red-100 text-red-700',
-                                    'media' => 'bg-yellow-100 text-yellow-700',
-                                    default => 'bg-green-100 text-green-700',
+                                    'urgente' => 'bg-red-100 text-red-700',
+                                    'media'   => 'bg-yellow-100 text-yellow-700',
+                                    default   => 'bg-green-100 text-green-700',
                                 };
                                 $prioLabel = match($t['prioridad']) {
-                                    'alta' => 'Alta', 'media' => 'Media', default => 'Baja',
+                                    'urgente' => 'Urgente', 'media' => 'Media', default => 'Baja',
                                 };
                                 $estadoBadge = match($t['estado']) {
                                     'abierto'    => 'bg-blue-100 text-blue-700',
@@ -232,27 +231,33 @@ $pageTitle = 'Solicitudes – Habbit';
                                     'cerrado'    => 'Cerrado',
                                     default      => ucfirst($t['estado']),
                                 };
-                                $asignadoA = !empty($t['reenviado_convivencia'])
-                                    ? 'Convivencia'
-                                    : (($t['asignado_nombre'] ?? '') ?: 'Administración');
+                                $soloLectura = $t['destino_rol'] === 'convivencia'
+                                    && !empty($t['visible_admin_exencion'])
+                                    && empty($t['escalado_admin']);
+                                $asignadoA = match(true) {
+                                    !empty($t['escalado_admin'])        => 'Escalado desde Convivencia',
+                                    $t['destino_rol'] === 'convivencia' => 'Convivencia (solo lectura)',
+                                    $t['destino_rol'] === 'contador'    => 'Contaduría',
+                                    default => ($t['asignado_nombre'] ?? '') ?: 'Administración',
+                                };
                                 $coms = array_map(fn($c) => [
                                     'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
                                     'comentario' => $c['comentario'],
                                     'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
                                 ], $comentariosMap[$t['id']] ?? []);
                                 $td = [
-                                    'id'         => $t['id'],
-                                    'titulo'     => $t['titulo'],
-                                    'descripcion'=> $t['descripcion'],
-                                    'estado'     => $t['estado'],
-                                    'prioridad'  => $t['prioridad'],
-                                    'categoria'  => $t['categoria'],
-                                    'evidencia'  => $t['evidencia_url'] ?? '',
-                                    'creador'    => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
-                                    'asignado'   => $asignadoA,
-                                    'creado_en'  => $t['creado_en'],
-                                    'reenv_conv' => !empty($t['reenviado_convivencia']),
-                                    'comentarios'=> $coms,
+                                    'id'          => $t['id'],
+                                    'titulo'      => $t['titulo'],
+                                    'descripcion' => $t['descripcion'],
+                                    'estado'      => $t['estado'],
+                                    'prioridad'   => $t['prioridad'],
+                                    'categoria'   => $t['categoria'],
+                                    'evidencia'   => $t['evidencia_url'] ?? '',
+                                    'creador'     => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
+                                    'asignado'    => $asignadoA,
+                                    'creado_en'   => $t['creado_en'],
+                                    'soloLectura' => $soloLectura,
+                                    'comentarios' => $coms,
                                 ];
                             ?>
                             <tr class="hover:bg-slate-50/80 transition cursor-pointer ticket-row"
@@ -333,15 +338,27 @@ $pageTitle = 'Solicitudes – Habbit';
                     <i class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform group-open:rotate-180"></i>
                 </summary>
                 <div class="px-5 pb-5 border-t border-slate-100 pt-4 space-y-5">
+                    <?php
+                    $destinoBadge = fn($rol) => match($rol) {
+                        'contador'    => 'bg-purple-50 text-purple-600',
+                        'convivencia' => 'bg-orange-50 text-orange-600',
+                        default       => 'bg-blue-50 text-blue-600',
+                    };
+                    $destinoLabel = fn($rol) => match($rol) {
+                        'contador'    => 'Contaduría',
+                        'convivencia' => 'Convivencia',
+                        default       => 'Administrador',
+                    };
+                    ?>
                     <!-- Residentes -->
                     <div>
                         <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
                             <i class="fa-solid fa-user mr-1"></i>Residentes
                         </p>
                         <div class="flex flex-wrap gap-2">
-                            <?php foreach ($categoriasResidente as $c): $esOtros = strtolower($c['nombre']) === 'otros'; ?>
-                            <span class="<?= $esOtros ? 'bg-slate-200 text-slate-600 ring-1 ring-slate-300' : 'bg-blue-50 text-blue-600' ?> text-xs font-medium px-3 py-1.5 rounded-full">
-                                <?php if ($esOtros): ?><i class="fa-solid fa-ellipsis mr-1 text-[10px]"></i><?php endif; ?>
+                            <?php foreach ($categoriasResidente as $c): ?>
+                            <span class="<?= $destinoBadge($c['destino_rol']) ?> text-xs font-medium px-3 py-1.5 rounded-full"
+                                  title="Va a: <?= $destinoLabel($c['destino_rol']) ?>">
                                 <?= htmlspecialchars($c['nombre']) ?>
                             </span>
                             <?php endforeach; ?>
@@ -353,22 +370,13 @@ $pageTitle = 'Solicitudes – Habbit';
                             <i class="fa-solid fa-shield-halved mr-1"></i>Celadores
                         </p>
                         <div class="flex flex-wrap gap-2">
-                            <?php foreach ($categoriasCelador as $c): $esOtros = strtolower($c['nombre']) === 'otros'; ?>
-                            <span class="<?= $esOtros ? 'bg-slate-200 text-slate-600 ring-1 ring-slate-300' : 'bg-orange-50 text-orange-600' ?> text-xs font-medium px-3 py-1.5 rounded-full">
-                                <?php if ($esOtros): ?><i class="fa-solid fa-ellipsis mr-1 text-[10px]"></i><?php endif; ?>
+                            <?php foreach ($categoriasCelador as $c): ?>
+                            <span class="<?= $destinoBadge($c['destino_rol']) ?> text-xs font-medium px-3 py-1.5 rounded-full"
+                                  title="Va a: <?= $destinoLabel($c['destino_rol']) ?>">
                                 <?= htmlspecialchars($c['nombre']) ?>
                             </span>
                             <?php endforeach; ?>
                         </div>
-                    </div>
-                    <!-- Sección Otros -->
-                    <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
-                            <i class="fa-solid fa-ellipsis mr-1"></i>Sección Otros
-                        </p>
-                        <p class="text-xs text-slate-400">
-                            La categoría <span class="font-medium text-slate-600">Otros</span> se usa cuando la solicitud no encaja en ninguna categoría específica.
-                        </p>
                     </div>
                     <!-- Agregar categoría -->
                     <form method="POST" action="<?= BASE_URL ?>routes/tickets.php" class="flex gap-2 flex-wrap pt-2 border-t border-slate-100">
@@ -461,8 +469,8 @@ function abrirDetalle(t, rowEl) {
     activeRow = rowEl;
     rowEl.classList.add('selected');
 
-    const prioClass = { alta:'bg-red-100 text-red-700', media:'bg-yellow-100 text-yellow-700', baja:'bg-green-100 text-green-700' };
-    const prioLbl   = { alta:'Alta', media:'Media', baja:'Baja' };
+    const prioClass = { urgente:'bg-red-100 text-red-700', media:'bg-yellow-100 text-yellow-700', baja:'bg-green-100 text-green-700' };
+    const prioLbl   = { urgente:'Urgente', media:'Media', baja:'Baja' };
     const estClass  = { abierto:'bg-blue-100 text-blue-700', en_proceso:'bg-yellow-100 text-yellow-700', cerrado:'bg-green-100 text-green-700' };
     const estLbl    = { abierto:'Abierto', en_proceso:'En proceso', cerrado:'Cerrado' };
 
@@ -579,6 +587,11 @@ function abrirDetalle(t, rowEl) {
                 </button>
             </form>
 
+            ${t.soloLectura ? `
+            <p class="mt-2 flex items-center gap-2 text-xs text-slate-400 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">
+                <i class="fa-solid fa-eye text-xs"></i>
+                Caso de Convivencia — solo puedes leer y comentar. El estado lo gestiona Convivencia.
+            </p>` : `
             <!-- Cambiar estado -->
             <form method="POST" action="${BASE_URL}routes/tickets.php" class="flex gap-1.5 mt-2">
                 <input type="hidden" name="action"    value="actualizar_estado">
@@ -592,19 +605,7 @@ function abrirDetalle(t, rowEl) {
                         class="flex items-center gap-1.5 border border-slate-200 hover:bg-slate-100 text-slate-600 px-3 py-2 rounded-xl text-sm font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-rotate text-xs"></i> Cambiar estado
                 </button>
-            </form>
-
-            <!-- Reasignar a convivencia -->
-            <form method="POST" action="${BASE_URL}routes/tickets.php" class="mt-2">
-                <input type="hidden" name="action"    value="reenviar_convivencia">
-                <input type="hidden" name="ticket_id" value="${t.id}">
-                <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
-                <button type="submit"
-                        class="w-full flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 text-slate-600 py-2.5 rounded-xl text-sm font-medium transition">
-                    <i class="fa-solid fa-handshake text-xs"></i>
-                    ${t.reenv_conv ? 'Convivencia ✓ (quitar)' : 'Reasignar a Convivencia'}
-                </button>
-            </form>
+            </form>`}
         </div>
 
         <!-- Historial -->

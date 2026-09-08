@@ -16,11 +16,11 @@ El sistema tiene **5 roles**:
 
 | Rol | Descripción |
 |---|---|
-| **Titular** | Antes llamado "Residente". Visualiza y paga obligaciones, crea tickets, reserva espacios, responde encuestas, registra residentes del hogar. |
-| **Administrador** | Control total: usuarios, pagos, tickets, noticias, encuestas, reservas, chatbot, reportes financieros. |
-| **Contador** | Reportes financieros y exportación de datos. |
-| **Celador** | Reporta incidencias vía tickets. Acceso al Chatbot IA. |
-| **Convivencia** | Gestiona conflictos entre residentes. Acceso al Chatbot IA. |
+| **Titular** | Antes llamado "Residente". Visualiza y paga obligaciones, crea solicitudes/tickets, reserva espacios, responde encuestas, registra residentes del hogar. No ve la prioridad ni el destino de sus solicitudes. |
+| **Administrador** | Control total: usuarios, pagos, noticias, encuestas, reservas, chatbot, reportes financieros. De tickets solo ve los que le llegan a él (`destino_rol='administrador'`) más los casos de Convivencia escalados o marcados como excepción. |
+| **Contador** | Reportes financieros, exportación de datos, y gestión completa de las solicitudes que le llegan (`destino_rol='contador'`): paz y salvo, copia de factura, trámites contables, acuerdos de pago. |
+| **Celador** | Reporta incidencias vía solicitudes/tickets. Acceso al Chatbot IA. |
+| **Convivencia** | Gestiona conflictos entre residentes vía las solicitudes que le llegan (`destino_rol='convivencia'`). Puede escalar un caso al Administrador. Acceso al Chatbot IA. |
 
 > El rol "residente" fue renombrado a **"titular"** en toda la codebase. Los titulares pueden registrar residentes del hogar bajo su cargo.
 
@@ -64,7 +64,7 @@ El sistema tiene **5 roles**:
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v8
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v11
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -80,9 +80,9 @@ El sistema tiene **5 roles**:
 │   │                       auditoria, importar_usuarios, chatbot_config.php
 │   ├── /titular         → dashboard, estado_cuenta, estado_pdf.php, mis_tickets,
 │   │                       reservas, noticias (con toggle notif), mis_residentes
-│   ├── /contador        → dashboard, reporte, exportar (accesible también al admin)
+│   ├── /contador        → dashboard, reporte, exportar (accesible también al admin), tickets (solicitudes contables)
 │   ├── /celador         → dashboard, crear_ticket, mis_tickets
-│   ├── /convivencia     → dashboard, tickets (solicitudes asignadas)
+│   ├── /convivencia     → dashboard, tickets (solicitudes asignadas, con opción de escalar a Admin)
 │   ├── /auth            → login.php, recuperar.php
 │   ├── /emails          → plantillas HTML de correo:
 │   │   ├── _layout.php                → Layout base de todos los correos
@@ -99,8 +99,8 @@ El sistema tiene **5 roles**:
 ├── /assets
 │   ├── /css             → dark.css y estilos globales
 │   ├── /js              → common.js y scripts por módulo
-│   ├── /img             → imágenes generales
-│   └── /logos           → logos del proyecto (PNG, SVG)
+│   ├── /img             → imágenes generales; incluye "pantalla de carga .mp4" (video de carga al iniciar sesión, usado en login.php)
+│   └── /logos           → LOGO.png (icono + wordmark) y FAVICON.png (solo icono); usados en sidebar, login y como favicon (`<link rel="icon">` en head.php y en las vistas de /auth)
 ├── /routes          → auth.php, tickets.php, pagos.php, encuestas.php,
 │                       reservas.php, logout.php, usuarios.php,
 │                       chatbot.php, chatbot_admin.php, recuperar.php
@@ -131,7 +131,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 }
 ```
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -144,6 +144,11 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `historial_propiedad` | `tipo_parqueadero ENUM(...)` | v3 |
 | `facturas` | `notif_mora_enviada TINYINT(1) DEFAULT 0` | v8 |
 | `facturas` | `notif_recordatorio_enviada TINYINT(1) DEFAULT 0` | v9 |
+| `facturas`, `tickets`, `historial_propiedad`, `asignaciones_parqueadero`, `reservas`, `pagos` | Índices de rendimiento (varios) | v10 |
+| `categorias_ticket` | `criticidad ENUM('baja','media','urgente')`, `destino_rol ENUM('administrador','contador','convivencia')`, `exencion_admin TINYINT(1)`, `activo TINYINT(1)` | v11 |
+| `tickets` | `destino_rol ENUM('administrador','contador','convivencia')`, `visible_admin_exencion TINYINT(1)`, `escalado_admin TINYINT(1)`; `prioridad` pasa de `ENUM('baja','media','alta')` a `ENUM('baja','media','urgente')` | v11 |
+
+> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v11 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
 
 ### Tablas
 
@@ -162,8 +167,8 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `conceptos_cobro` | Tipos de cobro (admin, arriendo, multa, cuota, parqueadero) |
 | `facturas` | Facturas mensuales; `total` GENERATED ALWAYS; `notif_mora_enviada` y `notif_recordatorio_enviada` evitan reenvíos |
 | `pagos` | Pagos registrados |
-| `categorias_ticket` | Categorías predefinidas por rol (titular/celador) |
-| `tickets` | Incidencias y reportes; campo `reenviado_convivencia` |
+| `categorias_ticket` | Categorías predefinidas por rol (titular/celador); cada una define `criticidad` (prioridad automática) y `destino_rol` (a quién llega). `activo=0` marca las 55 categorías antiguas (deprecadas, se conservan solo por FK histórico) |
+| `tickets` | Solicitudes/incidencias; `prioridad` y `destino_rol` se copian de la categoría al crear (el creador no los ve ni los elige); `visible_admin_exencion` y `escalado_admin` controlan la visibilidad cruzada con Convivencia (ver «Sistema de Tickets»). Columna vieja `reenviado_convivencia` ya no se usa en código nuevo |
 | `comentarios_ticket` | Comentarios internos en tickets |
 | `noticias` | Comunicados publicados por el admin |
 | `logs_auditoria` | Historial de acciones (BIGINT id); soporta `datos_json` |
@@ -205,12 +210,37 @@ if (empty($_SESSION['_migrated_vN'])) {
 
 ---
 
-## Sistema de Tickets
+## Sistema de Tickets (Solicitudes / PQR)
 
-- Roles que crean: titular (~24 categorías) y celador (~27 categorías)
+- Roles que crean: titular (43 categorías activas) y celador (32 categorías activas)
 - Estados: `abierto` · `en_proceso` · `cerrado`
-- Campos clave: `prioridad`, `asignado_a`, `reenviado_convivencia`, `evidencia_url`
-- El rol `convivencia` ve los tickets con `reenviado_convivencia = 1`
+- Campos clave: `prioridad`, `destino_rol`, `visible_admin_exencion`, `escalado_admin`, `asignado_a`, `evidencia_url`
+
+### Prioridad automática (el usuario NO la elige ni la ve)
+Al crear una solicitud, el usuario solo escoge **categoría** + **descripción** (el selector de prioridad fue eliminado del formulario). El sistema calcula `prioridad` y `destino_rol` copiándolos de la categoría (`categorias_ticket.criticidad` / `.destino_rol`) en el momento de creación — cambios futuros al catálogo no afectan tickets ya creados. La prioridad tampoco se muestra en las vistas del creador (`titular/mis_tickets.php`, `celador/dashboard.php`) ni en su email de confirmación.
+
+### Enrutamiento por categoría
+Cada categoría define a qué rol llega la solicitud: `administrador`, `contador` o `convivencia`. Métodos en `TicketModel`:
+- `getParaAdministrador($filtros)` — `destino_rol='administrador'` OR `escalado_admin=1` OR `visible_admin_exencion=1`
+- `getParaContador($filtros)` — `destino_rol='contador'`
+- `getParaConvivencia($filtros)` — `destino_rol='convivencia'` (se queda visible aunque esté escalado, como historial)
+
+### Regla de excepción (categorías graves de Convivencia)
+Algunas categorías de Convivencia (agresiones, sustancias ilícitas, robos, riesgo de salud/vida, etc.) tienen `exencion_admin=1` → sus tickets nacen con `visible_admin_exencion=1`, así el Admin las ve desde el inicio en **solo lectura + comentario** (no puede cambiar el estado; Convivencia sigue siendo dueño del caso).
+
+### Escalar a Admin (Convivencia → Administrador)
+Cuando un caso de Convivencia se sale de su alcance, el rol `convivencia` puede reenviarlo con el botón "Reenviar a Admin" (`action=escalar_admin` → `TicketController::escalarAdmin()` → `TicketModel::escalarAAdmin()`, pone `escalado_admin=1`). A partir de ahí el caso **pasa a ser del Admin** (control total); Convivencia lo conserva en su listado solo como historial de solo lectura. Esto reemplazó el viejo flujo (Admin → Convivencia vía `reenviado_convivencia`, ya no se usa).
+
+### Autorización de gestión (`TicketController::puedeGestionar()`)
+Determina si un rol de staff puede cambiar el estado / comentar un ticket dado su enrutamiento actual — usado en `actualizarEstado()` y `responder()`:
+```php
+'administrador' => destino_rol === 'administrador' || escalado_admin == 1,
+'contador'      => destino_rol === 'contador',
+'convivencia'   => destino_rol === 'convivencia' && escalado_admin == 0,
+```
+
+### Acciones en `routes/tickets.php`
+`crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder`
 
 ---
 
@@ -254,9 +284,10 @@ $mailer->enviar('destino@email.com', 'Asunto', $html);
 
 | Evento | Destinatario | Plantilla |
 |---|---|---|
-| Ticket creado | Administrador(es) | `ticket_nueva_solicitud` |
-| Ticket creado | Titular o Celador (quien lo creó) | `ticket_confirmacion` |
-| Ticket respondido por admin/convivencia | Titular o Celador (quien creó) | `ticket_respuesta` |
+| Ticket creado | Rol destino según categoría (admin/contador/convivencia); si es Convivencia con `exencion_admin=1` también se notifica al admin | `ticket_nueva_solicitud` |
+| Ticket creado | Titular o Celador (quien lo creó) — sin mostrar prioridad | `ticket_confirmacion` |
+| Ticket escalado a Admin | Administrador(es) | `ticket_nueva_solicitud` (reusa plantilla) |
+| Ticket respondido por admin/contador/convivencia | Titular o Celador (quien creó) | `ticket_respuesta` |
 | Pago registrado | Titular | `pago_confirmacion` |
 | Factura creada — concepto general | Titular | `factura_administracion` |
 | Factura creada — tipo multa | Titular | `factura_multa` |
@@ -421,7 +452,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Código modular, estructura MVC básica, sin frameworks PHP
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
-- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v9**)
+- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v11**)
 - La base de datos se llama **`habbit`**; contraseñas en columna **`password_hash`**
 - El chatbot es **PHP puro** en `services/ChatbotService.php`. No crear ni modificar el código Node.js en `/chatbot/`.
 - El chatbot ya tiene TF-IDF propio en PHP; no agregar dependencias de vectores o embeddings externos
@@ -482,8 +513,9 @@ Cambiar también el path de la cookie de sesión (línea ~37):
 - Autenticación y 5 roles (titular, administrador, contador, celador, convivencia)
 - Recuperación de contraseña por email (clave temporal)
 - Noticias con toggle de notificaciones por titular
-- Tickets (titular y celador, reenvío a convivencia)
+- Sistema de Solicitudes/Tickets rediseñado (v11): prioridad automática por categoría (el usuario no la elige ni la ve), enrutamiento a Administrador/Contador/Convivencia según categoría, excepción de visibilidad para casos graves de Convivencia (solo lectura para admin), escalamiento Convivencia→Admin con transferencia de control, nueva vista de gestión para Contador
 - Dashboard del rol convivencia con KPIs y tickets asignados
+- Logos reales del proyecto (LOGO.png / FAVICON.png) en sidebar, login y favicon; pantalla de carga con video al iniciar sesión
 - Notificaciones de correo: ticket creado (al admin y al creador), respondido, pago, factura, multa, mora automática, noticia, recuperar contraseña
 - Mora automática: email se envía en el momento que se detecta el vencimiento (una sola vez por factura)
 - Recordatorio de pago automático: email N días antes del vencimiento vía cron diario (configurable en `parametros`)

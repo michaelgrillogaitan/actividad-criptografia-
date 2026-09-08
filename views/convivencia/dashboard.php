@@ -6,7 +6,7 @@ require_once __DIR__ . '/../../models/TicketModel.php';
 Auth::requerir('convivencia');
 
 $tm   = new TicketModel();
-$todos = $tm->getConvivencia([]);
+$todos = $tm->getParaConvivencia([]);
 
 $abiertos  = count(array_filter($todos, fn($t) => $t['estado'] === 'abierto'));
 $enProceso = count(array_filter($todos, fn($t) => $t['estado'] === 'en_proceso'));
@@ -17,9 +17,9 @@ $total     = count($todos);
 $recientes = array_slice($todos, 0, 5);
 
 $prioridadClases = [
-    'alta'  => 'bg-red-100 text-red-700',
-    'media' => 'bg-yellow-100 text-yellow-700',
-    'baja'  => 'bg-green-100 text-green-700',
+    'urgente' => 'bg-red-100 text-red-700',
+    'media'   => 'bg-yellow-100 text-yellow-700',
+    'baja'    => 'bg-green-100 text-green-700',
 ];
 $estadoClases = [
     'abierto'    => 'bg-blue-100 text-blue-700',

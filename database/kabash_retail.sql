@@ -1,7 +1,7 @@
 -- =============================================================
 --  HABBIT · Script de instalación completo
 --  Motor: MySQL 5.7+ / MariaDB 10.3+
---  Versión: v9 · incluye todas las migraciones v3–v9
+--  Versión: v11 · incluye todas las migraciones v3–v11
 --  Compatible con phpMyAdmin (sin DELIMITER)
 -- =============================================================
 --  INSTRUCCIONES:
@@ -15,6 +15,13 @@
 --  · historial_propiedad: tipo_parqueadero
 --  · facturas:            notif_mora_enviada, notif_recordatorio_enviada
 --  · parametros:          dias_recordatorio_pago
+--  · categorias_ticket:   criticidad, destino_rol, exencion_admin, activo
+--  · tickets:             destino_rol, visible_admin_exencion, escalado_admin
+--                         (prioridad ahora es ENUM('baja','media','urgente'))
+--
+--  NOTA: los procedimientos sp_archivar_antiguos() y sp_generar_facturas_mes()
+--  documentados en CLAUDE.md NO están incluidos en este script (brecha
+--  preexistente, no introducida por esta migración) — créalos aparte si los usas.
 -- =============================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -284,85 +291,116 @@ CREATE TABLE pagos (
 --  6. TICKETS
 -- =============================================================
 CREATE TABLE categorias_ticket (
-    id     INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    nombre VARCHAR(100) NOT NULL,
-    rol    ENUM('titular','celador') NOT NULL DEFAULT 'titular'
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre         VARCHAR(100) NOT NULL,
+    rol            ENUM('titular','celador') NOT NULL DEFAULT 'titular',
+    criticidad     ENUM('baja','media','urgente') NOT NULL DEFAULT 'media',
+    destino_rol    ENUM('administrador','contador','convivencia') NOT NULL DEFAULT 'administrador',
+    exencion_admin TINYINT(1) NOT NULL DEFAULT 0,
+    activo         TINYINT(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO categorias_ticket (nombre, rol) VALUES
-('Solicitud ingreso de trasteo',                           'titular'),
-('Solicitud salida de muebles, electrodomésticos u otros', 'titular'),
-('Solicitud alquiler salón social',                        'titular'),
-('Reportar novedad en zonas comunes',                      'titular'),
-('Solicitud de mantenimiento interno del apartamento',     'titular'),
-('Reporte de daños estructurales o filtraciones',          'titular'),
-('Autorización ingreso de técnicos o proveedores',         'titular'),
-('Solicitud de paz y salvo',                               'titular'),
-('Solicitud certificado de residencia',                    'titular'),
-('Solicitud copia de factura o estado de cuenta',          'titular'),
-('Solicitud acuerdo de pago',                              'titular'),
-('Registro o actualización de vehículo',                   'titular'),
-('Reporte de vehículo desconocido',                        'titular'),
-('Solicitud cambio de parqueadero',                        'titular'),
-('Registro de mascota',                                    'titular'),
-('Reporte de incidente con mascota',                       'titular'),
-('Queja relacionada con mascotas',                         'titular'),
-('Reporte de ruido excesivo',                              'titular'),
-('Reporte de comportamiento inadecuado',                   'titular'),
-('Conflictos entre vecinos',                               'titular'),
-('Reporte de paquete no entregado',                        'titular'),
-('Reportar queja o reclamo',                               'titular'),
-('Enviar sugerencia o propuesta de mejora',                'titular'),
-('Otros',                                                  'titular'),
-('Llamado de atención por ruido excesivo',                 'celador'),
-('Pelea o conflicto entre vecinos',                        'celador'),
-('Daño a zonas comunes',                                   'celador'),
-('Comportamiento inadecuado de residentes o visitantes',   'celador'),
-('Consumo de alcohol en zonas no permitidas',              'celador'),
-('Uso indebido de zonas comunes',                          'celador'),
-('Mascota sin correa o sin control',                       'celador'),
-('Incidente con mascota',                                  'celador'),
-('Vehículo mal parqueado',                                 'celador'),
-('Vehículo no autorizado',                                 'celador'),
-('Obstrucción de parqueadero o zona de circulación',       'celador'),
-('Persona sospechosa dentro del conjunto',                 'celador'),
-('Visitante no autorizado',                                'celador'),
-('Domiciliario o proveedor no autorizado',                 'celador'),
-('Puerta, reja o acceso abierto indebidamente',            'celador'),
-('Falla en cámaras de seguridad',                          'celador'),
-('Falla en iluminación de zonas comunes',                  'celador'),
-('Falla en ascensor',                                      'celador'),
-('Fuga de agua o filtración visible',                      'celador'),
-('Emergencia médica',                                      'celador'),
-('Incidente de seguridad',                                 'celador'),
-('Hurto o intento de hurto',                               'celador'),
-('Daño en cerraduras, puertas o accesos',                  'celador'),
-('Basura o escombros en zonas comunes',                    'celador'),
-('Mal manejo de residuos',                                 'celador'),
-('Reporte de trasteo no autorizado',                       'celador'),
-('Reporte de mudanza fuera de horario',                    'celador'),
-('Alteración del orden público',                           'celador'),
-('Reporte de objeto abandonado',                           'celador'),
-('Novedad general de turno',                               'celador'),
-('Otros',                                                  'celador');
+INSERT INTO categorias_ticket (nombre, rol, criticidad, destino_rol, exencion_admin) VALUES
+-- Titular → Administrador / Contador
+('Solicitud ingreso de trasteo',                                         'titular', 'baja',    'administrador', 0),
+('Solicitud salida de muebles, electrodomésticos u otros',               'titular', 'baja',    'administrador', 0),
+('Solicitud alquiler salón social',                                      'titular', 'baja',    'administrador', 0),
+('Reportar novedad en zonas comunes',                                    'titular', 'media',   'administrador', 0),
+('Solicitud de mantenimiento interno del apartamento',                   'titular', 'media',   'administrador', 0),
+('Reporte de daños estructurales o filtraciones',                        'titular', 'urgente', 'administrador', 0),
+('Autorización ingreso de técnicos o proveedores',                       'titular', 'baja',    'administrador', 0),
+('Solicitud de paz y salvo',                                             'titular', 'baja',    'contador',      0),
+('Solicitud certificado de residencia',                                  'titular', 'baja',    'administrador', 0),
+('Solicitud copia de factura o estado de cuenta',                        'titular', 'baja',    'contador',      0),
+('Otro tipo de solicitud contable',                                      'titular', 'baja',    'contador',      0),
+('Solicitud acuerdo de pago',                                            'titular', 'media',   'contador',      0),
+('Registro o actualización de vehículo',                                 'titular', 'baja',    'administrador', 0),
+('Reporte de vehículo desconocido',                                      'titular', 'media',   'administrador', 0),
+('Solicitud relacionada con parqueadero',                                'titular', 'media',   'administrador', 0),
+('Registro de mascota',                                                  'titular', 'baja',    'administrador', 0),
+('Reporte de paquete no entregado',                                      'titular', 'media',   'administrador', 0),
+('Enviar sugerencia o propuesta de mejora',                              'titular', 'media',   'administrador', 0),
+('Reportar queja o reclamo',                                             'titular', 'media',   'administrador', 0),
+('Otro trámite administrativo o legal',                                  'titular', 'media',   'administrador', 0),
+('Reporte de riesgo de seguridad',                                       'titular', 'urgente', 'administrador', 0),
+('Reporte de contaminación, derrames, plagas o salubridad',              'titular', 'urgente', 'administrador', 0),
+('Reportar robo o daño mayor',                                           'titular', 'urgente', 'administrador', 0),
+('Fallas en servicios básicos del conjunto',                             'titular', 'urgente', 'administrador', 0),
+-- Titular → Comité de Convivencia
+('Reporte de incidente LEVE con mascota',                                'titular', 'baja',    'convivencia', 0),
+('Reporte de incidente GRAVE con mascota',                               'titular', 'urgente', 'convivencia', 1),
+('Reporte de desechos o excrementos de mascotas',                        'titular', 'media',   'convivencia', 0),
+('Ruido excesivo o situaciones que perturban la tranquilidad',           'titular', 'media',   'convivencia', 0),
+('Conflictos entre vecinos o comportamientos inadecuados',               'titular', 'media',   'convivencia', 0),
+('Agresiones o situaciones de riesgo personal',                          'titular', 'urgente', 'convivencia', 1),
+('Consumo o expendio de sustancias ilícitas',                            'titular', 'urgente', 'convivencia', 1),
+('Robos, Daños o riesgos sobre bienes e infraestructura',                'titular', 'urgente', 'convivencia', 1),
+('Invasión de propiedad privada',                                        'titular', 'media',   'convivencia', 0),
+('Situaciones que ponen en peligro la salud pública',                    'titular', 'urgente', 'convivencia', 1),
+('Situaciones que ponen en peligro la vida o integridad',                'titular', 'urgente', 'convivencia', 1),
+('Manejo inadecuado de basuras o desechos',                              'titular', 'media',   'convivencia', 0),
+('Reporte de uso inadecuado de zonas comunes',                           'titular', 'urgente', 'convivencia', 1),
+('Actividades ilegales realizadas dentro del conjunto',                  'titular', 'media',   'convivencia', 0),
+('Solicitud de mesa conciliadora con otro vecino',                       'titular', 'baja',    'convivencia', 0),
+('Alteración del orden público',                                        'titular', 'media',   'convivencia', 0),
+('Abandono o maltrato intrafamiliar',                                    'titular', 'urgente', 'convivencia', 1),
+('Enviar sugerencia o propuesta de mejora sobre convivencia entre vecinos','titular','baja',    'convivencia', 0),
+('Reportar queja o reclamo sobre un vecino o su comportamiento',         'titular', 'media',   'convivencia', 0),
+-- Celador → Administrador
+('Reportar novedad o daño en zonas comunes',                             'celador', 'media',   'administrador', 0),
+('Reporte de daños o mal funcionamiento de infraestructura',             'celador', 'urgente', 'administrador', 0),
+('Reporte relacionado con un vehículo',                                  'celador', 'media',   'administrador', 0),
+('Novedad relacionada con parqueadero',                                  'celador', 'media',   'administrador', 0),
+('Novedad relacionada con mascotas',                                     'celador', 'baja',    'administrador', 0),
+('Reporte relacionado con correspondencia o paquetes',                   'celador', 'media',   'administrador', 0),
+('Otro trámite administrativo o legal',                                  'celador', 'media',   'administrador', 0),
+('Reporte de riesgo de seguridad',                                       'celador', 'urgente', 'administrador', 0),
+('Ingreso/salida de trasteo o elementos no autorizados',                 'celador', 'media',   'administrador', 0),
+('Agresiones o amenazas a personal operativo',                          'celador', 'urgente', 'administrador', 0),
+('Situaciones que ponen en peligro la seguridad o integridad del conjunto','celador','urgente','administrador', 0),
+('Reporte de contaminación, derrames, plagas o salubridad',              'celador', 'urgente', 'administrador', 0),
+('Reportar pérdida, robo o daño mayor',                                  'celador', 'urgente', 'administrador', 0),
+('Fallas en servicios básicos del conjunto',                             'celador', 'urgente', 'administrador', 0),
+-- Celador → Comité de Convivencia
+('Reporte de incidente LEVE con mascota',                                'celador', 'baja',    'convivencia', 0),
+('Reporte de incidente GRAVE con mascota',                               'celador', 'urgente', 'convivencia', 1),
+('Reporte de desechos o excrementos de mascotas',                        'celador', 'media',   'convivencia', 0),
+('Ruido excesivo o situaciones que perturban la tranquilidad',           'celador', 'media',   'convivencia', 0),
+('Conflictos entre vecinos o comportamientos inadecuados',               'celador', 'media',   'convivencia', 0),
+('Agresiones o situaciones de riesgo personal',                          'celador', 'urgente', 'convivencia', 1),
+('Consumo o expendio de sustancias ilícitas',                            'celador', 'urgente', 'convivencia', 1),
+('Robos, Daños o riesgos sobre bienes e infraestructura',                'celador', 'urgente', 'convivencia', 1),
+('Invasión de propiedad privada',                                        'celador', 'media',   'convivencia', 0),
+('Situaciones que ponen en peligro la salud pública',                    'celador', 'urgente', 'convivencia', 1),
+('Situaciones que ponen en peligro la vida o integridad',                'celador', 'urgente', 'convivencia', 1),
+('Manejo inadecuado de basuras o desechos',                              'celador', 'media',   'convivencia', 0),
+('Reporte de uso inadecuado de zonas comunes',                           'celador', 'urgente', 'convivencia', 1),
+('Actividades ilegales realizadas dentro del conjunto',                  'celador', 'media',   'convivencia', 0),
+('Solicitud de mesa conciliadora con otro vecino',                       'celador', 'baja',    'convivencia', 0),
+('Objetos no autorizados en el balcón - Recurrencia',                    'celador', 'baja',    'convivencia', 0),
+('Alteración del orden público',                                        'celador', 'media',   'convivencia', 0),
+('Abandono o maltrato intrafamiliar',                                    'celador', 'urgente', 'convivencia', 1);
 
 CREATE TABLE tickets (
-    id                    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    creado_por            INT UNSIGNED NOT NULL,
-    categoria_id          INT UNSIGNED NOT NULL,
-    apartamento_id        INT UNSIGNED DEFAULT NULL,
-    titulo                VARCHAR(120) NOT NULL,
-    descripcion           TEXT         NOT NULL,
-    evidencia_url         VARCHAR(255) DEFAULT NULL,
-    estado                ENUM('abierto','en_proceso','cerrado') NOT NULL DEFAULT 'abierto',
-    prioridad             ENUM('baja','media','alta')            NOT NULL DEFAULT 'media',
-    asignado_a            INT UNSIGNED DEFAULT NULL,
-    reenviado_convivencia TINYINT(1)   NOT NULL DEFAULT 0,
-    status_archivado      TINYINT(1)   NOT NULL DEFAULT 0,
-    cerrado_en            TIMESTAMP    NULL DEFAULT NULL,
-    creado_en             TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    actualizado_en        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
-                                       ON UPDATE CURRENT_TIMESTAMP,
+    id                     INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    creado_por             INT UNSIGNED NOT NULL,
+    categoria_id           INT UNSIGNED NOT NULL,
+    apartamento_id         INT UNSIGNED DEFAULT NULL,
+    titulo                 VARCHAR(120) NOT NULL,
+    descripcion            TEXT         NOT NULL,
+    evidencia_url          VARCHAR(255) DEFAULT NULL,
+    estado                 ENUM('abierto','en_proceso','cerrado') NOT NULL DEFAULT 'abierto',
+    prioridad              ENUM('baja','media','urgente')         NOT NULL DEFAULT 'media',
+    destino_rol            ENUM('administrador','contador','convivencia') NOT NULL DEFAULT 'administrador',
+    visible_admin_exencion TINYINT(1)   NOT NULL DEFAULT 0,
+    escalado_admin         TINYINT(1)   NOT NULL DEFAULT 0,
+    asignado_a             INT UNSIGNED DEFAULT NULL,
+    reenviado_convivencia  TINYINT(1)   NOT NULL DEFAULT 0,
+    status_archivado       TINYINT(1)   NOT NULL DEFAULT 0,
+    cerrado_en             TIMESTAMP    NULL DEFAULT NULL,
+    creado_en              TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                        ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (creado_por)     REFERENCES usuarios(id),
     FOREIGN KEY (categoria_id)   REFERENCES categorias_ticket(id),
     FOREIGN KEY (apartamento_id) REFERENCES apartamentos(id),
@@ -513,8 +551,9 @@ ALTER TABLE pagos ADD INDEX idx_p_fecha   (fecha_pago);
 --  IMPORTANTE: reemplaza el hash antes de importar en producción.
 --  Genera uno nuevo con PHP: echo password_hash('TuContraseña', PASSWORD_BCRYPT);
 -- =============================================================
+-- Contraseña temporal: Habbit2026!  (cámbiala apenas inicies sesión)
 INSERT INTO usuarios (rol_id, nombre, apellido, email, documento_identidad, password_hash)
 VALUES (2, 'Super', 'Admin', 'michaelgrillito.apg12@gmail.com', '000000000',
-        '$2y$12$REEMPLAZAR_CON_HASH_GENERADO_LOCALMENTE_password_hash');
+        '$2y$10$zSJS4PL0xT4qVNdMMY4aheJCokv0gAXo199Wwj3pboE6gfLV3pt9G');
 
 SET FOREIGN_KEY_CHECKS = 1;

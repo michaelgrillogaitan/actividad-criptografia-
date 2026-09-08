@@ -42,23 +42,6 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
             </select>
         </div>
 
-        <!-- Prioridad -->
-        <div>
-            <p class="block text-sm font-medium text-slate-700 mb-1.5">Prioridad</p>
-            <div class="grid grid-cols-3 gap-3">
-                <?php foreach (['baja' => '🟢 Baja', 'media' => '🟡 Media', 'alta' => '🔴 Alta'] as $val => $lbl): ?>
-                <label class="cursor-pointer">
-                    <input type="radio" name="prioridad" value="<?= $val ?>"
-                           class="peer hidden" <?= $val === 'media' ? 'checked' : '' ?>>
-                    <div class="text-center py-2.5 rounded-xl border-2 border-slate-200
-                                peer-checked:border-primary peer-checked:bg-primary/5 text-sm font-medium transition">
-                        <?= $lbl ?>
-                    </div>
-                </label>
-                <?php endforeach; ?>
-            </div>
-        </div>
-
         <!-- Título -->
         <div>
             <label for="celTitulo" class="block text-sm font-medium text-slate-700 mb-1.5">Título</label>

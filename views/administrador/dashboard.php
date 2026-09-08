@@ -15,7 +15,7 @@ $um     = new UsuarioModel();
 $resumen   = $fm->getResumenGlobal();
 $mapaData  = $fm->getMapaTorres();
 $morosidad = $fm->getMonitorMorosidad();
-$tickets   = $tm->getTodos(['estado' => 'abierto']);
+$tickets   = $tm->getParaAdministrador(['estado' => 'abierto']);
 $usuarios  = $um->getTodos();
 
 $stats  = ['pagado' => 0, 'pendiente' => 0, 'mora' => 0];
@@ -90,8 +90,8 @@ foreach ($logoExts as $ext) {
     }
 }
 
-// Tickets urgentes (prioridad alta)
-$ticketsUrgentes = count(array_filter($tickets, fn($t) => $t['prioridad'] === 'alta'));
+// Tickets urgentes (prioridad urgente)
+$ticketsUrgentes = count(array_filter($tickets, fn($t) => $t['prioridad'] === 'urgente'));
 
 // Usuarios activos
 $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ?? 1) === 1));
@@ -384,9 +384,9 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
         <div class="space-y-3">
             <?php foreach ($tickets as $t):
                 $prioColor = match($t['prioridad']) {
-                    'alta'  => 'border-l-red-500',
-                    'media' => 'border-l-yellow-400',
-                    default => 'border-l-slate-300',
+                    'urgente' => 'border-l-red-500',
+                    'media'   => 'border-l-yellow-400',
+                    default   => 'border-l-slate-300',
                 };
             ?>
             <div class="border-l-4 <?= $prioColor ?> pl-3 py-1">

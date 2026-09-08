@@ -27,9 +27,10 @@ $menus = [
         ['icon' => 'fa-robot',               'label' => 'Chatbot',             'href' => $base . 'administrador/chatbot_config.php'],
     ],
     'contador' => [
-        ['icon' => 'fa-house',       'label' => 'Inicio',   'href' => $base . 'contador/dashboard.php'],
-        ['icon' => 'fa-chart-bar',   'label' => 'Reportes', 'href' => $base . 'contador/reporte.php'],
-        ['icon' => 'fa-file-export', 'label' => 'Exportar', 'href' => $base . 'contador/exportar.php'],
+        ['icon' => 'fa-house',       'label' => 'Inicio',       'href' => $base . 'contador/dashboard.php'],
+        ['icon' => 'fa-ticket',      'label' => 'Solicitudes',  'href' => $base . 'contador/tickets.php'],
+        ['icon' => 'fa-chart-bar',   'label' => 'Reportes',     'href' => $base . 'contador/reporte.php'],
+        ['icon' => 'fa-file-export', 'label' => 'Exportar',     'href' => $base . 'contador/exportar.php'],
     ],
     'celador' => [
         ['icon' => 'fa-house',          'label' => 'Inicio',           'href' => $base . 'celador/dashboard.php'],
@@ -56,19 +57,7 @@ $links = $menus[$rol] ?? [];
     </button>
     <div class="flex items-center gap-2">
         <!-- Logo compacto móvil -->
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28">
-            <rect width="32" height="32" rx="8" fill="#dbeafe"/>
-            <rect x="5" y="10" width="14" height="16" rx="1" fill="#1d4ed8"/>
-            <rect x="7" y="6"  width="10" height="6"  rx="1" fill="#1d4ed8"/>
-            <rect x="7"  y="13" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
-            <rect x="12" y="13" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
-            <rect x="7"  y="18" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
-            <rect x="12" y="18" width="3.5" height="3" rx="0.5" fill="white" fill-opacity="0.85"/>
-            <path d="M17 17 C18 10 28 9 27 17 C24 23 17 17 17 17Z" fill="#22c55e"/>
-            <!-- Badge H -->
-            <circle cx="26" cy="22" r="6" fill="#38b6ff"/>
-            <text x="26" y="26" text-anchor="middle" fill="white" font-size="7" font-weight="bold" font-family="sans-serif">H</text>
-        </svg>
+        <img src="<?= BASE_URL ?>assets/logos/FAVICON.png" alt="Habbit" width="28" height="28" class="rounded-lg">
         <p class="text-dark font-bold text-sm">Habbit</p>
     </div>
 </div>
@@ -86,33 +75,7 @@ $links = $menus[$rol] ?? [];
 
     <!-- Logo -->
     <div class="flex flex-col items-center pt-8 pb-6 px-5 border-b border-blue-200/60">
-        <!-- Ícono principal con badge R -->
-        <div class="relative mb-3">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="72" height="72">
-                <!-- Fondo redondeado celeste -->
-                <rect width="64" height="64" rx="16" fill="#dbeafe"/>
-                <!-- Cuerpo del edificio -->
-                <rect x="10" y="20" width="27" height="32" rx="2" fill="#1d4ed8"/>
-                <!-- Parte superior (piso extra) -->
-                <rect x="14" y="13" width="19" height="9" rx="1.5" fill="#1d4ed8"/>
-                <!-- Ventanas fila 1 -->
-                <rect x="14" y="24" width="7" height="6" rx="1" fill="white" fill-opacity="0.85"/>
-                <rect x="23" y="24" width="7" height="6" rx="1" fill="white" fill-opacity="0.85"/>
-                <!-- Ventanas fila 2 -->
-                <rect x="14" y="33" width="7" height="6" rx="1" fill="white" fill-opacity="0.85"/>
-                <rect x="23" y="33" width="7" height="6" rx="1" fill="white" fill-opacity="0.85"/>
-                <!-- Puerta -->
-                <rect x="18" y="42" width="9" height="10" rx="1" fill="white" fill-opacity="0.55"/>
-                <!-- Hoja verde -->
-                <path d="M33 34 C35 22 54 20 52 36 C47 46 33 34 33 34Z" fill="#22c55e"/>
-                <!-- Nervio de la hoja -->
-                <line x1="33" y1="34" x2="52" y2="36" stroke="#15803d" stroke-width="1.2" stroke-opacity="0.45"/>
-            </svg>
-            <!-- Badge "R" -->
-            <div class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-primary border-2 border-white flex items-center justify-center shadow-sm">
-                <span class="text-white text-xs font-black leading-none">H</span>
-            </div>
-        </div>
+        <img src="<?= BASE_URL ?>assets/logos/FAVICON.png" alt="Habbit" width="72" height="72" class="mb-3">
         <p class="text-dark font-bold text-base leading-none tracking-tight">Habbit</p>
         <p class="text-slate-400 text-xs mt-1 capitalize"><?= htmlspecialchars($rol) ?></p>
     </div>

@@ -49,12 +49,10 @@ $pageTitle = 'Mis Solicitudes – Habbit';
             <select id="titCategoria" name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <option value="">Todas</option>
                 <?php foreach ($categorias as $cat): ?>
-                <?php if (strtolower($cat['nombre']) === 'otros') continue; ?>
                 <option value="<?= $cat['id'] ?>" <?= $filtros['categoria_id'] == $cat['id'] ? 'selected' : '' ?>>
                     <?= htmlspecialchars($cat['nombre']) ?>
                 </option>
                 <?php endforeach; ?>
-                <option value="otros" <?= $filtros['categoria_id'] === 'otros' ? 'selected' : '' ?>>Otros</option>
             </select>
         </div>
         <button type="submit" class="bg-primary text-white px-4 py-2 rounded-xl text-sm hover:bg-blue-500 transition">
@@ -81,13 +79,7 @@ $pageTitle = 'Mis Solicitudes – Habbit';
             'en_proceso' => ['bg' => 'bg-yellow-100', 'text' => 'text-yellow-700', 'dot' => 'bg-yellow-500', 'label' => 'En proceso'],
             'cerrado'    => ['bg' => 'bg-green-100',  'text' => 'text-green-700',  'dot' => 'bg-green-500',  'label' => 'Cerrado'],
         ];
-        $prioConfig = [
-            'alta'  => ['color' => 'text-red-600',    'icon' => 'fa-arrow-up',    'label' => 'Alta'],
-            'media' => ['color' => 'text-yellow-600', 'icon' => 'fa-minus',       'label' => 'Media'],
-            'baja'  => ['color' => 'text-green-600',  'icon' => 'fa-arrow-down',  'label' => 'Baja'],
-        ];
         $ec = $estadoConfig[$t['estado']]   ?? $estadoConfig['abierto'];
-        $pc = $prioConfig[$t['prioridad']]  ?? $prioConfig['media'];
         ?>
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col gap-3">
             <!-- Cabecera -->
@@ -95,10 +87,6 @@ $pageTitle = 'Mis Solicitudes – Habbit';
                 <span class="<?= $ec['bg'] ?> <?= $ec['text'] ?> text-xs font-medium px-2.5 py-1 rounded-full flex items-center gap-1.5">
                     <span class="w-1.5 h-1.5 rounded-full <?= $ec['dot'] ?>"></span>
                     <?= $ec['label'] ?>
-                </span>
-                <span class="<?= $pc['color'] ?> text-xs font-medium flex items-center gap-1">
-                    <i class="fa-solid <?= $pc['icon'] ?> text-xs"></i>
-                    <?= $pc['label'] ?>
                 </span>
             </div>
 

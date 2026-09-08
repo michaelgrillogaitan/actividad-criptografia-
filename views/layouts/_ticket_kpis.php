@@ -4,13 +4,13 @@ $_tk_total       = count($statsBase);
 $_tk_abiertos    = count(array_filter($statsBase, fn($t) => $t['estado'] === 'abierto'));
 $_tk_enProceso   = count(array_filter($statsBase, fn($t) => $t['estado'] === 'en_proceso'));
 $_tk_cerrados    = count(array_filter($statsBase, fn($t) => $t['estado'] === 'cerrado'));
-$_tk_prioAlta    = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'alta'));
+$_tk_prioUrgente = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'urgente'));
 $_tk_prioMedia   = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'media'));
 $_tk_prioBaja    = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'baja'));
 $_tk_respondidos = $_tk_enProceso + $_tk_cerrados;
 $nivelResp   = $_tk_total > 0 ? round($_tk_respondidos / $_tk_total * 100)      : 0;
 $pctAbiertos = $_tk_total > 0 ? round($_tk_abiertos    / $_tk_total * 100, 1)   : 0;
-$pctAlta     = $_tk_total > 0 ? round($_tk_prioAlta    / $_tk_total * 100, 1)   : 0;
+$pctUrgente  = $_tk_total > 0 ? round($_tk_prioUrgente / $_tk_total * 100, 1)   : 0;
 $pctMedia    = $_tk_total > 0 ? round($_tk_prioMedia   / $_tk_total * 100, 1)   : 0;
 $pctBaja     = $_tk_total > 0 ? round($_tk_prioBaja    / $_tk_total * 100, 1)   : 0;
 $pctResp     = $_tk_total > 0 ? round($_tk_respondidos / $_tk_total * 100, 1)   : 0;
@@ -20,15 +20,15 @@ $total       = $_tk_total;
 $abiertos    = $_tk_abiertos;
 $enProceso   = $_tk_enProceso;
 $cerrados    = $_tk_cerrados;
-$prioAlta    = $_tk_prioAlta;
+$prioUrgente = $_tk_prioUrgente;
 $prioMedia   = $_tk_prioMedia;
 $prioBaja    = $_tk_prioBaja;
 $respondidos = $_tk_respondidos;
-unset($_tk_total,$_tk_abiertos,$_tk_enProceso,$_tk_cerrados,$_tk_prioAlta,$_tk_prioMedia,$_tk_prioBaja,$_tk_respondidos);
+unset($_tk_total,$_tk_abiertos,$_tk_enProceso,$_tk_cerrados,$_tk_prioUrgente,$_tk_prioMedia,$_tk_prioBaja,$_tk_respondidos);
 
 $_kpis = [
     ['icon'=>'fa-envelope-open-text','ic'=>'text-primary',   'bg'=>'bg-blue-50',   'val'=>$abiertos,     'label'=>'Tickets abiertos',          'sub'=>$pctAbiertos.'% del total','arrow'=>false],
-    ['icon'=>'fa-flag',              'ic'=>'text-red-500',   'bg'=>'bg-red-50',    'val'=>$prioAlta,     'label'=>'Prioridad alta',            'sub'=>$pctAlta.'% del total',    'arrow'=>false],
+    ['icon'=>'fa-flag',              'ic'=>'text-red-500',   'bg'=>'bg-red-50',    'val'=>$prioUrgente,  'label'=>'Prioridad urgente',         'sub'=>$pctUrgente.'% del total', 'arrow'=>false],
     ['icon'=>'fa-circle-half-stroke','ic'=>'text-orange-500','bg'=>'bg-orange-50', 'val'=>$prioMedia,    'label'=>'Prioridad media',           'sub'=>$pctMedia.'% del total',   'arrow'=>false],
     ['icon'=>'fa-arrow-trend-down',  'ic'=>'text-success',   'bg'=>'bg-green-50',  'val'=>$prioBaja,     'label'=>'Prioridad baja',            'sub'=>$pctBaja.'% del total',    'arrow'=>false],
     ['icon'=>'fa-inbox',             'ic'=>'text-primary',   'bg'=>'bg-blue-50',   'val'=>$total,        'label'=>'Recibidos en el periodo',   'sub'=>'100% del total',          'arrow'=>false],

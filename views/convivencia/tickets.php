@@ -18,10 +18,10 @@ $filtros = [
 $categorias = $tm->getCategorias();
 
 // Stats — sin filtro de fecha
-$statsBase = $tm->getConvivencia([]);
+$statsBase = $tm->getParaConvivencia([]);
 
 // Tickets filtrados + filtro de fecha en PHP
-$tickets = $tm->getConvivencia($filtros);
+$tickets = $tm->getParaConvivencia($filtros);
 $tickets = array_values(array_filter(
     $tickets,
     fn($t) => substr($t['creado_en'], 0, 10) >= $fechaDesde
@@ -121,7 +121,7 @@ $pageTitle = 'Solicitudes – Convivencia';
                 <label for="cvkPrioridad" class="block text-xs text-slate-500 mb-1">Prioridad</label>
                 <select id="cvkPrioridad" name="prioridad" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
-                    <?php foreach (['alta'=>'Alta','media'=>'Media','baja'=>'Baja'] as $v=>$l): ?>
+                    <?php foreach (['urgente'=>'Urgente','media'=>'Media','baja'=>'Baja'] as $v=>$l): ?>
                     <option value="<?= $v ?>" <?= $filtros['prioridad'] === $v ? 'selected' : '' ?>><?= $l ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -131,12 +131,11 @@ $pageTitle = 'Solicitudes – Convivencia';
                 <label for="cvkCategoria" class="block text-xs text-slate-500 mb-1">Categoría</label>
                 <select id="cvkCategoria" name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
-                    <?php foreach ($categorias as $cat): if (strtolower($cat['nombre']) === 'otros') continue; ?>
+                    <?php foreach ($categorias as $cat): ?>
                     <option value="<?= $cat['id'] ?>" <?= $filtros['categoria_id'] == $cat['id'] ? 'selected' : '' ?>>
                         <?= htmlspecialchars($cat['nombre']) ?>
                     </option>
                     <?php endforeach; ?>
-                    <option value="otros" <?= $filtros['categoria_id'] === 'otros' ? 'selected' : '' ?>>Otros</option>
                 </select>
             </div>
             <!-- Buttons -->
@@ -196,12 +195,12 @@ $pageTitle = 'Solicitudes – Convivencia';
                             <?php endif; ?>
                             <?php foreach ($tickets as $t):
                                 $prioBadge = match($t['prioridad']) {
-                                    'alta'  => 'bg-red-100 text-red-700',
-                                    'media' => 'bg-yellow-100 text-yellow-700',
-                                    default => 'bg-green-100 text-green-700',
+                                    'urgente' => 'bg-red-100 text-red-700',
+                                    'media'   => 'bg-yellow-100 text-yellow-700',
+                                    default   => 'bg-green-100 text-green-700',
                                 };
                                 $prioLabel = match($t['prioridad']) {
-                                    'alta' => 'Alta', 'media' => 'Media', default => 'Baja',
+                                    'urgente' => 'Urgente', 'media' => 'Media', default => 'Baja',
                                 };
                                 $estadoBadge = match($t['estado']) {
                                     'abierto'    => 'bg-blue-100 text-blue-700',
@@ -221,16 +220,17 @@ $pageTitle = 'Solicitudes – Convivencia';
                                     'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
                                 ], $comentariosMap[$t['id']] ?? []);
                                 $td = [
-                                    'id'         => $t['id'],
-                                    'titulo'     => $t['titulo'],
-                                    'descripcion'=> $t['descripcion'],
-                                    'estado'     => $t['estado'],
-                                    'prioridad'  => $t['prioridad'],
-                                    'categoria'  => $t['categoria'],
-                                    'evidencia'  => $t['evidencia_url'] ?? '',
-                                    'creador'    => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
-                                    'creado_en'  => $t['creado_en'],
-                                    'comentarios'=> $coms,
+                                    'id'            => $t['id'],
+                                    'titulo'        => $t['titulo'],
+                                    'descripcion'   => $t['descripcion'],
+                                    'estado'        => $t['estado'],
+                                    'prioridad'     => $t['prioridad'],
+                                    'categoria'     => $t['categoria'],
+                                    'evidencia'     => $t['evidencia_url'] ?? '',
+                                    'creador'       => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
+                                    'creado_en'     => $t['creado_en'],
+                                    'escaladoAdmin' => !empty($t['escalado_admin']),
+                                    'comentarios'   => $coms,
                                 ];
                             ?>
                             <tr class="hover:bg-slate-50/80 transition cursor-pointer ticket-row"
@@ -370,8 +370,8 @@ function abrirDetalle(t, rowEl) {
     activeRow = rowEl;
     rowEl.classList.add('selected');
 
-    const prioClass = { alta:'bg-red-100 text-red-700', media:'bg-yellow-100 text-yellow-700', baja:'bg-green-100 text-green-700' };
-    const prioLbl   = { alta:'Alta', media:'Media', baja:'Baja' };
+    const prioClass = { urgente:'bg-red-100 text-red-700', media:'bg-yellow-100 text-yellow-700', baja:'bg-green-100 text-green-700' };
+    const prioLbl   = { urgente:'Urgente', media:'Media', baja:'Baja' };
     const estLbl    = { abierto:'Abierto', en_proceso:'En proceso', cerrado:'Cerrado' };
 
     const estadoOpts = ['abierto','en_proceso','cerrado']
@@ -473,6 +473,11 @@ function abrirDetalle(t, rowEl) {
 
         <!-- Respuesta -->
         <div>
+            ${t.escaladoAdmin ? `
+            <p class="flex items-center gap-2 text-xs text-slate-400 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">
+                <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                Este caso fue reenviado al Administrador. Queda aquí solo como historial.
+            </p>` : `
             <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Respuesta al solicitante</p>
             <form method="POST" action="${BASE_URL}routes/tickets.php">
                 <input type="hidden" name="action"    value="responder">
@@ -501,6 +506,18 @@ function abrirDetalle(t, rowEl) {
                     <i class="fa-solid fa-rotate text-xs"></i> Cambiar estado
                 </button>
             </form>
+
+            <!-- Reenviar a Admin -->
+            <form method="POST" action="${BASE_URL}routes/tickets.php" class="mt-2">
+                <input type="hidden" name="action"    value="escalar_admin">
+                <input type="hidden" name="ticket_id" value="${t.id}">
+                <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+                <button type="submit"
+                        class="w-full flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 text-slate-600 py-2.5 rounded-xl text-sm font-medium transition"
+                        onclick="return confirm('¿Reenviar este caso al Administrador? Pasará a ser responsabilidad del Admin.')">
+                    <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i> Reenviar a Admin
+                </button>
+            </form>`}
         </div>
 
         <!-- Historial -->

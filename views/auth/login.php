@@ -11,6 +11,7 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= Auth::generarCsrf() ?>">
     <title><?= htmlspecialchars($pageTitle) ?></title>
+    <link rel="icon" type="image/png" href="<?= BASE_URL ?>assets/logos/FAVICON.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -112,14 +113,13 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
         .logo-icon {
             width: 68px;
             height: 68px;
-            background: linear-gradient(135deg, #38b6ff 0%, #1ea0f0 100%);
             border-radius: 18px;
             display: flex;
             align-items: center;
             justify-content: center;
             margin: 0 auto 16px;
-            box-shadow: 0 8px 20px rgba(56,182,255,0.35);
         }
+        .logo-icon img { width: 100%; height: 100%; object-fit: contain; }
 
         /* Building illustration colors */
         .building-illustration {
@@ -174,9 +174,7 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
 
                 <!-- Logo y título -->
                 <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 rounded-xl bg-primary flex items-center justify-center shadow-md">
-                        <i class="fa-solid fa-building text-white text-lg"></i>
-                    </div>
+                    <img src="<?= BASE_URL ?>assets/logos/FAVICON.png" alt="Habbit" class="w-11 h-11 rounded-xl shadow-md">
                     <div>
                         <p class="font-bold text-dark text-lg leading-tight">Habbit</p>
                         <p class="text-xs text-slate-500">Plataforma para conjuntos residenciales</p>
@@ -196,81 +194,10 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
                 </div>
 
                 <!-- Ilustración edificio -->
-                <div class="building-illustration">
-                    <!-- Building SVG illustration -->
-                    <svg viewBox="0 0 480 200" xmlns="http://www.w3.org/2000/svg" class="w-full">
-                        <!-- Sky background subtle -->
-                        <rect width="480" height="200" fill="none"/>
-
-                        <!-- Trees left -->
-                        <ellipse cx="30" cy="140" rx="22" ry="28" fill="#4dbe62" opacity="0.8"/>
-                        <rect x="27" y="155" width="6" height="25" fill="#5a8a3a" rx="2"/>
-                        <ellipse cx="60" cy="130" rx="18" ry="24" fill="#3bc155" opacity="0.7"/>
-                        <rect x="57" y="143" width="5" height="30" fill="#5a8a3a" rx="2"/>
-
-                        <!-- Main building center-right -->
-                        <rect x="160" y="40" width="160" height="145" fill="#b8d9f5" rx="4"/>
-                        <rect x="160" y="40" width="160" height="15" fill="#8fbfe0" rx="4"/>
-                        <!-- Windows main building -->
-                        <rect x="178" y="65" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="215" y="65" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="252" y="65" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="289" y="65" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="178" y="96" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="215" y="96" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="252" y="96" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="289" y="96" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="178" y="127" width="22" height="18" fill="#ffd966" rx="3" opacity="0.85"/>
-                        <rect x="215" y="127" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="252" y="127" width="22" height="18" fill="white" rx="3" opacity="0.9"/>
-                        <rect x="289" y="127" width="22" height="18" fill="#ffd966" rx="3" opacity="0.85"/>
-                        <!-- Door -->
-                        <rect x="222" y="155" width="36" height="30" fill="#8fbfe0" rx="3"/>
-                        <circle cx="252" cy="171" r="2.5" fill="white"/>
-
-                        <!-- Left building -->
-                        <rect x="80" y="70" width="85" height="115" fill="#c5e3f7" rx="4"/>
-                        <rect x="80" y="70" width="85" height="12" fill="#a0c8e8" rx="4"/>
-                        <rect x="93" y="92" width="18" height="15" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="122" y="92" width="18" height="15" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="93" y="118" width="18" height="15" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="122" y="118" width="18" height="15" fill="#ffd966" rx="2" opacity="0.85"/>
-                        <rect x="105" y="152" width="28" height="33" fill="#a0c8e8" rx="2"/>
-
-                        <!-- Right building tall -->
-                        <rect x="340" y="20" width="100" height="165" fill="#b8d9f5" rx="4"/>
-                        <rect x="340" y="20" width="100" height="12" fill="#8fbfe0" rx="4"/>
-                        <rect x="352" y="42" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="380" y="42" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="408" y="42" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="352" y="67" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="380" y="67" width="18" height="14" fill="#ffd966" rx="2" opacity="0.85"/>
-                        <rect x="408" y="67" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="352" y="92" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="380" y="92" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="408" y="92" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="352" y="117" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="380" y="117" width="18" height="14" fill="white" rx="2" opacity="0.9"/>
-                        <rect x="408" y="117" width="18" height="14" fill="#ffd966" rx="2" opacity="0.85"/>
-                        <rect x="366" y="150" width="28" height="35" fill="#8fbfe0" rx="2"/>
-
-                        <!-- Ground -->
-                        <rect x="0" y="183" width="480" height="17" fill="#88c5e8" opacity="0.4" rx="2"/>
-
-                        <!-- Trees right -->
-                        <ellipse cx="455" cy="145" rx="20" ry="26" fill="#4dbe62" opacity="0.75"/>
-                        <rect x="452" y="158" width="5" height="25" fill="#5a8a3a" rx="2"/>
-                        <ellipse cx="430" cy="155" rx="15" ry="20" fill="#3bc155" opacity="0.65"/>
-                        <rect x="427" y="165" width="4" height="20" fill="#5a8a3a" rx="2"/>
-
-                        <!-- Cloud -->
-                        <ellipse cx="90" cy="25" rx="30" ry="12" fill="white" opacity="0.7"/>
-                        <ellipse cx="110" cy="22" rx="22" ry="10" fill="white" opacity="0.7"/>
-                        <ellipse cx="70" cy="27" rx="20" ry="9" fill="white" opacity="0.6"/>
-
-                        <ellipse cx="410" cy="15" rx="28" ry="11" fill="white" opacity="0.65"/>
-                        <ellipse cx="430" cy="12" rx="20" ry="9" fill="white" opacity="0.65"/>
-                    </svg>
+                <div class="building-illustration overflow-hidden">
+                    <video class="w-full h-full object-cover rounded-2xl" autoplay muted loop playsinline>
+                        <source src="<?= BASE_URL ?>assets/img/loop.mp4" type="video/mp4">
+                    </video>
                 </div>
 
                 <!-- Feature cards -->
@@ -320,19 +247,7 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
 
                     <!-- Logo icon -->
                     <div class="logo-icon">
-                        <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <rect x="4" y="10" width="28" height="22" rx="2" fill="white" opacity="0.9"/>
-                            <rect x="8" y="6" width="20" height="6" rx="1" fill="white" opacity="0.7"/>
-                            <rect x="9" y="15" width="5" height="4" rx="1" fill="#38b6ff"/>
-                            <rect x="16" y="15" width="5" height="4" rx="1" fill="#38b6ff"/>
-                            <rect x="23" y="15" width="5" height="4" rx="1" fill="#38b6ff"/>
-                            <rect x="9" y="22" width="5" height="4" rx="1" fill="#38b6ff"/>
-                            <rect x="23" y="22" width="5" height="4" rx="1" fill="#38b6ff"/>
-                            <rect x="14" y="22" width="8" height="10" rx="1" fill="white" opacity="0.8"/>
-                            <!-- Leaf accent -->
-                            <ellipse cx="28" cy="8" rx="5" ry="3" fill="#3bc155" transform="rotate(-30 28 8)"/>
-                            <ellipse cx="30" cy="6" rx="4" ry="2.5" fill="#4dce67" transform="rotate(-50 30 6)"/>
-                        </svg>
+                        <img src="<?= BASE_URL ?>assets/logos/FAVICON.png" alt="Habbit">
                     </div>
 
                     <h2 class="text-2xl font-bold text-dark text-center mb-1">¡Bienvenido de nuevo!</h2>
@@ -422,6 +337,13 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
         </div>
     </div>
 
+    <!-- Pantalla de carga al iniciar sesión -->
+    <div id="loadingScreen" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-white">
+        <video id="loadingVideo" class="w-full h-full object-cover rounded-2xl" autoplay muted playsinline>
+            <source src="<?= BASE_URL . 'assets/img/' . rawurlencode('pantalla de carga .mp4') ?>" type="video/mp4">
+        </video>
+    </div>
+
     <script>
     function togglePass() {
         const inp  = document.getElementById('password');
@@ -430,6 +352,29 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
         icon.classList.toggle('fa-eye');
         icon.classList.toggle('fa-eye-slash');
     }
+
+    (function() {
+        const form = document.querySelector('form[action*="auth.php"]');
+        const overlay = document.getElementById('loadingScreen');
+        const video = document.getElementById('loadingVideo');
+        let listo = false;
+
+        form.addEventListener('submit', function(e) {
+            if (listo) return; // segundo submit (ya reprodujo el video): dejarlo pasar
+            e.preventDefault();
+
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            video.currentTime = 0;
+            video.play();
+
+            video.addEventListener('ended', function onEnded() {
+                video.removeEventListener('ended', onEnded);
+                listo = true;
+                form.submit();
+            });
+        });
+    })();
     </script>
 </body>
 </html>

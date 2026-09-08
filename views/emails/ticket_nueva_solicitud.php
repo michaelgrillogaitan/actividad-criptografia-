@@ -10,7 +10,7 @@
  *   string  $titulo           → "Filtración en el techo"
  *   string  $descripcion      → "Desde el viernes..."
  *   string  $categoria        → "Daños en áreas comunes"
- *   string  $prioridad        → "alta" | "media" | "baja"
+ *   string  $prioridad        → "urgente" | "media" | "baja"
  *   string  $fecha_creacion   → "2025-06-14 10:32:00"
  *   string  $base_url         → BASE_URL
  */
@@ -28,7 +28,7 @@ $prio       = strtolower($prioridad ?? 'media');
 $fechaH     = emailFmtFecha(substr($fecha_creacion ?? date('Y-m-d'), 0, 10));
 $url        = rtrim($base_url ?? '', '/') . '/views/administrador/tickets.php';
 
-$badgeClases = ['alta' => 'b-alta', 'media' => 'b-media', 'baja' => 'b-baja'];
+$badgeClases = ['urgente' => 'b-alta', 'media' => 'b-media', 'baja' => 'b-baja'];
 $badgeCls    = $badgeClases[$prio] ?? 'b-gray';
 $prioLabel   = ucfirst($prio);
 

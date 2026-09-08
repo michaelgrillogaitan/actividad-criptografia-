@@ -5,8 +5,8 @@ class TicketModel extends BaseModel {
 
     public function crear(array $data): int {
         $this->query(
-            "INSERT INTO tickets (creado_por, categoria_id, apartamento_id, titulo, descripcion, evidencia_url, prioridad)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tickets (creado_por, categoria_id, apartamento_id, titulo, descripcion, evidencia_url, prioridad, destino_rol, visible_admin_exencion)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $data['creado_por'],
                 $data['categoria_id'],
@@ -15,9 +15,18 @@ class TicketModel extends BaseModel {
                 $data['descripcion'],
                 $data['evidencia_url'] ?? null,
                 $data['prioridad'] ?? 'media',
+                $data['destino_rol'] ?? 'administrador',
+                $data['visible_admin_exencion'] ?? 0,
             ]
         );
         return (int) $this->db->lastInsertId();
+    }
+
+    public function getCategoriaPorId(int $id): array|false {
+        return $this->query(
+            "SELECT * FROM categorias_ticket WHERE id = ? AND activo = 1",
+            [$id]
+        )->fetch();
     }
 
     public function getByUsuario(int $usuarioId, array $filtros = []): array {
@@ -29,12 +38,8 @@ class TicketModel extends BaseModel {
             $params[] = $filtros['estado'];
         }
         if (!empty($filtros['categoria_id'])) {
-            if ($filtros['categoria_id'] === 'otros') {
-                $where[] = "ct.nombre = 'Otros'";
-            } else {
-                $where[]  = "t.categoria_id = ?";
-                $params[] = (int) $filtros['categoria_id'];
-            }
+            $where[]  = "t.categoria_id = ?";
+            $params[] = (int) $filtros['categoria_id'];
         }
 
         return $this->query(
@@ -58,17 +63,13 @@ class TicketModel extends BaseModel {
             $params[] = $filtros['prioridad'];
         }
         if (!empty($filtros['categoria_id'])) {
-            if ($filtros['categoria_id'] === 'otros') {
-                $where[] = "ct.nombre = 'Otros'";
-            } else {
-                $where[]  = "t.categoria_id = ?";
-                $params[] = (int) $filtros['categoria_id'];
-            }
+            $where[]  = "t.categoria_id = ?";
+            $params[] = (int) $filtros['categoria_id'];
         }
     }
 
-    public function getTodos(array $filtros = []): array {
-        $where  = ["t.status_archivado = 0"];
+    private function getPorDestino(string $destinoWhere, array $filtros = []): array {
+        $where  = ["t.status_archivado = 0", $destinoWhere];
         $params = [];
         $this->aplicarFiltros($where, $params, $filtros);
         if (!empty($filtros['rol_creador'])) {
@@ -88,28 +89,26 @@ class TicketModel extends BaseModel {
         return $this->query($sql, $params)->fetchAll();
     }
 
-    public function toggleReenvioConvivencia(int $ticketId): void {
-        $this->query(
-            "UPDATE tickets SET reenviado_convivencia = NOT reenviado_convivencia WHERE id = ?",
-            [$ticketId]
+    public function getParaAdministrador(array $filtros = []): array {
+        return $this->getPorDestino(
+            "(t.destino_rol = 'administrador' OR t.escalado_admin = 1 OR t.visible_admin_exencion = 1)",
+            $filtros
         );
     }
 
-    public function getConvivencia(array $filtros = []): array {
-        $where  = ["t.status_archivado = 0", "t.reenviado_convivencia = 1"];
-        $params = [];
-        $this->aplicarFiltros($where, $params, $filtros);
-        return $this->query(
-            "SELECT t.*, ct.nombre AS categoria, ct.rol AS categoria_rol,
-                    u.nombre AS creador_nombre, u.apellido AS creador_apellido, r.nombre AS creador_rol
-             FROM tickets t
-             JOIN categorias_ticket ct ON ct.id = t.categoria_id
-             JOIN usuarios u  ON u.id  = t.creado_por
-             JOIN roles r     ON r.id  = u.rol_id
-             WHERE " . implode(' AND ', $where) . "
-             ORDER BY t.prioridad DESC, t.creado_en DESC",
-            $params
-        )->fetchAll();
+    public function getParaContador(array $filtros = []): array {
+        return $this->getPorDestino("t.destino_rol = 'contador'", $filtros);
+    }
+
+    public function getParaConvivencia(array $filtros = []): array {
+        return $this->getPorDestino("t.destino_rol = 'convivencia'", $filtros);
+    }
+
+    public function escalarAAdmin(int $ticketId): void {
+        $this->query(
+            "UPDATE tickets SET escalado_admin = 1 WHERE id = ? AND destino_rol = 'convivencia'",
+            [$ticketId]
+        );
     }
 
     public function cambiarEstado(int $ticketId, string $estado, int $adminId): void {
@@ -131,11 +130,11 @@ class TicketModel extends BaseModel {
     public function getCategorias(string $rol = ''): array {
         if ($rol) {
             return $this->query(
-                "SELECT * FROM categorias_ticket WHERE rol = ? ORDER BY nombre",
+                "SELECT * FROM categorias_ticket WHERE rol = ? AND activo = 1 ORDER BY nombre",
                 [$rol]
             )->fetchAll();
         }
-        return $this->query("SELECT * FROM categorias_ticket ORDER BY nombre")->fetchAll();
+        return $this->query("SELECT * FROM categorias_ticket WHERE activo = 1 ORDER BY nombre")->fetchAll();
     }
 
     public function agregarComentario(int $ticketId, int $usuarioId, string $comentario): void {

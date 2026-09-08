@@ -8,7 +8,14 @@
       "Bash(vendor/bin/phpunit --testsuite System --colors=never --verbose)",
       "Bash(vendor/bin/phpunit --testsuite System --colors=never -v)",
       "Bash(vendor/bin/phpunit --testsuite System --colors=never --display-skipped)",
-      "Read(//c/xampp/htdocs/habbit_presentacion/controllers/**)"
+      "Read(//c/xampp/htdocs/habbit_presentacion/controllers/**)",
+      "Bash(python3 -c ' *)",
+      "Bash(\"/c/xampp/mysql/bin/mysql.exe\" -uroot -h127.0.0.1 -P3306 -e \"SHOW STATUS LIKE 'Uptime'; SELECT NOW\\(\\);\")",
+      "Read(//c/xampp/mysql/data/habbit/**)",
+      "Read(//c/xampp/mysql/data/kabash_retail/**)",
+      "Bash(ls -la \"/c/xampp/mysql/data/\" | grep -i err *)",
+      "Read(//c/xampp/mysql/data//**)",
+      "Read(//c/xampp/mysql/data/**)"
     ]
   }
 }

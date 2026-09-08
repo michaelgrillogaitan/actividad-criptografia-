@@ -75,9 +75,6 @@ $pageTitle = 'Dashboard Celador – Habbit';
                     <p class="font-medium text-dark text-sm truncate"><?= htmlspecialchars($t['titulo']) ?></p>
                     <p class="text-xs text-slate-400"><?= htmlspecialchars($t['categoria']) ?> · <?= date('d/m/Y', strtotime($t['creado_en'])) ?></p>
                 </div>
-                <?php if ($t['prioridad'] === 'alta'): ?>
-                <span class="bg-red-100 text-red-600 text-xs font-medium px-2 py-0.5 rounded-full flex-shrink-0">Alta</span>
-                <?php endif; ?>
             </div>
             <?php endforeach; ?>
         </div>

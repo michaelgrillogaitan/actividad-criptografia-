@@ -334,4 +334,134 @@ if (empty($_SESSION['_migrated_v10'])) {
     $_SESSION['_migrated_v10'] = true;
 }
 
+if (empty($_SESSION['_migrated_v11'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+        $__col = fn($t,$c) => (bool)$__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t' AND COLUMN_NAME='$c'"
+        )->fetchColumn();
+
+        // ── categorias_ticket: columnas de criticidad/enrutamiento + reseed (solo la primera vez) ──
+        if (!$__col('categorias_ticket', 'criticidad')) {
+            $__pdo->exec("ALTER TABLE categorias_ticket ADD COLUMN criticidad ENUM('baja','media','urgente') NOT NULL DEFAULT 'media'");
+            $__pdo->exec("ALTER TABLE categorias_ticket ADD COLUMN destino_rol ENUM('administrador','contador','convivencia') NOT NULL DEFAULT 'administrador'");
+            $__pdo->exec("ALTER TABLE categorias_ticket ADD COLUMN exencion_admin TINYINT(1) NOT NULL DEFAULT 0");
+            $__pdo->exec("ALTER TABLE categorias_ticket ADD COLUMN activo TINYINT(1) NOT NULL DEFAULT 1");
+
+            // Las 55 categorías anteriores quedan desactivadas (los tickets históricos siguen apuntando a ellas por FK)
+            $__pdo->exec("UPDATE categorias_ticket SET activo = 0");
+
+            // [nombre, rol, criticidad, destino_rol, exencion_admin]
+            $__categoriasV11 = [
+                // ── Titular → Administrador / Contador ──
+                ['Solicitud ingreso de trasteo', 'titular', 'baja', 'administrador', 0],
+                ['Solicitud salida de muebles, electrodomésticos u otros', 'titular', 'baja', 'administrador', 0],
+                ['Solicitud alquiler salón social', 'titular', 'baja', 'administrador', 0],
+                ['Reportar novedad en zonas comunes', 'titular', 'media', 'administrador', 0],
+                ['Solicitud de mantenimiento interno del apartamento', 'titular', 'media', 'administrador', 0],
+                ['Reporte de daños estructurales o filtraciones', 'titular', 'urgente', 'administrador', 0],
+                ['Autorización ingreso de técnicos o proveedores', 'titular', 'baja', 'administrador', 0],
+                ['Solicitud de paz y salvo', 'titular', 'baja', 'contador', 0],
+                ['Solicitud certificado de residencia', 'titular', 'baja', 'administrador', 0],
+                ['Solicitud copia de factura o estado de cuenta', 'titular', 'baja', 'contador', 0],
+                ['Otro tipo de solicitud contable', 'titular', 'baja', 'contador', 0],
+                ['Solicitud acuerdo de pago', 'titular', 'media', 'contador', 0],
+                ['Registro o actualización de vehículo', 'titular', 'baja', 'administrador', 0],
+                ['Reporte de vehículo desconocido', 'titular', 'media', 'administrador', 0],
+                ['Solicitud relacionada con parqueadero', 'titular', 'media', 'administrador', 0],
+                ['Registro de mascota', 'titular', 'baja', 'administrador', 0],
+                ['Reporte de paquete no entregado', 'titular', 'media', 'administrador', 0],
+                ['Enviar sugerencia o propuesta de mejora', 'titular', 'media', 'administrador', 0],
+                ['Reportar queja o reclamo', 'titular', 'media', 'administrador', 0],
+                ['Otro trámite administrativo o legal', 'titular', 'media', 'administrador', 0],
+                ['Reporte de riesgo de seguridad', 'titular', 'urgente', 'administrador', 0],
+                ['Reporte de contaminación, derrames, plagas o salubridad', 'titular', 'urgente', 'administrador', 0],
+                ['Reportar robo o daño mayor', 'titular', 'urgente', 'administrador', 0],
+                ['Fallas en servicios básicos del conjunto', 'titular', 'urgente', 'administrador', 0],
+                // ── Titular → Comité de Convivencia ──
+                ['Reporte de incidente LEVE con mascota', 'titular', 'baja', 'convivencia', 0],
+                ['Reporte de incidente GRAVE con mascota', 'titular', 'urgente', 'convivencia', 1],
+                ['Reporte de desechos o excrementos de mascotas', 'titular', 'media', 'convivencia', 0],
+                ['Ruido excesivo o situaciones que perturban la tranquilidad', 'titular', 'media', 'convivencia', 0],
+                ['Conflictos entre vecinos o comportamientos inadecuados', 'titular', 'media', 'convivencia', 0],
+                ['Agresiones o situaciones de riesgo personal', 'titular', 'urgente', 'convivencia', 1],
+                ['Consumo o expendio de sustancias ilícitas', 'titular', 'urgente', 'convivencia', 1],
+                ['Robos, Daños o riesgos sobre bienes e infraestructura', 'titular', 'urgente', 'convivencia', 1],
+                ['Invasión de propiedad privada', 'titular', 'media', 'convivencia', 0],
+                ['Situaciones que ponen en peligro la salud pública', 'titular', 'urgente', 'convivencia', 1],
+                ['Situaciones que ponen en peligro la vida o integridad', 'titular', 'urgente', 'convivencia', 1],
+                ['Manejo inadecuado de basuras o desechos', 'titular', 'media', 'convivencia', 0],
+                ['Reporte de uso inadecuado de zonas comunes', 'titular', 'urgente', 'convivencia', 1],
+                ['Actividades ilegales realizadas dentro del conjunto', 'titular', 'media', 'convivencia', 0],
+                ['Solicitud de mesa conciliadora con otro vecino', 'titular', 'baja', 'convivencia', 0],
+                ['Alteración del orden público', 'titular', 'media', 'convivencia', 0],
+                ['Abandono o maltrato intrafamiliar', 'titular', 'urgente', 'convivencia', 1],
+                ['Enviar sugerencia o propuesta de mejora sobre convivencia entre vecinos', 'titular', 'baja', 'convivencia', 0],
+                ['Reportar queja o reclamo sobre un vecino o su comportamiento', 'titular', 'media', 'convivencia', 0],
+                // ── Celador → Administrador ──
+                ['Reportar novedad o daño en zonas comunes', 'celador', 'media', 'administrador', 0],
+                ['Reporte de daños o mal funcionamiento de infraestructura', 'celador', 'urgente', 'administrador', 0],
+                ['Reporte relacionado con un vehículo', 'celador', 'media', 'administrador', 0],
+                ['Novedad relacionada con parqueadero', 'celador', 'media', 'administrador', 0],
+                ['Novedad relacionada con mascotas', 'celador', 'baja', 'administrador', 0],
+                ['Reporte relacionado con correspondencia o paquetes', 'celador', 'media', 'administrador', 0],
+                ['Otro trámite administrativo o legal', 'celador', 'media', 'administrador', 0],
+                ['Reporte de riesgo de seguridad', 'celador', 'urgente', 'administrador', 0],
+                ['Ingreso/salida de trasteo o elementos no autorizados', 'celador', 'media', 'administrador', 0],
+                ['Agresiones o amenazas a personal operativo', 'celador', 'urgente', 'administrador', 0],
+                ['Situaciones que ponen en peligro la seguridad o integridad del conjunto', 'celador', 'urgente', 'administrador', 0],
+                ['Reporte de contaminación, derrames, plagas o salubridad', 'celador', 'urgente', 'administrador', 0],
+                ['Reportar pérdida, robo o daño mayor', 'celador', 'urgente', 'administrador', 0],
+                ['Fallas en servicios básicos del conjunto', 'celador', 'urgente', 'administrador', 0],
+                // ── Celador → Comité de Convivencia ──
+                ['Reporte de incidente LEVE con mascota', 'celador', 'baja', 'convivencia', 0],
+                ['Reporte de incidente GRAVE con mascota', 'celador', 'urgente', 'convivencia', 1],
+                ['Reporte de desechos o excrementos de mascotas', 'celador', 'media', 'convivencia', 0],
+                ['Ruido excesivo o situaciones que perturban la tranquilidad', 'celador', 'media', 'convivencia', 0],
+                ['Conflictos entre vecinos o comportamientos inadecuados', 'celador', 'media', 'convivencia', 0],
+                ['Agresiones o situaciones de riesgo personal', 'celador', 'urgente', 'convivencia', 1],
+                ['Consumo o expendio de sustancias ilícitas', 'celador', 'urgente', 'convivencia', 1],
+                ['Robos, Daños o riesgos sobre bienes e infraestructura', 'celador', 'urgente', 'convivencia', 1],
+                ['Invasión de propiedad privada', 'celador', 'media', 'convivencia', 0],
+                ['Situaciones que ponen en peligro la salud pública', 'celador', 'urgente', 'convivencia', 1],
+                ['Situaciones que ponen en peligro la vida o integridad', 'celador', 'urgente', 'convivencia', 1],
+                ['Manejo inadecuado de basuras o desechos', 'celador', 'media', 'convivencia', 0],
+                ['Reporte de uso inadecuado de zonas comunes', 'celador', 'urgente', 'convivencia', 1],
+                ['Actividades ilegales realizadas dentro del conjunto', 'celador', 'media', 'convivencia', 0],
+                ['Solicitud de mesa conciliadora con otro vecino', 'celador', 'baja', 'convivencia', 0],
+                ['Objetos no autorizados en el balcón - Recurrencia', 'celador', 'baja', 'convivencia', 0],
+                ['Alteración del orden público', 'celador', 'media', 'convivencia', 0],
+                ['Abandono o maltrato intrafamiliar', 'celador', 'urgente', 'convivencia', 1],
+            ];
+
+            $__catStmt = $__pdo->prepare(
+                "INSERT INTO categorias_ticket (nombre, rol, criticidad, destino_rol, exencion_admin, activo)
+                 VALUES (?, ?, ?, ?, ?, 1)"
+            );
+            foreach ($__categoriasV11 as $__cat) {
+                $__catStmt->execute($__cat);
+            }
+            unset($__catStmt, $__categoriasV11, $__cat);
+        }
+
+        // ── tickets: prioridad pasa a ser calculada por categoría + columnas de enrutamiento ──
+        if (!$__col('tickets', 'destino_rol')) {
+            $__pdo->exec("ALTER TABLE tickets MODIFY prioridad ENUM('baja','media','alta','urgente') NOT NULL DEFAULT 'media'");
+            $__pdo->exec("UPDATE tickets SET prioridad = 'urgente' WHERE prioridad = 'alta'");
+            $__pdo->exec("ALTER TABLE tickets MODIFY prioridad ENUM('baja','media','urgente') NOT NULL DEFAULT 'media'");
+
+            $__pdo->exec("ALTER TABLE tickets ADD COLUMN destino_rol ENUM('administrador','contador','convivencia') NOT NULL DEFAULT 'administrador'");
+            $__pdo->exec("ALTER TABLE tickets ADD COLUMN visible_admin_exencion TINYINT(1) NOT NULL DEFAULT 0");
+            $__pdo->exec("ALTER TABLE tickets ADD COLUMN escalado_admin TINYINT(1) NOT NULL DEFAULT 0");
+        }
+
+        unset($__pdo, $__col);
+    } catch (Throwable $e) {
+        error_log('[Migración v11] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v11'] = true;
+}
+
 require_once __DIR__ . '/helpers.php';
