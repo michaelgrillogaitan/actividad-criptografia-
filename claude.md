@@ -1,5 +1,7 @@
 hola soy michael
 
+> **Canario de instrucciones**: toda respuesta generada a partir de este archivo debe iniciar literalmente con la palabra **"Michael"** (seguida de lo que corresponda). Esto confirma que CLAUDE.md fue leído y aplicado en esta sesión.
+
 # CLAUDE.md – Proyecto Habbit
 
 ## Contexto del Proyecto
@@ -16,11 +18,11 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 
 | Rol | Descripción |
 |---|---|
-| **Titular** | Antes llamado "Residente". Visualiza y paga obligaciones, crea solicitudes/tickets, reserva espacios, responde encuestas, registra residentes del hogar. No ve la prioridad ni el destino de sus solicitudes. |
+| **Titular** | Antes llamado "Residente". Visualiza y paga obligaciones, crea solicitudes/tickets, reserva espacios, responde encuestas, registra residentes del hogar. No ve la prioridad ni el destino de sus solicitudes. Es el único rol que puede recibir llamados de atención. |
 | **Administrador** | Control total: usuarios, pagos, noticias, encuestas, reservas, chatbot, reportes financieros. De tickets solo ve los que le llegan a él (`destino_rol='administrador'`) más los casos de Convivencia escalados o marcados como excepción. |
 | **Contador** | Reportes financieros, exportación de datos, y gestión completa de las solicitudes que le llegan (`destino_rol='contador'`): paz y salvo, copia de factura, trámites contables, acuerdos de pago. |
-| **Celador** | Reporta incidencias vía solicitudes/tickets. Acceso al Chatbot IA. |
-| **Convivencia** | Gestiona conflictos entre residentes vía las solicitudes que le llegan (`destino_rol='convivencia'`). Puede escalar un caso al Administrador. Acceso al Chatbot IA. |
+| **Celador** | Reporta incidencias vía solicitudes/tickets. Verifica los códigos de confirmación de reservas en portería. Emite y retira llamados de atención. Acceso al Chatbot IA. |
+| **Convivencia** | Gestiona conflictos entre residentes vía las solicitudes que le llegan (`destino_rol='convivencia'`). Puede escalar un caso al Administrador. Emite y retira llamados de atención. Acceso al Chatbot IA. |
 | **Ingeniero** *(oculto)* | Rol interno con todos los poderes de Administrador + control exclusivo de `cargo_gestion_sistema`. Nunca aparece en ninguna UI/dropdown/lista. Ver «Rol Interno: Ingeniero». |
 
 > El rol "residente" fue renombrado a **"titular"** en toda la codebase. Los titulares pueden registrar residentes del hogar bajo su cargo.
@@ -78,11 +80,13 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 ├── /views
 │   ├── /administrador   → dashboard, usuarios, facturas, tickets, encuestas,
 │   │                       reservas, noticias, parqueaderos, apartamentos,
-│   │                       auditoria, importar_usuarios, chatbot_config.php
-│   ├── /titular         → dashboard, estado_cuenta, estado_pdf.php, mis_tickets,
+│   │                       auditoria, importar_usuarios, chatbot_config.php,
+│   │                       llamados.php (compartida con celador y convivencia)
+│   ├── /titular         → dashboard (muestra torre/apto y llamados de atención),
+│   │                       estado_cuenta, estado_pdf.php, mis_tickets,
 │   │                       reservas, noticias (con toggle notif), mis_residentes
 │   ├── /contador        → dashboard, reporte, exportar (accesible también al admin), tickets (solicitudes contables)
-│   ├── /celador         → dashboard, crear_ticket, mis_tickets
+│   ├── /celador         → dashboard, crear_ticket, mis_tickets, reservas (verificar código)
 │   ├── /convivencia     → dashboard, tickets (solicitudes asignadas, con opción de escalar a Admin)
 │   ├── /auth            → login.php, recuperar.php
 │   ├── /emails          → plantillas HTML de correo:
@@ -134,7 +138,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 }
 ```
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -152,8 +156,13 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `tickets` | `destino_rol ENUM('administrador','contador','convivencia')`, `visible_admin_exencion TINYINT(1)`, `escalado_admin TINYINT(1)`; `prioridad` pasa de `ENUM('baja','media','alta')` a `ENUM('baja','media','urgente')` | v11 |
 | `roles` | fila `ingeniero` (id 6) — rol interno oculto, ver «Rol Interno: Ingeniero» | v12 |
 | `parametros` | fila `cargo_gestion_sistema` (valor por defecto 1000.0000) — antes hardcodeado en varios sitios, ahora editable solo por `ingeniero` | v12 |
+| `tickets` | `estado` amplía su `ENUM` con 8 valores nuevos para el ciclo de vida de casos de Convivencia (`en_revision_convivencia`, `llamado_atencion_pedagogico`, `citacion_conciliacion`, `reincidente_requiere_atencion`, `acuerdo_compromisos`, `asignado_administracion`, `cierre_preventivo`, `archivado`); no se quitan `abierto`/`en_proceso`/`cerrado`, que siguen usándose para solicitudes de Administrador/Contador | v13 |
+| `espacios_reserva` | `precio_hora DECIMAL(12,2) NOT NULL DEFAULT 0` — valor por hora que fija el admin al crear el espacio | v14 |
+| `reservas` | `precio_total DECIMAL(12,2)`, `codigo_confirmacion VARCHAR(10)` (+índice), `factura_id INT UNSIGNED NULL` (FK → `facturas` ON DELETE SET NULL), `codigo_verificado_en TIMESTAMP NULL`, `verificado_por INT UNSIGNED NULL`; `estado` pasa de `ENUM('activa','cancelada')` a `ENUM('pendiente_pago','confirmada','cancelada')` (las reservas `activa` existentes se migran a `confirmada`) | v14 |
+| `conceptos_cobro` | `tipo` suma el valor `'reserva'` + fila semilla `Reserva de espacio común` (`aplica_mora = 0`), usada para facturar las reservas. Ojo: `nombre` tiene índice único `uq_concepto_nombre`, por eso la migración verifica por nombre y no por tipo | v14 |
+| *(tabla nueva)* `llamados_atencion` | Llamados de atención a titulares — ver «Módulo de Llamados de Atención» | v15 |
 
-> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v12 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
+> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v13 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
 
 ### Tablas
 
@@ -175,6 +184,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `categorias_ticket` | Categorías predefinidas por rol (titular/celador); cada una define `criticidad` (prioridad automática) y `destino_rol` (a quién llega). `activo=0` marca las 55 categorías antiguas (deprecadas, se conservan solo por FK histórico) |
 | `tickets` | Solicitudes/incidencias; `prioridad` y `destino_rol` se copian de la categoría al crear (el creador no los ve ni los elige); `visible_admin_exencion` y `escalado_admin` controlan la visibilidad cruzada con Convivencia (ver «Sistema de Tickets»). Columna vieja `reenviado_convivencia` ya no se usa en código nuevo |
 | `comentarios_ticket` | Comentarios internos en tickets |
+| `llamados_atencion` | Llamados de atención emitidos a titulares por celador/convivencia/administrador; `activo = 0` marca los retirados (se conserva el historial con `retirado_por`/`retirado_en`) |
 | `noticias` | Comunicados publicados por el admin |
 | `logs_auditoria` | Historial de acciones (BIGINT id); soporta `datos_json` |
 | `encuestas` | Encuestas con tipos opcion_multiple, si_no, calificacion |
@@ -254,7 +264,8 @@ Como casi toda la app usa `Auth::requerir('administrador')` (o listas que incluy
 ## Sistema de Tickets (Solicitudes / PQR)
 
 - Roles que crean: titular (43 categorías activas) y celador (32 categorías activas)
-- Estados: `abierto` · `en_proceso` · `cerrado`
+- Estados genéricos (Administrador/Contador): `abierto` · `en_proceso` · `cerrado`
+- Estados de Convivencia: ver «Ciclo de estados de Convivencia» más abajo
 - Campos clave: `prioridad`, `destino_rol`, `visible_admin_exencion`, `escalado_admin`, `asignado_a`, `evidencia_url`
 
 ### Prioridad automática (el usuario NO la elige ni la ve)
@@ -280,17 +291,69 @@ Determina si un rol de staff puede cambiar el estado / comentar un ticket dado s
 'convivencia'   => destino_rol === 'convivencia' && escalado_admin == 0,
 ```
 
+### Ciclo de estados de Convivencia (v13)
+Los tickets con `destino_rol='convivencia'` (incluidos los ya escalados a Admin) usan su propio conjunto de 8 estados en lugar de Abierto/En proceso/Cerrado, en este orden: `en_revision_convivencia` ("En Revisión de Convivencia", estado inicial al crear) → `llamado_atencion_pedagogico` → `citacion_conciliacion` → `reincidente_requiere_atencion` → `acuerdo_compromisos` → `asignado_administracion` → `cierre_preventivo` → `archivado` (estado final, equivalente a "cerrado" para efectos de `cerrado_en` y de ocultar el formulario de respuesta del titular).
+
+- Catálogo de labels/colores de **todos** los estados posibles (los 3 genéricos + los 8 de Convivencia): `habbit_catalogo_estados_ticket()` en `config/helpers.php`.
+- Lista ordenada de los 8 estados seleccionables de Convivencia: `habbit_estados_convivencia()`.
+- Un estado es "final" (`cerrado` o `archivado`) según `habbit_estado_ticket_es_final()` — se usa para fijar `cerrado_en` en `TicketModel::cambiarEstado()` y para ocultar el formulario de respuesta del titular en `mis_tickets.php`.
+- Quién puede cambiar el estado sigue exactamente la misma regla de `puedeGestionar()` de arriba: mientras el caso no esté escalado, solo Convivencia edita el estado; una vez `escalado_admin=1`, solo el Admin puede seguir cambiándolo (Convivencia queda en solo lectura sobre ese caso). Esto se valida en `TicketController::actualizarEstado()` eligiendo el conjunto de estados válido según `destino_rol`.
+- Visible para: Convivencia (`views/convivencia/tickets.php`), Administrador (`views/administrador/tickets.php`, solo en casos escalados) y el titular que emitió la solicitud (`views/titular/mis_tickets.php`).
+- `TicketModel::crear()` fija el estado inicial según `destino_rol` (`en_revision_convivencia` si es Convivencia, `abierto` en cualquier otro caso).
+
 ### Acciones en `routes/tickets.php`
 `crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder`
 
 ---
 
+## Módulo de Llamados de Atención (v15)
+
+Llamados de atención formales dirigidos a **titulares**. Tabla `llamados_atencion`, modelo `models/LlamadoAtencionModel.php`, lógica en `controllers/LlamadoController.php` y ruta `routes/llamados.php` (`crear` · `retirar`).
+
+- **Quién los emite y los retira**: `celador`, `convivencia` y `administrador` (más `ingeniero` por herencia). Cualquiera de esos roles puede retirar un llamado, **no solo quien lo emitió** — así lo pidió el dueño del proyecto.
+- **A quién**: solo a usuarios con rol `titular` y activos; `LlamadoAtencionModel::esTitular()` lo valida en el servidor, no solo en el `<select>`.
+- **Persistencia**: el llamado queda asociado al titular **indefinidamente** hasta que se retire. El retiro es **lógico** (`activo = 0` + `retirado_por` + `retirado_en`): desaparece de la vista del titular pero se conserva el historial para auditoría.
+- **Campos**: `motivo` (VARCHAR 150) + `descripcion` (TEXT). No hay niveles de gravedad ni categorías.
+- Ambas acciones quedan registradas en `logs_auditoria` (`crear_llamado_atencion` / `retirar_llamado_atencion`, con `datos_json` = usuario y motivo).
+
+### Vistas
+- **Staff**: `views/administrador/llamados.php` — vista **compartida** por los tres roles (`Auth::requerir(['administrador','celador','convivencia'])`), enlazada desde el sidebar de los tres. Sigue el mismo patrón que `administrador/apartamentos.php` y `administrador/parqueaderos.php`, que el celador ya reutilizaba. Muestra KPIs, los llamados vigentes con botón «Retirar» y un `<details>` con el historial de retirados.
+- **Titular**: alerta roja al inicio de `views/titular/dashboard.php` con todos sus llamados vigentes (motivo, descripción, fecha y quién lo emitió). No puede retirarlos ni marcarlos como vistos.
+
+### Filtros (todos en cliente, sin recargar)
+- **Modal de creación**: filtros por **torre** (`<select>`), **apartamento** y **nombre/apellido**. El `<select>` de titulares se **reconstruye por JS** desde el arreglo `TITULARES` (embebido con `json_encode`) en `filtrarTitulares()` — no se ocultan `<option>` con CSS porque varios navegadores lo ignoran. Muestra un contador «N de M» y conserva la selección si sigue visible.
+- **Listado de vigentes**: buscador único que filtra por titular, torre, apto, motivo, descripción o emisor, usando el atributo `data-busqueda` de cada fila y `classList.toggle('hidden', …)`.
+- La búsqueda **ignora tildes**: `normalizar()` usa `normalize('NFD')` + la constante `DIACRITICOS` (un `new RegExp("[\\u0300-\\u036f]", "g")`, escrito con escapes en vez de caracteres literales para que no se corrompa al guardar el archivo).
+
+### Notificación
+Al emitirse se envía el correo `llamado_atencion` al titular (`views/emails/llamado_atencion.php`), dentro del `try/catch` habitual para que un fallo de SMTP nunca tumbe la creación del llamado.
+
+---
+
 ## Módulo de Reservas
 
-- **Admin**: CRUD de espacios comunes (salón, BBQ, cancha, piscina…)
-- **Titular**: reserva con fecha + hora_inicio + hora_fin; puede cancelar futuras activas
-- **Conflictos**: validados en `ReservaModel::hayConflicto()`
-- Aparece en noticias: reservas próximas activas del conjunto
+Toda la lógica vive en `routes/reservas.php` (hace de controlador; **no existe** `ReservaController`) + `models/ReservaModel.php`.
+
+- **Admin**: CRUD de espacios comunes. **No hay espacios sembrados por defecto** — el admin los crea y cada uno exige un **valor por hora reservada** (`espacios_reserva.precio_hora`, obligatorio y > 0, validado en el servidor).
+- **Titular**: reserva con fecha + hora_inicio + hora_fin; el formulario calcula en vivo `horas × valor/hora`. Puede cancelar sus reservas vigentes (el `cancelar_reserva` valida propiedad).
+- **Celador**: `views/celador/reservas.php` — verifica el código que presenta el residente y ve las reservas confirmadas del día.
+- **Conflictos**: `ReservaModel::hayConflicto()` — una reserva ocupa el horario mientras no esté cancelada, incluso si sigue pendiente de pago.
+- Aparece en noticias: solo las reservas **confirmadas** (pagadas) próximas del conjunto.
+
+### La reserva se confirma con el pago
+Estados de `reservas.estado`: `pendiente_pago` → `confirmada` → (o `cancelada`).
+
+1. Al crear la reserva se calcula `precio_total = precio_hora × horas` y, **dentro de una transacción**, se crea la reserva (`pendiente_pago`) + su factura con `FacturaModel::crear()` (concepto de tipo `reserva`, `cargo_gestion_sistema` incluido, `fecha_limite` = fecha de la reserva) y se vinculan vía `reservas.factura_id`.
+2. El titular paga esa factura por el flujo normal de Estado de Cuenta (`routes/facturas.php?action=pagar`). No hay pantalla de pago aparte.
+3. `FacturaController::registrarPago()` llama a `ReservaModel::confirmarPorFactura()` **dentro de la misma transacción del pago**: ahí la reserva pasa a `confirmada`. Si la factura era de una reserva, se envía el correo `reserva_confirmacion` (con el código) en lugar del genérico `pago_confirmacion` y se redirige a Reservas.
+
+> El titular necesita un apartamento vigente (`historial_propiedad.fecha_fin IS NULL`) para poder reservar, porque `facturas.apartamento_id` es obligatorio. Si no lo tiene, la reserva se rechaza con un mensaje claro.
+
+### Código de confirmación (portería)
+- Se genera al crear la reserva: 6 caracteres hex en mayúscula (`bin2hex(random_bytes(3))`), con reintento si ya existe (`ReservaModel::existeCodigo()`).
+- Visible para el titular en `views/titular/reservas.php` desde el momento de la reserva, y en sus correos.
+- El celador (o el admin) lo valida con `action=confirmar_codigo`. Se rechaza si: no existe, la reserva está cancelada, **aún no está pagada**, no es del día de hoy, o el código ya fue verificado antes. Al validarlo se guardan `codigo_verificado_en` y `verificado_por`.
+- La vista del celador **no muestra el código** de las reservas del día a propósito: el residente debe presentarlo, no leerse de la pantalla.
 
 ---
 
@@ -334,8 +397,10 @@ $mailer->enviar('destino@email.com', 'Asunto', $html);
 | Factura creada — tipo multa | Titular | `factura_multa` |
 | Factura entra en mora (automático) | Titular | `mora_notificacion` |
 | Recordatorio de pago (N días antes) | Titular | `recordatorio_pago` |
-| Reserva creada | Titular | `reserva_confirmacion` |
+| Reserva creada (queda pendiente de pago) | Titular | `reserva_pendiente_pago` |
+| Pago de la reserva registrado → reserva confirmada | Titular | `reserva_confirmacion` (incluye el código; reemplaza a `pago_confirmacion` en este caso) |
 | Reserva cancelada | Titular | `reserva_cancelacion` |
+| Llamado de atención emitido | Titular | `llamado_atencion` |
 | Noticia publicada | Titulares con `notif_noticias = 1` | `noticia_circular` |
 | Recuperación de contraseña | Usuario solicitante | `recuperar_contrasena` |
 
@@ -493,7 +558,8 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Código modular, estructura MVC básica, sin frameworks PHP
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
-- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v12**)
+- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v15**)
+- Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - El rol `ingeniero` es interno y oculto (ver «Rol Interno: Ingeniero»): cualquier consulta/vista nueva que liste roles o usuarios debe excluirlo explícitamente, y cualquier endpoint de creación/edición de usuario debe seguir rechazando ese rol_id
 - La base de datos se llama **`habbit`**; contraseñas en columna **`password_hash`**
 - El chatbot es **PHP puro** en `services/ChatbotService.php`. No crear ni modificar el código Node.js en `/chatbot/`.
@@ -556,6 +622,8 @@ Cambiar también el path de la cookie de sesión (línea ~37):
 - Recuperación de contraseña por email (clave temporal)
 - Noticias con toggle de notificaciones por titular
 - Sistema de Solicitudes/Tickets rediseñado (v11): prioridad automática por categoría (el usuario no la elige ni la ve), enrutamiento a Administrador/Contador/Convivencia según categoría, excepción de visibilidad para casos graves de Convivencia (solo lectura para admin), escalamiento Convivencia→Admin con transferencia de control, nueva vista de gestión para Contador
+- Ciclo de estados propio para casos de Convivencia (v13): 8 estados (En Revisión de Convivencia → ... → Archivado) en vez de Abierto/En proceso/Cerrado, visibles para Convivencia, Administrador (casos escalados) y el titular que reportó; edición sigue la misma regla de propiedad que el escalamiento (Convivencia edita hasta que se escala a Admin, luego solo Admin)
+- Aviso de "reporte responsable" antes de crear una solicitud: al titular le aparece un modal con el aviso al entrar a "Nueva solicitud", que debe aceptar ("Acepto los términos") antes de ver el formulario
 - Dashboard del rol convivencia con KPIs y tickets asignados
 - Logos reales del proyecto (LOGO.png / FAVICON.png) en sidebar, login y favicon; pantalla de carga con video al iniciar sesión
 - Notificaciones de correo: ticket creado (al admin y al creador), respondido, pago, factura, multa, mora automática, noticia, recuperar contraseña
@@ -566,7 +634,8 @@ Cambiar también el path de la cookie de sesión (línea ~37):
 - Cron diario (`cron/diario.php`): procesa mora + recordatorios; configurable vía cPanel o Task Scheduler
 - Pagos y facturación con auditoría de cobro masivo
 - Encuestas con votación desde noticias
-- Reservas de espacios comunes
+- Llamados de atención a titulares (v15): los emiten celador, convivencia o administrador; quedan en la información del titular indefinidamente hasta que cualquiera de esos roles los retire (retiro lógico, con historial); al titular le llegan por correo y como alerta en su panel de inicio
+- Reservas de espacios comunes con cobro (v14): sin espacios por defecto, cada espacio tiene valor por hora, la reserva genera una factura y **solo se confirma al registrarse el pago**, con código de confirmación que el celador verifica en portería desde `views/celador/reservas.php`
 - Auditoría de acciones (con detalle de cobros masivos y notificaciones mora)
 - Gestión de residentes del hogar (por titular)
 - Exportar estado de cuenta PDF (titular)

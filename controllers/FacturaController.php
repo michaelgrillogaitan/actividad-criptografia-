@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../models/FacturaModel.php';
 require_once __DIR__ . '/../models/AuditoriaModel.php';
+require_once __DIR__ . '/../models/ReservaModel.php';
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../services/EmailService.php';
 
@@ -80,6 +81,10 @@ class FacturaController {
 
             $this->facturas->marcarPagado($facturaId);
 
+            // Si la factura corresponde a una reserva, el pago es lo que la confirma
+            $reservas = new ReservaModel();
+            $reservas->confirmarPorFactura($facturaId);
+
             $this->auditoria->registrar(
                 $_SESSION['usuario_id'],
                 'pago_registrado',
@@ -96,31 +101,56 @@ class FacturaController {
             exit;
         }
 
+        // Si la factura era de una reserva, el correo que corresponde es el de reserva confirmada
+        $reserva = (new ReservaModel())->getPorFactura($facturaId);
+
         try {
-            $row = $db->prepare(
-                "SELECT u.email, u.nombre, cc.nombre AS concepto_nombre, f.periodo, f.fecha_limite
-                 FROM facturas f
-                 JOIN conceptos_cobro cc ON cc.id = f.concepto_id
-                 JOIN usuarios u ON u.id = f.usuario_id
-                 WHERE f.id = ?"
-            );
-            $row->execute([$facturaId]);
-            $datos = $row->fetch(PDO::FETCH_ASSOC);
-            if ($datos && !empty($datos['email'])) {
-                $mailer = new EmailService();
-                $html   = EmailService::renderPlantilla('pago_confirmacion', [
-                    'residente_nombre' => $datos['nombre'],
-                    'concepto'         => $datos['concepto_nombre'],
-                    'periodo'          => $datos['periodo'],
-                    'monto_pagado'     => $montoPagar,
-                    'metodo'           => $metodo,
-                    'referencia'       => $referencia,
-                    'fecha_pago'       => date('Y-m-d'),
-                    'base_url'         => BASE_URL,
-                ]);
-                $mailer->enviar($datos['email'], 'Confirmación de pago – Habbit', $html);
+            if ($reserva) {
+                if (!empty($reserva['residente_email'])) {
+                    $mailer = new EmailService();
+                    $html   = EmailService::renderPlantilla('reserva_confirmacion', [
+                        'residente_nombre' => $reserva['residente_nombre'],
+                        'espacio'          => $reserva['espacio'],
+                        'fecha'            => $reserva['fecha_reserva'],
+                        'hora_inicio'      => $reserva['hora_inicio'],
+                        'hora_fin'         => $reserva['hora_fin'],
+                        'codigo'           => $reserva['codigo_confirmacion'],
+                        'base_url'         => BASE_URL,
+                    ]);
+                    $mailer->enviar($reserva['residente_email'], 'Reserva confirmada – Habbit', $html);
+                }
+            } else {
+                $row = $db->prepare(
+                    "SELECT u.email, u.nombre, cc.nombre AS concepto_nombre, f.periodo, f.fecha_limite
+                     FROM facturas f
+                     JOIN conceptos_cobro cc ON cc.id = f.concepto_id
+                     JOIN usuarios u ON u.id = f.usuario_id
+                     WHERE f.id = ?"
+                );
+                $row->execute([$facturaId]);
+                $datos = $row->fetch(PDO::FETCH_ASSOC);
+                if ($datos && !empty($datos['email'])) {
+                    $mailer = new EmailService();
+                    $html   = EmailService::renderPlantilla('pago_confirmacion', [
+                        'residente_nombre' => $datos['nombre'],
+                        'concepto'         => $datos['concepto_nombre'],
+                        'periodo'          => $datos['periodo'],
+                        'monto_pagado'     => $montoPagar,
+                        'metodo'           => $metodo,
+                        'referencia'       => $referencia,
+                        'fecha_pago'       => date('Y-m-d'),
+                        'base_url'         => BASE_URL,
+                    ]);
+                    $mailer->enviar($datos['email'], 'Confirmación de pago – Habbit', $html);
+                }
             }
         } catch (\Throwable) {}
+
+        if ($reserva) {
+            $_SESSION['success'] = 'Pago registrado. Tu reserva quedó confirmada. Código: ' . $reserva['codigo_confirmacion'];
+            header('Location: ' . BASE_URL . 'views/titular/reservas.php');
+            exit;
+        }
 
         header('Location: ' . BASE_URL . 'views/titular/estado_cuenta.php');
         exit;

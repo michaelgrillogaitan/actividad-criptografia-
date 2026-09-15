@@ -1,7 +1,7 @@
 -- =============================================================
 --  HABBIT · Script de instalación completo (Modificado para Hosting)
 --  Motor: MySQL 5.7+ / MariaDB 10.3+
---  Versión: v12 · incluye todas las migraciones v3–v12
+--  Versión: v15 · incluye todas las migraciones v3–v15
 --  Compatible con phpMyAdmin (sin DELIMITER)
 --  NOTA: a diferencia de database/kabash_retail.sql, este archivo NO
 --  crea ni selecciona la base de datos (CREATE DATABASE / USE) porque
@@ -22,6 +22,7 @@ SET NAMES utf8mb4;
 -- -------------------------------------------------------------
 --  LIMPIEZA (orden inverso de FK)
 -- -------------------------------------------------------------
+DROP TABLE IF EXISTS llamados_atencion;
 DROP TABLE IF EXISTS reservas;
 DROP TABLE IF EXISTS espacios_reserva;
 DROP TABLE IF EXISTS votos_encuesta;
@@ -222,7 +223,7 @@ CREATE TABLE conceptos_cobro (
     id            INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
     nombre        VARCHAR(80)   NOT NULL,
     tipo          ENUM('administracion','arriendo','multa',
-                       'cuota_extraordinaria','parqueadero') NOT NULL,
+                       'cuota_extraordinaria','parqueadero','reserva') NOT NULL,
     aplica_mora   TINYINT(1)    NOT NULL DEFAULT 1,
     activo        TINYINT(1)    NOT NULL DEFAULT 1,
     valor_defecto DECIMAL(12,2) DEFAULT NULL
@@ -234,7 +235,9 @@ INSERT INTO conceptos_cobro (nombre, tipo, aplica_mora) VALUES
 ('Cuota Extraordinaria',     'cuota_extraordinaria', 1),
 ('Parqueadero Carro',        'parqueadero',          0),
 ('Parqueadero Moto',         'parqueadero',          0),
-('Parqueadero Carro + Moto', 'parqueadero',          0);
+('Parqueadero Carro + Moto', 'parqueadero',          0),
+-- Usado por el módulo de Reservas: cada reserva genera una factura con este concepto
+('Reserva de espacio común', 'reserva',              0);
 
 CREATE TABLE facturas (
     id               INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
@@ -376,7 +379,10 @@ CREATE TABLE tickets (
     titulo                 VARCHAR(120) NOT NULL,
     descripcion            TEXT         NOT NULL,
     evidencia_url          VARCHAR(255) DEFAULT NULL,
-    estado                 ENUM('abierto','en_proceso','cerrado') NOT NULL DEFAULT 'abierto',
+    estado                 ENUM('abierto','en_proceso','cerrado',
+                                 'en_revision_convivencia','llamado_atencion_pedagogico','citacion_conciliacion',
+                                 'reincidente_requiere_atencion','acuerdo_compromisos','asignado_administracion',
+                                 'cierre_preventivo','archivado') NOT NULL DEFAULT 'abierto',
     prioridad              ENUM('baja','media','urgente')         NOT NULL DEFAULT 'media',
     destino_rol            ENUM('administrador','contador','convivencia') NOT NULL DEFAULT 'administrador',
     visible_admin_exencion TINYINT(1)   NOT NULL DEFAULT 0,
@@ -435,6 +441,24 @@ CREATE TABLE logs_auditoria (
     FOREIGN KEY (id_admin) REFERENCES usuarios(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Llamados de atención a titulares: los emiten celador, convivencia o administrador
+-- y quedan asociados al usuario hasta que uno de esos roles los retire (activo = 0).
+CREATE TABLE llamados_atencion (
+    id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    usuario_id   INT UNSIGNED NOT NULL,
+    creado_por   INT UNSIGNED NOT NULL,
+    motivo       VARCHAR(150) NOT NULL,
+    descripcion  TEXT         NOT NULL,
+    activo       TINYINT(1)   NOT NULL DEFAULT 1,
+    retirado_por INT UNSIGNED DEFAULT NULL,
+    retirado_en  TIMESTAMP    NULL DEFAULT NULL,
+    creado_en    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_la_usuario_activo (usuario_id, activo),
+    FOREIGN KEY (usuario_id)   REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (creado_por)   REFERENCES usuarios(id),
+    FOREIGN KEY (retirado_por) REFERENCES usuarios(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- =============================================================
 --  9. ENCUESTAS
 -- =============================================================
@@ -475,31 +499,34 @@ CREATE TABLE votos_encuesta (
 -- =============================================================
 --  10. RESERVAS DE ESPACIOS COMUNES
 -- =============================================================
+-- No se siembran espacios por defecto: el administrador los crea indicando su valor por hora.
 CREATE TABLE espacios_reserva (
-    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    nombre      VARCHAR(100) NOT NULL,
-    descripcion TEXT         DEFAULT NULL,
-    activo      TINYINT(1)   NOT NULL DEFAULT 1,
-    creado_en   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    id          INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+    nombre      VARCHAR(100)  NOT NULL,
+    descripcion TEXT          DEFAULT NULL,
+    precio_hora DECIMAL(12,2) NOT NULL DEFAULT 0,
+    activo      TINYINT(1)    NOT NULL DEFAULT 1,
+    creado_en   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO espacios_reserva (nombre, descripcion) VALUES
-('Salón Social',     'Salón disponible para eventos y reuniones'),
-('Zona BBQ',         'Zona de parrilla y asados'),
-('Cancha Deportiva', 'Cancha múltiple (fútbol, microfútbol, voleibol)'),
-('Piscina',          'Piscina del conjunto residencial');
-
 CREATE TABLE reservas (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    espacio_id    INT UNSIGNED NOT NULL,
-    usuario_id    INT UNSIGNED NOT NULL,
-    fecha_reserva DATE         NOT NULL,
-    hora_inicio   TIME         NOT NULL,
-    hora_fin      TIME         NOT NULL,
-    estado        ENUM('activa','cancelada') NOT NULL DEFAULT 'activa',
-    creado_en     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id                   INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+    espacio_id           INT UNSIGNED  NOT NULL,
+    usuario_id           INT UNSIGNED  NOT NULL,
+    fecha_reserva        DATE          NOT NULL,
+    hora_inicio          TIME          NOT NULL,
+    hora_fin             TIME          NOT NULL,
+    precio_total         DECIMAL(12,2) NOT NULL DEFAULT 0,
+    codigo_confirmacion  VARCHAR(10)   NOT NULL DEFAULT '',
+    factura_id           INT UNSIGNED  DEFAULT NULL,
+    codigo_verificado_en TIMESTAMP     NULL DEFAULT NULL,
+    verificado_por       INT UNSIGNED  DEFAULT NULL,
+    estado               ENUM('pendiente_pago','confirmada','cancelada') NOT NULL DEFAULT 'pendiente_pago',
+    creado_en            TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_r_codigo (codigo_confirmacion),
     FOREIGN KEY (espacio_id) REFERENCES espacios_reserva(id) ON DELETE CASCADE,
-    FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
+    FOREIGN KEY (factura_id) REFERENCES facturas(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =============================================================

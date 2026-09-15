@@ -1,9 +1,12 @@
 <?php
 // Requiere que $statsBase esté definido en el scope del archivo que lo incluye.
+// Los tickets de Convivencia usan su propio ciclo de vida de estados (ver habbit_catalogo_estados_ticket()):
+// se tratan como "abierto" mientras están recién creados y como "cerrado" una vez Archivados,
+// y todo estado intermedio (de cualquiera de los dos flujos) cuenta como "en proceso".
 $_tk_total       = count($statsBase);
-$_tk_abiertos    = count(array_filter($statsBase, fn($t) => $t['estado'] === 'abierto'));
-$_tk_enProceso   = count(array_filter($statsBase, fn($t) => $t['estado'] === 'en_proceso'));
-$_tk_cerrados    = count(array_filter($statsBase, fn($t) => $t['estado'] === 'cerrado'));
+$_tk_abiertos    = count(array_filter($statsBase, fn($t) => in_array($t['estado'], ['abierto', 'en_revision_convivencia'], true)));
+$_tk_cerrados    = count(array_filter($statsBase, fn($t) => habbit_estado_ticket_es_final($t['estado'])));
+$_tk_enProceso   = $_tk_total - $_tk_abiertos - $_tk_cerrados;
 $_tk_prioUrgente = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'urgente'));
 $_tk_prioMedia   = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'media'));
 $_tk_prioBaja    = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'baja'));

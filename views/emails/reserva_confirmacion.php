@@ -8,6 +8,7 @@
  *   string $fecha            → "2025-07-15"
  *   string $hora_inicio      → "14:00"
  *   string $hora_fin         → "17:00"
+ *   string $codigo           → "A1B2C3" (código a mostrar en portería)
  *   string $base_url         → BASE_URL
  */
 
@@ -18,6 +19,7 @@ $espacio    = htmlspecialchars($espacio ?? '');
 $fechaFmt   = emailFmtFecha($fecha ?? date('Y-m-d'));
 $horaInicio = htmlspecialchars($hora_inicio ?? '');
 $horaFin    = htmlspecialchars($hora_fin ?? '');
+$codigoH    = htmlspecialchars($codigo ?? '');
 $url        = rtrim($base_url ?? '', '/') . '/views/titular/reservas.php';
 
 $filas  = emailFila('Espacio',     $espacio);
@@ -25,12 +27,20 @@ $filas .= emailFila('Fecha',       $fechaFmt);
 $filas .= emailFila('Hora inicio', $horaInicio);
 $filas .= emailFila('Hora fin',    $horaFin);
 
+$bloqueCodigo = $codigoH === '' ? '' : <<<HTML
+<div class="card">
+  <div class="card-title">Código de confirmación</div>
+  <p class="txt" style="font-size:26px;font-weight:700;letter-spacing:4px;margin:6px 0">{$codigoH}</p>
+  <p class="txt-sm">Muéstralo al administrador o al celador el día de tu reserva.</p>
+</div>
+HTML;
+
 $contenido = <<<HTML
 <p class="greeting">Hola, {$nombre},</p>
 
 <div class="alert a-ok">
   &#10003;&nbsp; <strong>¡Tu reserva ha sido confirmada!</strong><br>
-  Hemos registrado tu solicitud de espacio común. A continuación los detalles.
+  Recibimos el pago de tu reserva. A continuación los detalles.
 </div>
 
 <div class="card">
@@ -39,6 +49,8 @@ $contenido = <<<HTML
     {$filas}
   </table>
 </div>
+
+{$bloqueCodigo}
 
 <p class="txt">
   Recuerda respetar el horario reservado y dejar el espacio en las mismas condiciones

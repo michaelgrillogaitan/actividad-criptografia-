@@ -491,4 +491,114 @@ if (empty($_SESSION['_migrated_v12'])) {
     $_SESSION['_migrated_v12'] = true;
 }
 
+if (empty($_SESSION['_migrated_v13'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Ciclo de vida de casos de Convivencia: se agregan como valores adicionales del
+        // mismo ENUM (no se quitan abierto/en_proceso/cerrado, así los tickets históricos
+        // de administrador/contador y los ya existentes de convivencia no se ven afectados).
+        $__pdo->exec("ALTER TABLE tickets MODIFY estado ENUM(
+            'abierto','en_proceso','cerrado',
+            'en_revision_convivencia','llamado_atencion_pedagogico','citacion_conciliacion',
+            'reincidente_requiere_atencion','acuerdo_compromisos','asignado_administracion',
+            'cierre_preventivo','archivado'
+        ) NOT NULL DEFAULT 'abierto'");
+
+        unset($__pdo);
+    } catch (Throwable $e) {
+        error_log('[Migración v13] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v13'] = true;
+}
+
+if (empty($_SESSION['_migrated_v14'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+        $__col = fn($t,$c) => (bool)$__pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='$t' AND COLUMN_NAME='$c'"
+        )->fetchColumn();
+
+        // ── Espacios: valor por hora que define el administrador al crearlos ──
+        if (!$__col('espacios_reserva', 'precio_hora')) {
+            $__pdo->exec("ALTER TABLE espacios_reserva ADD COLUMN precio_hora DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER descripcion");
+        }
+
+        // ── Reservas: cobro, código de confirmación y verificación en portería ──
+        if (!$__col('reservas', 'codigo_confirmacion')) {
+            $__pdo->exec("ALTER TABLE reservas ADD COLUMN precio_total DECIMAL(12,2) NOT NULL DEFAULT 0");
+            $__pdo->exec("ALTER TABLE reservas ADD COLUMN codigo_confirmacion VARCHAR(10) NOT NULL DEFAULT ''");
+            $__pdo->exec("ALTER TABLE reservas ADD COLUMN factura_id INT UNSIGNED DEFAULT NULL");
+            $__pdo->exec("ALTER TABLE reservas ADD COLUMN codigo_verificado_en TIMESTAMP NULL DEFAULT NULL");
+            $__pdo->exec("ALTER TABLE reservas ADD COLUMN verificado_por INT UNSIGNED DEFAULT NULL");
+            $__pdo->exec("ALTER TABLE reservas ADD INDEX idx_r_codigo (codigo_confirmacion)");
+            $__pdo->exec("ALTER TABLE reservas ADD CONSTRAINT fk_reservas_factura
+                          FOREIGN KEY (factura_id) REFERENCES facturas(id) ON DELETE SET NULL");
+
+            // 'activa' → 'confirmada': se amplía el ENUM, se migran las filas y recién ahí se recorta,
+            // para que ninguna reserva existente quede con un valor fuera del ENUM.
+            $__pdo->exec("ALTER TABLE reservas MODIFY estado ENUM('activa','cancelada','pendiente_pago','confirmada') NOT NULL DEFAULT 'pendiente_pago'");
+            $__pdo->exec("UPDATE reservas SET estado = 'confirmada' WHERE estado = 'activa'");
+            $__pdo->exec("ALTER TABLE reservas MODIFY estado ENUM('pendiente_pago','confirmada','cancelada') NOT NULL DEFAULT 'pendiente_pago'");
+        }
+
+        // ── Concepto de cobro para las reservas (la factura que paga el titular) ──
+        $__pdo->exec("ALTER TABLE conceptos_cobro MODIFY tipo ENUM('administracion','arriendo','multa','cuota_extraordinaria','parqueadero','reserva') NOT NULL");
+        // Se busca por nombre (no por tipo) para no duplicar la fila si quedó guardada
+        // con un tipo inválido por haberse sembrado antes de ampliar el ENUM.
+        $__existeConcepto = $__pdo->query(
+            "SELECT COUNT(*) FROM conceptos_cobro WHERE nombre = 'Reserva de espacio común'"
+        )->fetchColumn();
+        if ($__existeConcepto) {
+            $__pdo->exec("UPDATE conceptos_cobro SET tipo = 'reserva' WHERE nombre = 'Reserva de espacio común' AND tipo <> 'reserva'");
+        } else {
+            $__pdo->exec(
+                "INSERT INTO conceptos_cobro (nombre, tipo, aplica_mora, activo, valor_defecto) VALUES
+                 ('Reserva de espacio común', 'reserva', 0, 1, NULL)"
+            );
+        }
+
+        unset($__pdo, $__col, $__existeConcepto);
+    } catch (Throwable $e) {
+        error_log('[Migración v14] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v14'] = true;
+}
+
+if (empty($_SESSION['_migrated_v15'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Llamados de atención a titulares (los emiten celador, convivencia o administrador).
+        // Quedan asociados al usuario indefinidamente hasta que uno de esos roles los retire;
+        // el retiro es lógico (activo = 0) para conservar el historial.
+        $__pdo->exec(
+            "CREATE TABLE IF NOT EXISTS llamados_atencion (
+                id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                usuario_id   INT UNSIGNED NOT NULL,
+                creado_por   INT UNSIGNED NOT NULL,
+                motivo       VARCHAR(150) NOT NULL,
+                descripcion  TEXT         NOT NULL,
+                activo       TINYINT(1)   NOT NULL DEFAULT 1,
+                retirado_por INT UNSIGNED DEFAULT NULL,
+                retirado_en  TIMESTAMP    NULL DEFAULT NULL,
+                creado_en    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_la_usuario_activo (usuario_id, activo),
+                FOREIGN KEY (usuario_id)   REFERENCES usuarios(id) ON DELETE CASCADE,
+                FOREIGN KEY (creado_por)   REFERENCES usuarios(id),
+                FOREIGN KEY (retirado_por) REFERENCES usuarios(id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        unset($__pdo);
+    } catch (Throwable $e) {
+        error_log('[Migración v15] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v15'] = true;
+}
+
 require_once __DIR__ . '/helpers.php';

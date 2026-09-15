@@ -127,8 +127,8 @@ $pageTitle = 'Solicitudes – Habbit';
                 <label for="tktEstado" class="block text-xs text-slate-500 mb-1">Estado</label>
                 <select id="tktEstado" name="estado" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todos</option>
-                    <?php foreach (['abierto'=>'Abierto','en_proceso'=>'En proceso','cerrado'=>'Cerrado'] as $v=>$l): ?>
-                    <option value="<?= $v ?>" <?= $filtros['estado'] === $v ? 'selected' : '' ?>><?= $l ?></option>
+                    <?php foreach (habbit_catalogo_estados_ticket() as $v=>$info): ?>
+                    <option value="<?= $v ?>" <?= $filtros['estado'] === $v ? 'selected' : '' ?>><?= htmlspecialchars($info['label']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -219,18 +219,9 @@ $pageTitle = 'Solicitudes – Habbit';
                                 $prioLabel = match($t['prioridad']) {
                                     'urgente' => 'Urgente', 'media' => 'Media', default => 'Baja',
                                 };
-                                $estadoBadge = match($t['estado']) {
-                                    'abierto'    => 'bg-blue-100 text-blue-700',
-                                    'en_proceso' => 'bg-yellow-100 text-yellow-700',
-                                    'cerrado'    => 'bg-green-100 text-green-700',
-                                    default      => 'bg-slate-100 text-slate-600',
-                                };
-                                $estadoLabel = match($t['estado']) {
-                                    'abierto'    => 'Abierto',
-                                    'en_proceso' => 'En proceso',
-                                    'cerrado'    => 'Cerrado',
-                                    default      => ucfirst($t['estado']),
-                                };
+                                $estadoInfo  = habbit_catalogo_estados_ticket()[$t['estado']] ?? ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'label' => ucfirst($t['estado'])];
+                                $estadoBadge = $estadoInfo['bg'] . ' ' . $estadoInfo['text'];
+                                $estadoLabel = $estadoInfo['label'];
                                 $soloLectura = $t['destino_rol'] === 'convivencia'
                                     && !empty($t['visible_admin_exencion'])
                                     && empty($t['escalado_admin']);
@@ -257,6 +248,7 @@ $pageTitle = 'Solicitudes – Habbit';
                                     'asignado'    => $asignadoA,
                                     'creado_en'   => $t['creado_en'],
                                     'soloLectura' => $soloLectura,
+                                    'destinoRol'  => $t['destino_rol'],
                                     'comentarios' => $coms,
                                 ];
                             ?>
@@ -471,11 +463,17 @@ function abrirDetalle(t, rowEl) {
 
     const prioClass = { urgente:'bg-red-100 text-red-700', media:'bg-yellow-100 text-yellow-700', baja:'bg-green-100 text-green-700' };
     const prioLbl   = { urgente:'Urgente', media:'Media', baja:'Baja' };
-    const estClass  = { abierto:'bg-blue-100 text-blue-700', en_proceso:'bg-yellow-100 text-yellow-700', cerrado:'bg-green-100 text-green-700' };
-    const estLbl    = { abierto:'Abierto', en_proceso:'En proceso', cerrado:'Cerrado' };
+    const ESTADOS_GENERALES    = { abierto:'Abierto', en_proceso:'En proceso', cerrado:'Cerrado' };
+    const ESTADOS_CONVIVENCIA  = <?= json_encode(array_combine(
+        habbit_estados_convivencia(),
+        array_map(fn($v) => habbit_catalogo_estados_ticket()[$v]['label'], habbit_estados_convivencia())
+    ), JSON_UNESCAPED_UNICODE) ?>;
 
-    const estadoOpts = ['abierto','en_proceso','cerrado']
-        .map(e => `<option value="${e}" ${t.estado===e?'selected':''}>${estLbl[e]}</option>`)
+    // Los casos escalados desde Convivencia siguen su propio ciclo de vida de estados,
+    // no el genérico Abierto/En proceso/Cerrado de las solicitudes propias del Admin.
+    const estadosDisponibles = t.destinoRol === 'convivencia' ? ESTADOS_CONVIVENCIA : ESTADOS_GENERALES;
+    const estadoOpts = Object.keys(estadosDisponibles)
+        .map(e => `<option value="${e}" ${t.estado===e?'selected':''}>${estadosDisponibles[e]}</option>`)
         .join('');
 
     const fmtDate = dt => {

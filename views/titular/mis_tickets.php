@@ -39,8 +39,8 @@ $pageTitle = 'Mis Solicitudes – Habbit';
             <label for="titEstado" class="block text-xs font-medium text-slate-500 mb-1">Estado</label>
             <select id="titEstado" name="estado" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <option value="">Todos</option>
-                <?php foreach (['abierto' => 'Abierto', 'en_proceso' => 'En proceso', 'cerrado' => 'Cerrado'] as $val => $lbl): ?>
-                <option value="<?= $val ?>" <?= $filtros['estado'] === $val ? 'selected' : '' ?>><?= $lbl ?></option>
+                <?php foreach (habbit_catalogo_estados_ticket() as $val => $info): ?>
+                <option value="<?= $val ?>" <?= $filtros['estado'] === $val ? 'selected' : '' ?>><?= htmlspecialchars($info['label']) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -73,14 +73,7 @@ $pageTitle = 'Mis Solicitudes – Habbit';
     <?php else: ?>
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <?php foreach ($tickets as $t): ?>
-        <?php
-        $estadoConfig = [
-            'abierto'    => ['bg' => 'bg-blue-100',   'text' => 'text-blue-700',   'dot' => 'bg-blue-500',   'label' => 'Abierto'],
-            'en_proceso' => ['bg' => 'bg-yellow-100', 'text' => 'text-yellow-700', 'dot' => 'bg-yellow-500', 'label' => 'En proceso'],
-            'cerrado'    => ['bg' => 'bg-green-100',  'text' => 'text-green-700',  'dot' => 'bg-green-500',  'label' => 'Cerrado'],
-        ];
-        $ec = $estadoConfig[$t['estado']]   ?? $estadoConfig['abierto'];
-        ?>
+        <?php $ec = habbit_catalogo_estados_ticket()[$t['estado']] ?? ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'dot' => 'bg-slate-400', 'label' => ucfirst($t['estado'])]; ?>
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col gap-3">
             <!-- Cabecera -->
             <div class="flex items-start justify-between gap-2">
@@ -147,7 +140,7 @@ $pageTitle = 'Mis Solicitudes – Habbit';
                 </div>
                 <?php endif; ?>
 
-                <?php if ($t['estado'] !== 'cerrado'): ?>
+                <?php if (!habbit_estado_ticket_es_final($t['estado'])): ?>
                 <form method="POST" action="<?= BASE_URL ?>routes/tickets.php?action=responder" class="flex gap-2">
                     <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
                     <?= Auth::campoCsrf() ?>

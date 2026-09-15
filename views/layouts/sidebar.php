@@ -24,6 +24,7 @@ $menus = [
         ['icon' => 'fa-credit-card',         'label' => 'Cartera y Financiero','href' => $base . 'administrador/facturas.php'],
         ['icon' => 'fa-chart-bar',           'label' => 'Reportes',            'href' => $base . 'contador/reporte.php'],
         ['icon' => 'fa-ticket',              'label' => 'Solicitudes',         'href' => $base . 'administrador/tickets.php'],
+        ['icon' => 'fa-triangle-exclamation','label' => 'Llamados de Atención','href' => $base . 'administrador/llamados.php'],
         ['icon' => 'fa-list-check',          'label' => 'Encuestas',           'href' => $base . 'administrador/encuestas.php'],
         ['icon' => 'fa-calendar-check',      'label' => 'Reservas',            'href' => $base . 'administrador/reservas.php'],
         ['icon' => 'fa-newspaper',           'label' => 'Noticias',            'href' => $base . 'administrador/noticias.php'],
@@ -40,12 +41,15 @@ $menus = [
         ['icon' => 'fa-house',          'label' => 'Inicio',           'href' => $base . 'celador/dashboard.php'],
         ['icon' => 'fa-circle-plus',    'label' => 'Nueva Solicitud',  'href' => $base . 'celador/crear_ticket.php'],
         ['icon' => 'fa-list-check',     'label' => 'Mis Solicitudes',  'href' => $base . 'celador/mis_tickets.php'],
+        ['icon' => 'fa-calendar-check', 'label' => 'Reservas',         'href' => $base . 'celador/reservas.php'],
+        ['icon' => 'fa-triangle-exclamation', 'label' => 'Llamados de Atención', 'href' => $base . 'administrador/llamados.php'],
         ['icon' => 'fa-building',       'label' => 'Mapa de Torres',   'href' => $base . 'administrador/apartamentos.php'],
         ['icon' => 'fa-square-parking', 'label' => 'Parqueaderos',     'href' => $base . 'administrador/parqueaderos.php'],
     ],
     'convivencia' => [
         ['icon' => 'fa-house',     'label' => 'Inicio',                'href' => $base . 'convivencia/dashboard.php'],
         ['icon' => 'fa-handshake', 'label' => 'Solicitudes asignadas', 'href' => $base . 'convivencia/tickets.php'],
+        ['icon' => 'fa-triangle-exclamation', 'label' => 'Llamados de Atención', 'href' => $base . 'administrador/llamados.php'],
     ],
 ];
 

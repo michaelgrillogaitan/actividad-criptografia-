@@ -156,10 +156,15 @@ class TicketController {
 
         $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
         $estado   = filter_input(INPUT_POST, 'estado', FILTER_SANITIZE_SPECIAL_CHARS);
-        $estados  = ['abierto', 'en_proceso', 'cerrado'];
         $rol      = $_SESSION['usuario_rol'];
 
         $ticket = $this->tickets->getConPropietario($ticketId);
+
+        // Los tickets enrutados a Convivencia (incluso ya escalados a Admin) usan su propio
+        // ciclo de vida de estados; el resto sigue con Abierto/En proceso/Cerrado.
+        $estados = ($ticket && $ticket['destino_rol'] === 'convivencia')
+            ? habbit_estados_convivencia()
+            : ['abierto', 'en_proceso', 'cerrado'];
 
         if ($ticket && in_array($estado, $estados, true) && $this->puedeGestionar($ticket, $rol)) {
             $this->tickets->cambiarEstado($ticketId, $estado, $_SESSION['usuario_id']);

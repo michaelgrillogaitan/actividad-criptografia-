@@ -4,9 +4,12 @@ require_once __DIR__ . '/BaseModel.php';
 class TicketModel extends BaseModel {
 
     public function crear(array $data): int {
+        $destinoRol    = $data['destino_rol'] ?? 'administrador';
+        $estadoInicial = $destinoRol === 'convivencia' ? 'en_revision_convivencia' : 'abierto';
+
         $this->query(
-            "INSERT INTO tickets (creado_por, categoria_id, apartamento_id, titulo, descripcion, evidencia_url, prioridad, destino_rol, visible_admin_exencion)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tickets (creado_por, categoria_id, apartamento_id, titulo, descripcion, evidencia_url, prioridad, destino_rol, visible_admin_exencion, estado)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $data['creado_por'],
                 $data['categoria_id'],
@@ -15,8 +18,9 @@ class TicketModel extends BaseModel {
                 $data['descripcion'],
                 $data['evidencia_url'] ?? null,
                 $data['prioridad'] ?? 'media',
-                $data['destino_rol'] ?? 'administrador',
+                $destinoRol,
                 $data['visible_admin_exencion'] ?? 0,
+                $estadoInicial,
             ]
         );
         return (int) $this->db->lastInsertId();
@@ -112,7 +116,7 @@ class TicketModel extends BaseModel {
     }
 
     public function cambiarEstado(int $ticketId, string $estado, int $adminId): void {
-        $cerradoEn = $estado === 'cerrado' ? 'NOW()' : 'NULL';
+        $cerradoEn = habbit_estado_ticket_es_final($estado) ? 'NOW()' : 'NULL';
         $this->query(
             "UPDATE tickets SET estado = ?, asignado_a = ?, cerrado_en = $cerradoEn WHERE id = ?",
             [$estado, $adminId, $ticketId]

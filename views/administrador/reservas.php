@@ -41,7 +41,7 @@ $pageTitle = 'Reservas – Habbit';
         <a href="?tab=reservas"
            class="px-5 py-2 rounded-lg text-sm font-medium transition <?= $tab === 'reservas' ? 'bg-white text-dark shadow-sm' : 'text-slate-500 hover:text-dark' ?>">
             <i class="fa-solid fa-calendar-check mr-1.5"></i>Reservas
-            <?php $activas = count(array_filter($reservas, fn($r) => $r['estado'] === 'activa')); ?>
+            <?php $activas = count(array_filter($reservas, fn($r) => in_array($r['estado'], ['pendiente_pago', 'confirmada'], true))); ?>
             <?php if ($activas > 0): ?>
             <span class="ml-1 bg-primary text-white text-xs px-1.5 py-0.5 rounded-full"><?= $activas ?></span>
             <?php endif; ?>
@@ -76,13 +76,18 @@ $pageTitle = 'Reservas – Habbit';
                 <span class="text-xs text-slate-400 shrink-0"><?= (int)$e['reservas_activas'] ?> reservas</span>
             </div>
 
+            <div class="bg-primary/5 border border-primary/10 rounded-xl px-3 py-2 flex items-baseline justify-between">
+                <span class="text-xs text-slate-500">Valor por hora</span>
+                <span class="text-sm font-bold text-primary">$<?= number_format((float)($e['precio_hora'] ?? 0), 0, ',', '.') ?></span>
+            </div>
+
             <?php if (!empty($e['descripcion'])): ?>
             <p class="text-xs text-slate-500 leading-relaxed"><?= htmlspecialchars($e['descripcion']) ?></p>
             <?php endif; ?>
 
             <div class="flex gap-2 mt-auto pt-1">
                 <!-- Editar -->
-                <button onclick="abrirEditar(<?= $e['id'] ?>, '<?= htmlspecialchars(addslashes($e['nombre'])) ?>', '<?= htmlspecialchars(addslashes($e['descripcion'] ?? '')) ?>')"
+                <button onclick="abrirEditar(<?= $e['id'] ?>, '<?= htmlspecialchars(addslashes($e['nombre'])) ?>', '<?= htmlspecialchars(addslashes($e['descripcion'] ?? '')) ?>', <?= (float)($e['precio_hora'] ?? 0) ?>)"
                         class="flex-1 text-xs py-1.5 rounded-lg bg-slate-50 text-slate-600 hover:bg-slate-100 transition font-medium">
                     <i class="fa-solid fa-pen mr-1"></i>Editar
                 </button>
@@ -132,6 +137,8 @@ $pageTitle = 'Reservas – Habbit';
                         <th class="text-left px-5 py-3 font-semibold text-slate-600">Apto</th>
                         <th class="text-left px-5 py-3 font-semibold text-slate-600">Fecha</th>
                         <th class="text-left px-5 py-3 font-semibold text-slate-600">Horario</th>
+                        <th class="text-right px-5 py-3 font-semibold text-slate-600">Valor</th>
+                        <th class="text-left px-5 py-3 font-semibold text-slate-600">Código</th>
                         <th class="text-left px-5 py-3 font-semibold text-slate-600">Estado</th>
                         <th class="px-5 py-3"></th>
                     </tr>
@@ -156,13 +163,37 @@ $pageTitle = 'Reservas – Habbit';
                         <td class="px-5 py-3.5 text-slate-600">
                             <?= substr($r['hora_inicio'], 0, 5) ?> – <?= substr($r['hora_fin'], 0, 5) ?>
                         </td>
+                        <td class="px-5 py-3.5 text-right text-slate-600">
+                            $<?= number_format((float)($r['precio_total'] ?? 0), 0, ',', '.') ?>
+                        </td>
                         <td class="px-5 py-3.5">
-                            <span class="<?= $r['estado'] === 'activa' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500' ?> text-xs px-2.5 py-1 rounded-full font-medium capitalize">
-                                <?= $r['estado'] ?>
+                            <?php if (!empty($r['codigo_confirmacion'])): ?>
+                            <span class="font-mono text-xs bg-slate-100 text-slate-700 px-2 py-1 rounded-lg tracking-widest">
+                                <?= htmlspecialchars($r['codigo_confirmacion']) ?>
+                            </span>
+                            <?php if (!empty($r['codigo_verificado_en'])): ?>
+                            <span class="block text-[11px] text-green-600 mt-1">
+                                <i class="fa-solid fa-check"></i> Verificado <?= date('d/m H:i', strtotime($r['codigo_verificado_en'])) ?>
+                            </span>
+                            <?php endif; ?>
+                            <?php else: ?>
+                            <span class="text-slate-300">–</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="px-5 py-3.5">
+                            <?php
+                            $estadoBadge = match($r['estado']) {
+                                'confirmada'     => ['bg-green-100 text-green-700',   'Confirmada'],
+                                'pendiente_pago' => ['bg-yellow-100 text-yellow-700', 'Pendiente de pago'],
+                                default          => ['bg-slate-100 text-slate-500',   'Cancelada'],
+                            };
+                            ?>
+                            <span class="<?= $estadoBadge[0] ?> text-xs px-2.5 py-1 rounded-full font-medium">
+                                <?= $estadoBadge[1] ?>
                             </span>
                         </td>
                         <td class="px-5 py-3.5 text-right">
-                            <?php if ($r['estado'] === 'activa'): ?>
+                            <?php if (in_array($r['estado'], ['pendiente_pago', 'confirmada'], true)): ?>
                             <form method="POST" action="<?= BASE_URL ?>routes/reservas.php"
                                   onsubmit="return confirm('¿Cancelar esta reserva?')">
                                 <?= Auth::campoCsrf() ?>
@@ -205,6 +236,13 @@ $pageTitle = 'Reservas – Habbit';
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
+                <label for="creaEspacioPrecio" class="block text-sm font-medium text-slate-700 mb-1.5">Valor por hora reservada *</label>
+                <input type="number" id="creaEspacioPrecio" name="precio_hora" required min="1" step="any"
+                       placeholder="Ej: 20000"
+                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <p class="text-xs text-slate-400 mt-1">Se cobra al titular por cada hora que reserve este espacio.</p>
+            </div>
+            <div>
                 <label for="creaEspacioDesc" class="block text-sm font-medium text-slate-700 mb-1.5">Descripción <span class="text-slate-400 font-normal">(opcional)</span></label>
                 <textarea id="creaEspacioDesc" name="descripcion" rows="3" maxlength="500"
                           placeholder="Capacidad, normas de uso…"
@@ -240,6 +278,11 @@ $pageTitle = 'Reservas – Habbit';
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
+                <label for="editPrecioHora" class="block text-sm font-medium text-slate-700 mb-1.5">Valor por hora reservada *</label>
+                <input type="number" name="precio_hora" id="editPrecioHora" required min="1" step="any"
+                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            </div>
+            <div>
                 <label for="editDescripcion" class="block text-sm font-medium text-slate-700 mb-1.5">Descripción</label>
                 <textarea name="descripcion" id="editDescripcion" rows="3" maxlength="500"
                           class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"></textarea>
@@ -255,12 +298,13 @@ $pageTitle = 'Reservas – Habbit';
 </div>
 
 <script>
-function abrirEditar(id, nombre, descripcion) {
+function abrirEditar(id, nombre, descripcion, precioHora) {
     const el = document.getElementById('editId');
     if (!el) return;
     el.value = id;
     setVal('editNombre',      nombre);
     setVal('editDescripcion', descripcion);
+    setVal('editPrecioHora',  precioHora);
     document.getElementById('modalEditarEspacio')?.classList.remove('hidden');
 }
 </script>

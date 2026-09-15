@@ -5,6 +5,55 @@
  */
 
 /**
+ * Catálogo de todos los estados posibles de un ticket (genéricos + ciclo de vida de Convivencia)
+ * con su etiqueta y clases Tailwind para el badge. Usado por las vistas de titular, administrador
+ * y convivencia para que el estado se vea igual en todas partes.
+ */
+function habbit_catalogo_estados_ticket(): array
+{
+    return [
+        'abierto'                      => ['label' => 'Abierto',                        'bg' => 'bg-blue-100',   'text' => 'text-blue-700',   'dot' => 'bg-blue-500'],
+        'en_proceso'                    => ['label' => 'En proceso',                      'bg' => 'bg-yellow-100', 'text' => 'text-yellow-700', 'dot' => 'bg-yellow-500'],
+        'cerrado'                       => ['label' => 'Cerrado',                         'bg' => 'bg-green-100',  'text' => 'text-green-700',  'dot' => 'bg-green-500'],
+        'en_revision_convivencia'       => ['label' => 'En Revisión de Convivencia',      'bg' => 'bg-blue-100',   'text' => 'text-blue-700',   'dot' => 'bg-blue-500'],
+        'llamado_atencion_pedagogico'   => ['label' => 'Llamado de Atención Pedagógico',  'bg' => 'bg-yellow-100', 'text' => 'text-yellow-700', 'dot' => 'bg-yellow-500'],
+        'citacion_conciliacion'         => ['label' => 'Citación Conciliación',           'bg' => 'bg-orange-100', 'text' => 'text-orange-700', 'dot' => 'bg-orange-500'],
+        'reincidente_requiere_atencion' => ['label' => 'Reincidente - Requiere Atención', 'bg' => 'bg-red-100',    'text' => 'text-red-700',    'dot' => 'bg-red-500'],
+        'acuerdo_compromisos'           => ['label' => 'Acuerdo / Compromisos',           'bg' => 'bg-purple-100', 'text' => 'text-purple-700', 'dot' => 'bg-purple-500'],
+        'asignado_administracion'       => ['label' => 'Asignado a Administración',       'bg' => 'bg-indigo-100', 'text' => 'text-indigo-700', 'dot' => 'bg-indigo-500'],
+        'cierre_preventivo'             => ['label' => 'Cierre Preventivo',               'bg' => 'bg-slate-200',  'text' => 'text-slate-700',  'dot' => 'bg-slate-500'],
+        'archivado'                     => ['label' => 'Archivado',                       'bg' => 'bg-slate-100',  'text' => 'text-slate-500',  'dot' => 'bg-slate-400'],
+    ];
+}
+
+/**
+ * Estados seleccionables para el ciclo de vida de un caso de Convivencia, en orden.
+ * Reemplazan Abierto/En proceso/Cerrado únicamente para tickets con destino_rol='convivencia'.
+ */
+function habbit_estados_convivencia(): array
+{
+    return [
+        'en_revision_convivencia',
+        'llamado_atencion_pedagogico',
+        'citacion_conciliacion',
+        'reincidente_requiere_atencion',
+        'acuerdo_compromisos',
+        'asignado_administracion',
+        'cierre_preventivo',
+        'archivado',
+    ];
+}
+
+/**
+ * Un ticket se considera en estado final (no admite más seguimiento) si está
+ * Cerrado (flujo genérico) o Archivado (flujo de Convivencia).
+ */
+function habbit_estado_ticket_es_final(string $estado): bool
+{
+    return in_array($estado, ['cerrado', 'archivado'], true);
+}
+
+/**
  * Envía notificación de mora a todos los residentes cuyas facturas
  * acaban de entrar en estado 'mora' y aún no han sido notificados.
  * Se llama justo después de FacturaModel::actualizarMora().

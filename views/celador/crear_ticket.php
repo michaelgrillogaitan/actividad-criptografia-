@@ -23,10 +23,32 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
+    <?php $esTitular = ($_SESSION['usuario_rol'] ?? '') === 'titular'; ?>
+
+    <?php if ($esTitular): ?>
+    <!-- Modal de aviso previo -->
+    <div id="modalAvisoTitular" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <div class="flex items-start gap-3 text-amber-600 mb-3">
+                <i class="fa-solid fa-triangle-exclamation text-2xl mt-0.5"></i>
+                <h2 class="text-lg font-bold text-dark">Antes de reportar</h2>
+            </div>
+            <p class="text-slate-600 text-sm mb-6">
+                Reporte un caso únicamente si requiere atención y seguimiento. Valide previamente con el recorredor si el caso ya se reportó, para no generar un doble reporte de una misma situación.
+            </p>
+            <button type="button" onclick="aceptarTerminosTicket()"
+                    class="w-full bg-primary hover:bg-blue-500 text-white font-semibold py-3 rounded-xl transition shadow-lg shadow-primary/30 text-sm">
+                Acepto los términos
+            </button>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <form method="POST"
           action="<?= BASE_URL ?>routes/tickets.php"
           enctype="multipart/form-data"
-          class="space-y-5 bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+          class="space-y-5 bg-white rounded-2xl shadow-sm border border-slate-100 p-6<?= $esTitular ? ' hidden' : '' ?>"
+          <?= $esTitular ? 'id="formNuevaSolicitud"' : '' ?>>
         <input type="hidden" name="action" value="crear">
         <?= Auth::campoCsrf() ?>
 
@@ -89,6 +111,11 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
 </main>
 
 <script>
+function aceptarTerminosTicket() {
+    document.getElementById('modalAvisoTitular')?.classList.add('hidden');
+    document.getElementById('formNuevaSolicitud')?.classList.remove('hidden');
+}
+
 function mostrarNombre(input) {
     const file = input.files[0];
     if (!file) return;

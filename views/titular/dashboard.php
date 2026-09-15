@@ -4,15 +4,18 @@ require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
 require_once __DIR__ . '/../../models/TicketModel.php';
 require_once __DIR__ . '/../../models/UsuarioModel.php';
+require_once __DIR__ . '/../../models/LlamadoAtencionModel.php';
 
 Auth::requerir('titular');
 
 $fm         = new FacturaModel();
 $tm         = new TicketModel();
 $um         = new UsuarioModel();
+$lam        = new LlamadoAtencionModel();
 $facturas   = $fm->getByUsuario($_SESSION['usuario_id']);
 $tickets    = $tm->getByUsuario($_SESSION['usuario_id']);
 $residentes = $um->getResidentesHogar($_SESSION['usuario_id']);
+$llamados   = $lam->getActivosPorUsuario((int) $_SESSION['usuario_id']);
 
 $pagadas   = count(array_filter($facturas, fn($f) => $f['estado'] === 'pagado'));
 $pendientes= count(array_filter($facturas, fn($f) => $f['estado'] === 'pendiente'));
@@ -22,6 +25,7 @@ $totalDeuda= array_sum(array_map(fn($f) => $f['estado'] !== 'pagado' ? $f['total
 $usuarioActual   = $um->getById($_SESSION['usuario_id']);
 $sinPlaca        = ($usuarioActual['tipo_vehiculo'] ?? 'ninguno') !== 'ninguno'
                    && empty($usuarioActual['placa_vehiculo']);
+$ubicacion       = $um->getApartamentoTitular((int) $_SESSION['usuario_id']);
 
 $pageTitle = 'Mi Dashboard – Habbit';
 ?>
@@ -30,12 +34,67 @@ $pageTitle = 'Mi Dashboard – Habbit';
 
 <main class="p-6 min-h-screen">
     <!-- Encabezado -->
-    <div class="mb-8">
-        <h1 class="text-2xl font-bold text-dark">
-            Hola, <?= htmlspecialchars($_SESSION['usuario_nombre']) ?> 👋
-        </h1>
-        <p class="text-slate-500">Aquí tienes el resumen de tu estado de cuenta.</p>
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-8">
+        <div>
+            <h1 class="text-2xl font-bold text-dark">
+                Hola, <?= htmlspecialchars($_SESSION['usuario_nombre']) ?> 👋
+            </h1>
+            <p class="text-slate-500">Aquí tienes el resumen de tu estado de cuenta.</p>
+        </div>
+
+        <?php if ($ubicacion): ?>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 px-5 py-3 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <i class="fa-solid fa-building text-primary"></i>
+            </div>
+            <div>
+                <p class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">Tu unidad</p>
+                <p class="text-sm font-bold text-dark">
+                    <?= htmlspecialchars($ubicacion['torre']) ?> · Apto <?= htmlspecialchars($ubicacion['numero']) ?>
+                </p>
+            </div>
+        </div>
+        <?php else: ?>
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-3 flex items-center gap-3">
+            <i class="fa-solid fa-circle-info text-amber-500"></i>
+            <p class="text-xs text-amber-700">Aún no tienes un apartamento asignado. Contacta a la administración.</p>
+        </div>
+        <?php endif; ?>
     </div>
+
+    <!-- Llamados de atención vigentes -->
+    <?php if (!empty($llamados)): ?>
+    <div class="bg-red-50 border border-red-300 rounded-2xl px-5 py-4 mb-6">
+        <div class="flex items-start gap-4">
+            <div class="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <i class="fa-solid fa-triangle-exclamation text-red-500 text-lg"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="font-bold text-red-800 text-sm mb-0.5">
+                    Tienes <?= count($llamados) ?> llamado<?= count($llamados) === 1 ? '' : 's' ?> de atención
+                </p>
+                <p class="text-xs text-red-700 leading-relaxed">
+                    Permanecerá<?= count($llamados) === 1 ? '' : 'n' ?> visible<?= count($llamados) === 1 ? '' : 's' ?>
+                    aquí hasta que la administración, el comité de convivencia o la portería lo<?= count($llamados) === 1 ? '' : 's' ?> retire<?= count($llamados) === 1 ? '' : 'n' ?>.
+                </p>
+
+                <div class="mt-3 space-y-2">
+                    <?php foreach ($llamados as $l): ?>
+                    <div class="bg-white border border-red-200 rounded-xl px-4 py-3">
+                        <p class="text-sm font-semibold text-red-800"><?= htmlspecialchars($l['motivo']) ?></p>
+                        <p class="text-sm text-slate-600 mt-1 leading-relaxed whitespace-pre-line"><?= htmlspecialchars($l['descripcion']) ?></p>
+                        <p class="text-[11px] text-slate-400 mt-2">
+                            <?= date('d/m/Y', strtotime($l['creado_en'])) ?>
+                            · Emitido por <?= htmlspecialchars($l['emisor_nombre'] . ' ' . $l['emisor_apellido']) ?>
+                            (<?= htmlspecialchars(ucfirst($l['emisor_rol'])) ?>)
+                        </p>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <!-- Advertencia: sin residentes registrados -->
     <?php if (empty($residentes)): ?>
@@ -160,12 +219,9 @@ $pageTitle = 'Mi Dashboard – Habbit';
             <div class="space-y-3">
                 <?php foreach (array_slice($tickets, 0, 4) as $t): ?>
                 <?php
-                $badgeColor = match($t['estado']) {
-                    'abierto'    => 'bg-blue-100 text-blue-700',
-                    'en_proceso' => 'bg-yellow-100 text-yellow-700',
-                    'cerrado'    => 'bg-green-100 text-green-700',
-                    default      => 'bg-slate-100 text-slate-600',
-                };
+                $estadoInfo = habbit_catalogo_estados_ticket()[$t['estado']]
+                              ?? ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'label' => ucfirst($t['estado'])];
+                $badgeColor = $estadoInfo['bg'] . ' ' . $estadoInfo['text'];
                 ?>
                 <div class="flex items-center justify-between py-2 border-b border-slate-50 last:border-0">
                     <div>
@@ -173,7 +229,7 @@ $pageTitle = 'Mi Dashboard – Habbit';
                         <p class="text-xs text-slate-400"><?= date('d/m/Y', strtotime($t['creado_en'])) ?></p>
                     </div>
                     <span class="text-xs px-2.5 py-1 rounded-full font-medium <?= $badgeColor ?>">
-                        <?= ucfirst(str_replace('_', ' ', $t['estado'])) ?>
+                        <?= htmlspecialchars($estadoInfo['label']) ?>
                     </span>
                 </div>
                 <?php endforeach; ?>
