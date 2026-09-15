@@ -67,7 +67,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v12
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v15
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -162,7 +162,9 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `conceptos_cobro` | `tipo` suma el valor `'reserva'` + fila semilla `Reserva de espacio común` (`aplica_mora = 0`), usada para facturar las reservas. Ojo: `nombre` tiene índice único `uq_concepto_nombre`, por eso la migración verifica por nombre y no por tipo | v14 |
 | *(tabla nueva)* `llamados_atencion` | Llamados de atención a titulares — ver «Módulo de Llamados de Atención» | v15 |
 
-> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v13 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
+> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v15 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
+
+> Al agregar una tabla nueva al script de instalación, **también hay que agregarla al bloque `DROP TABLE IF EXISTS` del encabezado** (en los dos archivos `.sql`). Si no, reimportar el script sobre una instalación existente falla con «table already exists» — ya pasó con `llamados_atencion`.
 
 ### Tablas
 
@@ -573,43 +575,69 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 
 ---
 
-## Configuración para Producción (Dongee / cPanel)
+## Configuración para Producción (webdeluxe.co / cPanel)
 
-Cambiar en `config/config.php`:
+### Copia de despliegue: `C:\xampp\htdocs\habbit`
+
+El proyecto de trabajo sigue siendo `C:\xampp\htdocs\Kabash Retail_1` (con git y credenciales locales).
+Aparte existe **`C:\xampp\htdocs\habbit`**, una copia lista para subir al hosting: mismos 2021 archivos
+pero **sin** `.git/`, `.gitignore`, `.gitattributes` ni `chatbot/node_modules/` (esos 65 MB de Node legacy
+no se usan), y con las credenciales de producción ya puestas. Pesa ~20 MB.
+
+> Al tocar código en el proyecto principal, la copia **no** se actualiza sola. Hay que volver a copiarla
+> (excluyendo lo de arriba) y reaplicar el bloque de configuración de producción, o copiar solo los
+> archivos modificados.
+
+### Diferencias de `config/config.php` en la copia de despliegue
 
 ```php
-// Base de datos (datos del cPanel de Dongee)
+// Base de datos (cPanel de webdeluxe.co)
 define('DB_HOST', 'localhost');
-define('DB_NAME', 'tuusuario_habbit');
-define('DB_USER', 'tuusuario_dbuser');
-define('DB_PASS', 'password_db');
+define('DB_PORT', '3306');
+define('DB_NAME', 'webdeluxe_wp693');
+define('DB_USER', 'webdeluxe_wp693');
+define('DB_PASS', 'p]xASh)765');
 
-// URL real del dominio
-define('BASE_URL', 'https://tudominio.com/');
+// La app vive en la subcarpeta /public del dominio.
+// La barra final es obligatoria: todo se arma como BASE_URL . 'views/...'
+define('BASE_URL', 'https://webdeluxe.co/public/');
 
-// Gemini — generar clave nueva en aistudio.google.com
-define('GEMINI_API_KEY', 'AIzaSy...nueva_clave');
-
-// Nombre real del conjunto
-define('CONJUNTO_NOMBRE', 'Nombre Real del Conjunto');
+// SMTP propio del dominio (no Gmail)
+define('SMTP_HOST',   getenv('SMTP_HOST')       ?: 'mail.webdeluxe.co');
+define('SMTP_PORT',   (int)(getenv('SMTP_PORT') ?: 465));
+define('SMTP_SECURE', getenv('SMTP_SECURE')     ?: 'ssl');
+define('SMTP_USER',   getenv('SMTP_USER')       ?: 'habbit@webdeluxe.co');
+define('SMTP_PASS',   getenv('SMTP_PASS')       ?: 'pruebas_habbit_sorpresa');
+define('SMTP_FROM',   getenv('SMTP_FROM')       ?: 'habbit@webdeluxe.co');
 ```
 
-Cambiar también el path de la cookie de sesión (línea ~37):
+Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcarpeta del dominio:
 ```php
-'path' => '/',  // en lugar de '/Kabash%20Retail_1/'
+'path' => '/public/',   // en lugar de '/Kabash%20Retail_1/'
 ```
+
+> El DSN de `config/database.php` sí usa `DB_PORT`, así que definirlo es suficiente (no hay que tocar nada más).
 
 ### Checklist de despliegue
-1. Editar `config/config.php` con valores de producción
-2. Subir todos los archivos por FTP (incluir `vendor/`)
-3. phpMyAdmin → crear BD `habbit` → importar `database/kabash_retail.sql`
-4. Dar permisos escritura a `uploads/` y `chatbot/data/` (chmod 755)
-5. Verificar PHP >= 8.1 en cPanel → MultiPHP
+1. Subir el contenido de `C:\xampp\htdocs\habbit` por FTP a la carpeta `public/` del dominio (incluir `vendor/`)
+2. phpMyAdmin → seleccionar la BD `webdeluxe_wp693` → importar **`database/kabash_retail - copia.sql`**
+   (⚠ **no** `kabash_retail.sql`: ese trae `CREATE DATABASE habbit` + `USE habbit` y apuntaría a la BD equivocada)
+3. Dar permisos de escritura a `uploads/` y `chatbot/data/` (chmod 755)
+4. Verificar PHP >= 8.1 en cPanel → MultiPHP
+5. Configurar el cron diario (ver «Cron diario»), ajustando el usuario de cPanel en la ruta
 6. Iniciar sesión como admin → Chatbot → Subir el PDF del manual
 
+> La BD `webdeluxe_wp693` parece ser la de un WordPress existente. El script de instalación solo hace
+> `DROP TABLE` de las 24 tablas propias de Habbit, así que no toca las `wp_*` — pero conviene confirmarlo
+> antes de importar.
+
 ### Lo que NO subir
-- `chatbot/node_modules/` — no se usa
+- `chatbot/node_modules/` — no se usa (el chatbot corre 100% en PHP)
 - `chatbot/.env` — las claves van en `config/config.php`
+- `.git/`, `.gitignore`, `.gitattributes`
+- Opcional: `CLAUDE.md`, `.claude/` y `setup_hosts.bat` son documentación interna y utilidades de
+  desarrollo local. El `.htaccess` enruta esas peticiones a `index.php` (no se sirven como archivo),
+  pero eso depende de que `mod_rewrite` esté activo en el hosting.
 
 ---
 
