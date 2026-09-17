@@ -138,7 +138,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 }
 ```
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -161,8 +161,10 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `reservas` | `precio_total DECIMAL(12,2)`, `codigo_confirmacion VARCHAR(10)` (+índice), `factura_id INT UNSIGNED NULL` (FK → `facturas` ON DELETE SET NULL), `codigo_verificado_en TIMESTAMP NULL`, `verificado_por INT UNSIGNED NULL`; `estado` pasa de `ENUM('activa','cancelada')` a `ENUM('pendiente_pago','confirmada','cancelada')` (las reservas `activa` existentes se migran a `confirmada`) | v14 |
 | `conceptos_cobro` | `tipo` suma el valor `'reserva'` + fila semilla `Reserva de espacio común` (`aplica_mora = 0`), usada para facturar las reservas. Ojo: `nombre` tiene índice único `uq_concepto_nombre`, por eso la migración verifica por nombre y no por tipo | v14 |
 | *(tabla nueva)* `llamados_atencion` | Llamados de atención a titulares — ver «Módulo de Llamados de Atención» | v15 |
+| `tickets` | `estado` amplía su `ENUM` con 3 valores para el ciclo propio del Administrador (`en_revision`, `en_tramite`, `tramitado`) | v16 |
+| *(tabla nueva)* `documentos_ticket` | Comprobantes PDF/Word del proceso, visibles solo para administrador y convivencia — ver «Documentos de proceso» | v16 |
 
-> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v15 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
+> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v16 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
 
 > Al agregar una tabla nueva al script de instalación, **también hay que agregarla al bloque `DROP TABLE IF EXISTS` del encabezado** (en los dos archivos `.sql`). Si no, reimportar el script sobre una instalación existente falla con «table already exists» — ya pasó con `llamados_atencion`.
 
@@ -180,20 +182,21 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `zonas_parqueadero` | Zonas de parqueo por tipo (carro/moto) |
 | `parqueaderos` | Puestos individuales |
 | `asignaciones_parqueadero` | Asignación puesto ↔ usuario |
-| `conceptos_cobro` | Tipos de cobro (admin, arriendo, multa, cuota, parqueadero) |
+| `conceptos_cobro` | Tipos de cobro (admin, arriendo, multa, cuota, parqueadero, **reserva**). `nombre` tiene `UNIQUE KEY uq_concepto_nombre` (lo agregó la migración v5) |
 | `facturas` | Facturas mensuales; `total` GENERATED ALWAYS; `notif_mora_enviada` y `notif_recordatorio_enviada` evitan reenvíos |
 | `pagos` | Pagos registrados |
 | `categorias_ticket` | Categorías predefinidas por rol (titular/celador); cada una define `criticidad` (prioridad automática) y `destino_rol` (a quién llega). `activo=0` marca las 55 categorías antiguas (deprecadas, se conservan solo por FK histórico) |
 | `tickets` | Solicitudes/incidencias; `prioridad` y `destino_rol` se copian de la categoría al crear (el creador no los ve ni los elige); `visible_admin_exencion` y `escalado_admin` controlan la visibilidad cruzada con Convivencia (ver «Sistema de Tickets»). Columna vieja `reenviado_convivencia` ya no se usa en código nuevo |
 | `comentarios_ticket` | Comentarios internos en tickets |
+| `documentos_ticket` | Comprobantes del proceso (PDF/Word) adjuntos por administrador y convivencia; el archivo vive en `uploads/documentos/` (bloqueada por `.htaccess`) y solo se sirve por `routes/tickets.php?action=descargar_documento` |
 | `llamados_atencion` | Llamados de atención emitidos a titulares por celador/convivencia/administrador; `activo = 0` marca los retirados (se conserva el historial con `retirado_por`/`retirado_en`) |
 | `noticias` | Comunicados publicados por el admin |
 | `logs_auditoria` | Historial de acciones (BIGINT id); soporta `datos_json` |
 | `encuestas` | Encuestas con tipos opcion_multiple, si_no, calificacion |
 | `opciones_encuesta` | Opciones de cada encuesta |
 | `votos_encuesta` | Votos con UNIQUE KEY (encuesta_id, usuario_id) |
-| `espacios_reserva` | Espacios comunes reservables |
-| `reservas` | Reservas con fecha, hora_inicio, hora_fin |
+| `espacios_reserva` | Espacios comunes reservables; `precio_hora` define el cobro. **No se siembra ninguno**: los crea el admin |
+| `reservas` | Reservas con fecha, hora_inicio, hora_fin, `precio_total`, `codigo_confirmacion`, `factura_id` y estado `pendiente_pago`/`confirmada`/`cancelada` |
 
 ### Stored Procedures
 - `sp_archivar_antiguos()` — archiva facturas y tickets con más de 4 meses
@@ -266,7 +269,8 @@ Como casi toda la app usa `Auth::requerir('administrador')` (o listas que incluy
 ## Sistema de Tickets (Solicitudes / PQR)
 
 - Roles que crean: titular (43 categorías activas) y celador (32 categorías activas)
-- Estados genéricos (Administrador/Contador): `abierto` · `en_proceso` · `cerrado`
+- Estados genéricos (solo **Contador** en código nuevo): `abierto` · `en_proceso` · `cerrado`
+- Estados del Administrador: ver «Ciclo de estados del Administrador» más abajo
 - Estados de Convivencia: ver «Ciclo de estados de Convivencia» más abajo
 - Campos clave: `prioridad`, `destino_rol`, `visible_admin_exencion`, `escalado_admin`, `asignado_a`, `evidencia_url`
 
@@ -293,6 +297,49 @@ Determina si un rol de staff puede cambiar el estado / comentar un ticket dado s
 'convivencia'   => destino_rol === 'convivencia' && escalado_admin == 0,
 ```
 
+### Ciclo de estados del Administrador (v16)
+Las solicitudes con `destino_rol='administrador'` tienen su propio ciclo de 3 estados en lugar de
+Abierto/En proceso/Cerrado: `en_revision` («En Revisión», estado inicial al crear) → `en_tramite`
+(«En Trámite») → `tramitado` («Tramitado / Terminado», estado final).
+
+- Lista ordenada: `habbit_estados_administrador()` en `config/helpers.php`; las etiquetas/colores salen
+  del mismo `habbit_catalogo_estados_ticket()` de siempre.
+- El **Contador** conserva `abierto`/`en_proceso`/`cerrado` — su enrutamiento (`destino_rol='contador'`)
+  no cambió. Los casos escalados desde Convivencia siguen usando los 8 estados de Convivencia aunque
+  los gestione el Admin: el conjunto válido se elige por `destino_rol`, no por el rol que edita.
+- Los tickets viejos que quedaron en `abierto`/`en_proceso`/`cerrado` siguen mostrándose con su etiqueta
+  (el `ENUM` solo se amplió), pero el `<select>` del Admin ya solo ofrece los 3 nuevos; el panel de
+  detalle muestra «Estado actual: …» para que se vea el valor real antes de moverlo.
+
+### Archivado automático (v16)
+`habbit_estado_ticket_archiva()` marca los estados que además **archivan** la solicitud
+(`tickets.status_archivado = 1`): `tramitado` (lo pone el Admin) y `archivado` (lo pone Convivencia).
+`TicketModel::cambiarEstado()` escribe la bandera en el mismo `UPDATE`; devolver el ticket a un estado
+anterior lo desarchiva. Una solicitud archivada desaparece de todos los listados normales —incluido el
+del titular, que filtra `status_archivado = 0`— y solo se consulta con el checkbox «Ver archivadas» de
+las vistas de Administrador y Convivencia (`?archivadas=1` → `$filtros['archivados']` en
+`TicketModel::getPorDestino()`). Ambos estados son también «finales» para `habbit_estado_ticket_es_final()`,
+así que fijan `cerrado_en`.
+
+### Documentos de proceso (v16)
+Comprobantes **PDF o Word** que adjuntan administrador y convivencia a una solicitud. Tabla
+`documentos_ticket`; acciones `subir_documento` · `descargar_documento` · `eliminar_documento` en
+`routes/tickets.php`.
+
+- **Visibilidad**: solo `administrador` y `convivencia` (más `ingeniero`, que `TicketController::rolStaff()`
+  normaliza a administrador). El titular, el celador y el contador nunca los ven ni los descargan.
+- **Almacenamiento**: `uploads/documentos/` con un `.htaccess` que deniega el acceso directo
+  (`Require all denied` + fallback `Deny from all`); el nombre en disco es un `uniqid()`, el original se
+  guarda en BD. El archivo **solo** se entrega por `descargar_documento`, que revalida el rol y que ese
+  ticket sea visible para él (`TicketController::puedeVerDocumentos()`).
+- **Quién adjunta** (`puedeAdjuntarDocumento()`): misma regla que `responder()` — quien gestiona el caso
+  (`puedeGestionar()`), más el Admin sobre los casos graves de Convivencia que ve por excepción.
+  Convivencia pierde la capacidad de adjuntar en cuanto el caso se escala a Admin (queda solo lectura).
+- **Quién elimina**: quien lo subió, y además cualquier administrador sobre sus propios casos.
+- **Validación**: máx. 10 MB, extensión en `.pdf/.doc/.docx` y `finfo` contra `TicketController::DOC_MIMES`
+  (acepta `application/zip` y `application/octet-stream` para .docx/.doc porque libmagic no siempre
+  reconoce el tipo OOXML/OLE exacto).
+
 ### Ciclo de estados de Convivencia (v13)
 Los tickets con `destino_rol='convivencia'` (incluidos los ya escalados a Admin) usan su propio conjunto de 8 estados en lugar de Abierto/En proceso/Cerrado, en este orden: `en_revision_convivencia` ("En Revisión de Convivencia", estado inicial al crear) → `llamado_atencion_pedagogico` → `citacion_conciliacion` → `reincidente_requiere_atencion` → `acuerdo_compromisos` → `asignado_administracion` → `cierre_preventivo` → `archivado` (estado final, equivalente a "cerrado" para efectos de `cerrado_en` y de ocultar el formulario de respuesta del titular).
 
@@ -304,7 +351,7 @@ Los tickets con `destino_rol='convivencia'` (incluidos los ya escalados a Admin)
 - `TicketModel::crear()` fija el estado inicial según `destino_rol` (`en_revision_convivencia` si es Convivencia, `abierto` en cualquier otro caso).
 
 ### Acciones en `routes/tickets.php`
-`crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder`
+`crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder` · `subir_documento` · `descargar_documento` · `eliminar_documento`
 
 ---
 
@@ -326,6 +373,14 @@ Llamados de atención formales dirigidos a **titulares**. Tabla `llamados_atenci
 - **Modal de creación**: filtros por **torre** (`<select>`), **apartamento** y **nombre/apellido**. El `<select>` de titulares se **reconstruye por JS** desde el arreglo `TITULARES` (embebido con `json_encode`) en `filtrarTitulares()` — no se ocultan `<option>` con CSS porque varios navegadores lo ignoran. Muestra un contador «N de M» y conserva la selección si sigue visible.
 - **Listado de vigentes**: buscador único que filtra por titular, torre, apto, motivo, descripción o emisor, usando el atributo `data-busqueda` de cada fila y `classList.toggle('hidden', …)`.
 - La búsqueda **ignora tildes**: `normalizar()` usa `normalize('NFD')` + la constante `DIACRITICOS` (un `new RegExp("[\\u0300-\\u036f]", "g")`, escrito con escapes en vez de caracteres literales para que no se corrompa al guardar el archivo).
+
+### Aviso de reincidencia
+Si el titular seleccionado ya tiene llamados vigentes, al pulsar «Emitir» se interpone un modal
+(`#modalReincidencia`) con el número de llamados vigentes (más los retirados del historial) y un botón
+«Ok, continuar» que reenvía el formulario con `requestSubmit()`. El flag `reincidenciaConfirmada` se
+resetea al cambiar de titular. Los conteos vienen de `LlamadoAtencionModel::getConteoPorTitular()` y
+viajan embebidos en el arreglo `TITULARES`; además marcan la opción del `<select>` («⚠ N llamados») y
+un aviso en vivo bajo el selector. Todo es en cliente: el servidor no bloquea ni exige la confirmación.
 
 ### Notificación
 Al emitirse se envía el correo `llamado_atencion` al titular (`views/emails/llamado_atencion.php`), dentro del `try/catch` habitual para que un fallo de SMTP nunca tumbe la creación del llamado.
@@ -560,7 +615,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Código modular, estructura MVC básica, sin frameworks PHP
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
-- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v15**)
+- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v16**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - El rol `ingeniero` es interno y oculto (ver «Rol Interno: Ingeniero»): cualquier consulta/vista nueva que liste roles o usuarios debe excluirlo explícitamente, y cualquier endpoint de creación/edición de usuario debe seguir rechazando ese rol_id
 - La base de datos se llama **`habbit`**; contraseñas en columna **`password_hash`**
@@ -650,6 +705,9 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 - Recuperación de contraseña por email (clave temporal)
 - Noticias con toggle de notificaciones por titular
 - Sistema de Solicitudes/Tickets rediseñado (v11): prioridad automática por categoría (el usuario no la elige ni la ve), enrutamiento a Administrador/Contador/Convivencia según categoría, excepción de visibilidad para casos graves de Convivencia (solo lectura para admin), escalamiento Convivencia→Admin con transferencia de control, nueva vista de gestión para Contador
+- Ciclo de estados propio del Administrador (v16): En Revisión → En Trámite → Tramitado / Terminado para las solicitudes con `destino_rol='administrador'` (el Contador conserva Abierto/En proceso/Cerrado)
+- Archivado automático (v16): pasar un caso a «Tramitado / Terminado» (Admin) o «Archivado» (Convivencia) marca `status_archivado = 1` y saca la solicitud de todos los listados; se recupera con el filtro «Ver archivadas» de Admin y Convivencia
+- Documentos de proceso en solicitudes (v16): administrador y convivencia adjuntan comprobantes PDF/Word; se guardan fuera del alcance web directo y solo se sirven, tras revalidar el rol, por `routes/tickets.php?action=descargar_documento` — ningún otro rol los ve
 - Ciclo de estados propio para casos de Convivencia (v13): 8 estados (En Revisión de Convivencia → ... → Archivado) en vez de Abierto/En proceso/Cerrado, visibles para Convivencia, Administrador (casos escalados) y el titular que reportó; edición sigue la misma regla de propiedad que el escalamiento (Convivencia edita hasta que se escala a Admin, luego solo Admin)
 - Aviso de "reporte responsable" antes de crear una solicitud: al titular le aparece un modal con el aviso al entrar a "Nueva solicitud", que debe aceptar ("Acepto los términos") antes de ver el formulario
 - Dashboard del rol convivencia con KPIs y tickets asignados
@@ -662,7 +720,9 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 - Cron diario (`cron/diario.php`): procesa mora + recordatorios; configurable vía cPanel o Task Scheduler
 - Pagos y facturación con auditoría de cobro masivo
 - Encuestas con votación desde noticias
-- Llamados de atención a titulares (v15): los emiten celador, convivencia o administrador; quedan en la información del titular indefinidamente hasta que cualquiera de esos roles los retire (retiro lógico, con historial); al titular le llegan por correo y como alerta en su panel de inicio
+- Llamados de atención a titulares (v15): los emiten celador, convivencia o administrador; quedan en la información del titular indefinidamente hasta que cualquiera de esos roles los retire (retiro lógico, con historial); al titular le llegan por correo y como alerta en su panel de inicio. El formulario tiene filtros por torre, apartamento y nombre, y el listado su propio buscador
+- El panel de inicio del titular muestra su **torre y número de apartamento** (`UsuarioModel::getApartamentoTitular()`), o un aviso si aún no tiene unidad asignada
+- Copia de despliegue en `C:\xampp\htdocs\habbit` con las credenciales de webdeluxe.co (ver «Configuración para Producción»)
 - Reservas de espacios comunes con cobro (v14): sin espacios por defecto, cada espacio tiene valor por hora, la reserva genera una factura y **solo se confirma al registrarse el pago**, con código de confirmación que el celador verifica en portería desde `views/celador/reservas.php`
 - Auditoría de acciones (con detalle de cobros masivos y notificaciones mora)
 - Gestión de residentes del hogar (por titular)

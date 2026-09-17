@@ -601,4 +601,52 @@ if (empty($_SESSION['_migrated_v15'])) {
     $_SESSION['_migrated_v15'] = true;
 }
 
+/* =============================================================
+   v16 — Estados propios del Administrador + documentos de proceso
+   ============================================================= */
+if (empty($_SESSION['_migrated_v16'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Ciclo de estados propio del Administrador: En Revisión → En Trámite → Tramitado / Terminado.
+        // Solo se AMPLÍA el ENUM (los valores viejos siguen vivos en tickets ya creados).
+        $__col = $__pdo->query("SHOW COLUMNS FROM tickets LIKE 'estado'")->fetch(PDO::FETCH_ASSOC);
+        if ($__col && strpos($__col['Type'], "'en_tramite'") === false) {
+            $__pdo->exec(
+                "ALTER TABLE tickets MODIFY estado ENUM(
+                    'abierto','en_proceso','cerrado',
+                    'en_revision','en_tramite','tramitado',
+                    'en_revision_convivencia','llamado_atencion_pedagogico','citacion_conciliacion',
+                    'reincidente_requiere_atencion','acuerdo_compromisos','asignado_administracion',
+                    'cierre_preventivo','archivado'
+                 ) NOT NULL DEFAULT 'abierto'"
+            );
+        }
+
+        // Comprobantes del proceso (PDF / Word) adjuntos por administrador y convivencia.
+        // El archivo vive fuera del alcance web directo y se sirve por routes/tickets.php.
+        $__pdo->exec(
+            "CREATE TABLE IF NOT EXISTS documentos_ticket (
+                id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                ticket_id       INT UNSIGNED NOT NULL,
+                subido_por      INT UNSIGNED NOT NULL,
+                nombre_original VARCHAR(255) NOT NULL,
+                archivo         VARCHAR(255) NOT NULL,
+                extension       VARCHAR(10)  NOT NULL,
+                tamano          INT UNSIGNED NOT NULL DEFAULT 0,
+                creado_en       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_doc_ticket (ticket_id),
+                FOREIGN KEY (ticket_id)  REFERENCES tickets(id) ON DELETE CASCADE,
+                FOREIGN KEY (subido_por) REFERENCES usuarios(id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        unset($__pdo, $__col);
+    } catch (Throwable $e) {
+        error_log('[Migración v16] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v16'] = true;
+}
+
 require_once __DIR__ . '/helpers.php';

@@ -15,6 +15,9 @@ function habbit_catalogo_estados_ticket(): array
         'abierto'                      => ['label' => 'Abierto',                        'bg' => 'bg-blue-100',   'text' => 'text-blue-700',   'dot' => 'bg-blue-500'],
         'en_proceso'                    => ['label' => 'En proceso',                      'bg' => 'bg-yellow-100', 'text' => 'text-yellow-700', 'dot' => 'bg-yellow-500'],
         'cerrado'                       => ['label' => 'Cerrado',                         'bg' => 'bg-green-100',  'text' => 'text-green-700',  'dot' => 'bg-green-500'],
+        'en_revision'                   => ['label' => 'En Revisión',                     'bg' => 'bg-blue-100',   'text' => 'text-blue-700',   'dot' => 'bg-blue-500'],
+        'en_tramite'                    => ['label' => 'En Trámite',                      'bg' => 'bg-yellow-100', 'text' => 'text-yellow-700', 'dot' => 'bg-yellow-500'],
+        'tramitado'                     => ['label' => 'Tramitado / Terminado',           'bg' => 'bg-green-100',  'text' => 'text-green-700',  'dot' => 'bg-green-500'],
         'en_revision_convivencia'       => ['label' => 'En Revisión de Convivencia',      'bg' => 'bg-blue-100',   'text' => 'text-blue-700',   'dot' => 'bg-blue-500'],
         'llamado_atencion_pedagogico'   => ['label' => 'Llamado de Atención Pedagógico',  'bg' => 'bg-yellow-100', 'text' => 'text-yellow-700', 'dot' => 'bg-yellow-500'],
         'citacion_conciliacion'         => ['label' => 'Citación Conciliación',           'bg' => 'bg-orange-100', 'text' => 'text-orange-700', 'dot' => 'bg-orange-500'],
@@ -45,12 +48,47 @@ function habbit_estados_convivencia(): array
 }
 
 /**
+ * Estados seleccionables del ciclo de vida de una solicitud propia del Administrador
+ * (destino_rol = 'administrador'), en orden. Reemplazan Abierto/En proceso/Cerrado.
+ * El Contador conserva el trío genérico.
+ */
+function habbit_estados_administrador(): array
+{
+    return [
+        'en_revision',
+        'en_tramite',
+        'tramitado',
+    ];
+}
+
+/**
  * Un ticket se considera en estado final (no admite más seguimiento) si está
- * Cerrado (flujo genérico) o Archivado (flujo de Convivencia).
+ * Cerrado (flujo genérico), Tramitado / Terminado (flujo del Administrador)
+ * o Archivado (flujo de Convivencia).
  */
 function habbit_estado_ticket_es_final(string $estado): bool
 {
-    return in_array($estado, ['cerrado', 'archivado'], true);
+    return in_array($estado, ['cerrado', 'tramitado', 'archivado'], true);
+}
+
+/**
+ * Estados que además archivan la solicitud (status_archivado = 1): la deja de ver
+ * todo el mundo en los listados normales y solo se consulta con el filtro de archivadas.
+ * 'archivado' lo pone Convivencia; 'tramitado' lo pone el Administrador.
+ */
+function habbit_estado_ticket_archiva(string $estado): bool
+{
+    return in_array($estado, ['tramitado', 'archivado'], true);
+}
+
+/**
+ * Peso de un archivo en formato legible, para el listado de documentos de proceso.
+ */
+function habbit_peso_archivo(int $bytes): string
+{
+    if ($bytes >= 1048576) return round($bytes / 1048576, 1) . ' MB';
+    if ($bytes >= 1024)    return round($bytes / 1024) . ' KB';
+    return $bytes . ' B';
 }
 
 /**

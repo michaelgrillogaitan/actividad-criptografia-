@@ -5,7 +5,11 @@ class TicketModel extends BaseModel {
 
     public function crear(array $data): int {
         $destinoRol    = $data['destino_rol'] ?? 'administrador';
-        $estadoInicial = $destinoRol === 'convivencia' ? 'en_revision_convivencia' : 'abierto';
+        $estadoInicial = match ($destinoRol) {
+            'convivencia'   => 'en_revision_convivencia',
+            'administrador' => 'en_revision',
+            default         => 'abierto',   // contador
+        };
 
         $this->query(
             "INSERT INTO tickets (creado_por, categoria_id, apartamento_id, titulo, descripcion, evidencia_url, prioridad, destino_rol, visible_admin_exencion, estado)
@@ -73,7 +77,9 @@ class TicketModel extends BaseModel {
     }
 
     private function getPorDestino(string $destinoWhere, array $filtros = []): array {
-        $where  = ["t.status_archivado = 0", $destinoWhere];
+        // Por defecto solo las vigentes; con 'archivados' se consulta el archivo
+        $archivadas = !empty($filtros['archivados']) ? 1 : 0;
+        $where  = ["t.status_archivado = $archivadas", $destinoWhere];
         $params = [];
         $this->aplicarFiltros($where, $params, $filtros);
         if (!empty($filtros['rol_creador'])) {
@@ -117,10 +123,58 @@ class TicketModel extends BaseModel {
 
     public function cambiarEstado(int $ticketId, string $estado, int $adminId): void {
         $cerradoEn = habbit_estado_ticket_es_final($estado) ? 'NOW()' : 'NULL';
+        // 'tramitado' (Admin) y 'archivado' (Convivencia) archivan la solicitud;
+        // volver a un estado anterior la desarchiva.
+        $archivado = habbit_estado_ticket_archiva($estado) ? 1 : 0;
         $this->query(
-            "UPDATE tickets SET estado = ?, asignado_a = ?, cerrado_en = $cerradoEn WHERE id = ?",
-            [$estado, $adminId, $ticketId]
+            "UPDATE tickets SET estado = ?, asignado_a = ?, cerrado_en = $cerradoEn, status_archivado = ? WHERE id = ?",
+            [$estado, $adminId, $archivado, $ticketId]
         );
+    }
+
+    /* ── Documentos de proceso (comprobantes visibles solo para admin y convivencia) ── */
+
+    public function agregarDocumento(array $data): int {
+        $this->query(
+            "INSERT INTO documentos_ticket (ticket_id, subido_por, nombre_original, archivo, extension, tamano)
+             VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                $data['ticket_id'],
+                $data['subido_por'],
+                $data['nombre_original'],
+                $data['archivo'],
+                $data['extension'],
+                $data['tamano'],
+            ]
+        );
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function getDocumentosPorTickets(array $ticketIds): array {
+        if (empty($ticketIds)) return [];
+        $placeholders = implode(',', array_fill(0, count($ticketIds), '?'));
+        $rows = $this->query(
+            "SELECT d.*, u.nombre, u.apellido, r.nombre AS rol
+             FROM documentos_ticket d
+             JOIN usuarios u ON u.id = d.subido_por
+             JOIN roles r    ON r.id = u.rol_id
+             WHERE d.ticket_id IN ($placeholders)
+             ORDER BY d.creado_en ASC",
+            $ticketIds
+        )->fetchAll();
+        $map = [];
+        foreach ($rows as $r) {
+            $map[$r['ticket_id']][] = $r;
+        }
+        return $map;
+    }
+
+    public function getDocumento(int $id): array|false {
+        return $this->query("SELECT * FROM documentos_ticket WHERE id = ?", [$id])->fetch();
+    }
+
+    public function eliminarDocumento(int $id): void {
+        $this->query("DELETE FROM documentos_ticket WHERE id = ?", [$id]);
     }
 
     public function agregarCategoria(string $nombre, string $rol): int {

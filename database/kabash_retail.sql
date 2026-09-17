@@ -54,6 +54,7 @@ DROP TABLE IF EXISTS votos_encuesta;
 DROP TABLE IF EXISTS opciones_encuesta;
 DROP TABLE IF EXISTS encuestas;
 DROP TABLE IF EXISTS logs_auditoria;
+DROP TABLE IF EXISTS documentos_ticket;
 DROP TABLE IF EXISTS comentarios_ticket;
 DROP TABLE IF EXISTS tickets;
 DROP TABLE IF EXISTS categorias_ticket;
@@ -251,7 +252,8 @@ CREATE TABLE conceptos_cobro (
                        'cuota_extraordinaria','parqueadero','reserva') NOT NULL,
     aplica_mora   TINYINT(1)    NOT NULL DEFAULT 1,
     activo        TINYINT(1)    NOT NULL DEFAULT 1,
-    valor_defecto DECIMAL(12,2) DEFAULT NULL
+    valor_defecto DECIMAL(12,2) DEFAULT NULL,
+    UNIQUE KEY uq_concepto_nombre (nombre)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO conceptos_cobro (nombre, tipo, aplica_mora) VALUES
@@ -405,6 +407,7 @@ CREATE TABLE tickets (
     descripcion            TEXT         NOT NULL,
     evidencia_url          VARCHAR(255) DEFAULT NULL,
     estado                 ENUM('abierto','en_proceso','cerrado',
+                                 'en_revision','en_tramite','tramitado',
                                  'en_revision_convivencia','llamado_atencion_pedagogico','citacion_conciliacion',
                                  'reincidente_requiere_atencion','acuerdo_compromisos','asignado_administracion',
                                  'cierre_preventivo','archivado') NOT NULL DEFAULT 'abierto',
@@ -433,6 +436,20 @@ CREATE TABLE comentarios_ticket (
     creado_en  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (ticket_id)  REFERENCES tickets(id)  ON DELETE CASCADE,
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE documentos_ticket (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ticket_id       INT UNSIGNED NOT NULL,
+    subido_por      INT UNSIGNED NOT NULL,
+    nombre_original VARCHAR(255) NOT NULL,
+    archivo         VARCHAR(255) NOT NULL,
+    extension       VARCHAR(10)  NOT NULL,
+    tamano          INT UNSIGNED NOT NULL DEFAULT 0,
+    creado_en       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_doc_ticket (ticket_id),
+    FOREIGN KEY (ticket_id)  REFERENCES tickets(id) ON DELETE CASCADE,
+    FOREIGN KEY (subido_por) REFERENCES usuarios(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =============================================================
@@ -551,7 +568,7 @@ CREATE TABLE reservas (
     INDEX idx_r_codigo (codigo_confirmacion),
     FOREIGN KEY (espacio_id) REFERENCES espacios_reserva(id) ON DELETE CASCADE,
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
-    FOREIGN KEY (factura_id) REFERENCES facturas(id) ON DELETE SET NULL
+    CONSTRAINT fk_reservas_factura FOREIGN KEY (factura_id) REFERENCES facturas(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =============================================================

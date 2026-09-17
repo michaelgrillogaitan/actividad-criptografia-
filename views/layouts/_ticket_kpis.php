@@ -4,7 +4,7 @@
 // se tratan como "abierto" mientras están recién creados y como "cerrado" una vez Archivados,
 // y todo estado intermedio (de cualquiera de los dos flujos) cuenta como "en proceso".
 $_tk_total       = count($statsBase);
-$_tk_abiertos    = count(array_filter($statsBase, fn($t) => in_array($t['estado'], ['abierto', 'en_revision_convivencia'], true)));
+$_tk_abiertos    = count(array_filter($statsBase, fn($t) => in_array($t['estado'], ['abierto', 'en_revision', 'en_revision_convivencia'], true)));
 $_tk_cerrados    = count(array_filter($statsBase, fn($t) => habbit_estado_ticket_es_final($t['estado'])));
 $_tk_enProceso   = $_tk_total - $_tk_abiertos - $_tk_cerrados;
 $_tk_prioUrgente = count(array_filter($statsBase, fn($t) => $t['prioridad'] === 'urgente'));

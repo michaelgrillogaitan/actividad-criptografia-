@@ -90,6 +90,26 @@ class LlamadoAtencionModel extends BaseModel {
         )->fetchAll();
     }
 
+    // Conteo de llamados por titular (vigentes e historicos) para el aviso de reincidencia
+    public function getConteoPorTitular(): array {
+        $filas = $this->query(
+            "SELECT usuario_id,
+                    SUM(activo = 1) AS activos,
+                    COUNT(*)        AS total
+             FROM llamados_atencion
+             GROUP BY usuario_id"
+        )->fetchAll();
+
+        $conteos = [];
+        foreach ($filas as $f) {
+            $conteos[(int) $f['usuario_id']] = [
+                'activos' => (int) $f['activos'],
+                'total'   => (int) $f['total'],
+            ];
+        }
+        return $conteos;
+    }
+
     public function esTitular(int $usuarioId): bool {
         return (bool) $this->query(
             "SELECT COUNT(*) FROM usuarios u

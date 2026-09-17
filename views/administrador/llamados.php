@@ -10,6 +10,8 @@ $model     = new LlamadoAtencionModel();
 $titulares = $model->getTitulares();
 $todos     = $model->getTodos(false);
 
+$conteos   = $model->getConteoPorTitular();
+
 $activos   = array_values(array_filter($todos, fn($l) => (int) $l['activo'] === 1));
 $retirados = array_values(array_filter($todos, fn($l) => (int) $l['activo'] === 0));
 
@@ -195,7 +197,8 @@ $pageTitle = 'Llamados de Atención – Habbit';
         <?php if (empty($titulares)): ?>
         <p class="text-sm text-slate-500">No hay titulares activos registrados.</p>
         <?php else: ?>
-        <form method="POST" action="<?= BASE_URL ?>routes/llamados.php" class="space-y-4">
+        <form method="POST" action="<?= BASE_URL ?>routes/llamados.php" class="space-y-4"
+              id="formLlamado" onsubmit="return revisarReincidencia(event)">
             <?= Auth::campoCsrf() ?>
             <input type="hidden" name="action" value="crear">
 
@@ -234,8 +237,16 @@ $pageTitle = 'Llamados de Atención – Habbit';
                     <span id="contadorTitulares" class="text-xs text-slate-400"></span>
                 </div>
                 <select id="llamadoTitular" name="usuario_id" required size="6"
+                        onchange="alSeleccionarTitular()"
                         class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
                 </select>
+            </div>
+
+            <!-- Aviso en vivo: el titular seleccionado ya tiene llamados -->
+            <div id="avisoTitularLlamados"
+                 class="hidden flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
+                <i class="fa-solid fa-circle-exclamation text-amber-500 mt-0.5"></i>
+                <p class="text-xs text-amber-800 leading-relaxed" id="avisoTitularTexto"></p>
             </div>
 
             <div>
@@ -267,12 +278,48 @@ $pageTitle = 'Llamados de Atención – Habbit';
     </div>
 </div>
 
+<!-- Modal: el titular ya tiene llamados de atencion -->
+<div id="modalReincidencia" class="fixed inset-0 bg-black/60 z-[60] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-amber-100 flex items-center justify-center mx-auto mb-4">
+            <i class="fa-solid fa-triangle-exclamation text-amber-500 text-2xl"></i>
+        </div>
+
+        <h3 class="font-bold text-dark text-lg">Este titular ya tiene llamados de atenci&oacute;n</h3>
+
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed" id="reincidenciaTexto"></p>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mt-4">
+            <p class="text-3xl font-black text-amber-600 leading-none" id="reincidenciaNumero">0</p>
+            <p class="text-xs text-amber-700 mt-1" id="reincidenciaDetalle"></p>
+        </div>
+
+        <p class="text-xs text-slate-400 mt-4">
+            Revisa el historial antes de continuar. El nuevo llamado se sumar&aacute; a los que ya tiene.
+        </p>
+
+        <div class="flex gap-3 mt-5">
+            <button type="button" onclick="cerrarReincidencia()"
+                    class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50">
+                Cancelar
+            </button>
+            <button type="button" onclick="continuarReincidencia()"
+                    class="flex-1 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-blue-500 transition">
+                Ok, continuar
+            </button>
+        </div>
+    </div>
+</div>
+
 <script>
 const TITULARES = <?= json_encode(array_map(fn($t) => [
     'id'     => (int) $t['id'],
     'nombre' => $t['nombre'] . ' ' . $t['apellido'],
     'torre'  => $t['torre'] ?? '',
     'apto'   => $t['apartamento'] ?? '',
+    // Llamados que ya acumula este titular (para el aviso de reincidencia)
+    'activos' => $conteos[(int) $t['id']]['activos'] ?? 0,
+    'total'   => $conteos[(int) $t['id']]['total']   ?? 0,
 ], $titulares), JSON_UNESCAPED_UNICODE) ?>;
 
 // Quita tildes para que "Sofia" encuentre a "Sofía"
@@ -306,13 +353,80 @@ function filtrarTitulares() {
         filtrados.forEach(t => {
             const opt = document.createElement('option');
             opt.value = t.id;
-            opt.textContent = t.nombre + (t.torre && t.apto ? ` — ${t.torre} ${t.apto}` : '');
+            const ubicacion = t.torre && t.apto ? ` — ${t.torre} ${t.apto}` : '';
+            const marca     = t.activos > 0 ? `  ⚠ ${t.activos} llamado${t.activos === 1 ? '' : 's'}` : '';
+            opt.textContent = t.nombre + ubicacion + marca;
             if (String(t.id) === seleccionado) opt.selected = true;
             select.appendChild(opt);
         });
     }
 
     setTxt('contadorTitulares', `${filtrados.length} de ${TITULARES.length}`);
+    alSeleccionarTitular();
+}
+
+// ── Aviso de reincidencia ─────────────────────────────────────
+// Se marca al aceptar el modal; cambiar de titular obliga a confirmar de nuevo
+let reincidenciaConfirmada = false;
+
+function titularSeleccionado() {
+    const select = document.getElementById('llamadoTitular');
+    if (!select || !select.value) return null;
+    return TITULARES.find(t => String(t.id) === select.value) || null;
+}
+
+function plural(n, singular, pluralTxt) {
+    return n === 1 ? singular : pluralTxt;
+}
+
+function alSeleccionarTitular() {
+    reincidenciaConfirmada = false;
+    const aviso = document.getElementById('avisoTitularLlamados');
+    if (!aviso) return;
+
+    const t = titularSeleccionado();
+    if (!t || t.activos === 0) {
+        aviso.classList.add('hidden');
+        return;
+    }
+    aviso.classList.remove('hidden');
+    setTxt('avisoTitularTexto',
+        `${t.nombre} ya tiene ${t.activos} ${plural(t.activos, 'llamado', 'llamados')} de atención ` +
+        `${plural(t.activos, 'vigente', 'vigentes')}.`);
+}
+
+// Intercepta el envío: si el titular ya tiene llamados, muestra el aviso antes de emitir
+function revisarReincidencia(e) {
+    const t = titularSeleccionado();
+    if (reincidenciaConfirmada || !t || t.activos === 0) return true;
+
+    e.preventDefault();
+
+    const ubicacion = t.torre && t.apto ? ` (${t.torre} – ${t.apto})` : '';
+    const retirados = Math.max(0, t.total - t.activos);
+
+    setTxt('reincidenciaTexto',
+        `${t.nombre}${ubicacion} ya cuenta con llamados de atención registrados en su historial.`);
+    setTxt('reincidenciaNumero', t.activos);
+    setTxt('reincidenciaDetalle',
+        `${plural(t.activos, 'llamado', 'llamados')} de atención ${plural(t.activos, 'vigente', 'vigentes')}` +
+        (retirados > 0 ? ` · ${retirados} ${plural(retirados, 'retirado', 'retirados')} en el historial` : ''));
+
+    document.getElementById('modalReincidencia').classList.remove('hidden');
+    return false;
+}
+
+function cerrarReincidencia() {
+    document.getElementById('modalReincidencia').classList.add('hidden');
+}
+
+function continuarReincidencia() {
+    reincidenciaConfirmada = true;
+    cerrarReincidencia();
+    const form = document.getElementById('formLlamado');
+    if (!form) return;
+    // requestSubmit conserva la validación nativa de los campos requeridos
+    if (form.requestSubmit) { form.requestSubmit(); } else { form.submit(); }
 }
 
 // Filtro del listado de llamados vigentes

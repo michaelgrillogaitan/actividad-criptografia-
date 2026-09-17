@@ -10,11 +10,15 @@ $tabActual = filter_input(INPUT_GET, 'rol_creador', FILTER_SANITIZE_SPECIAL_CHAR
 $fechaDesde = filter_input(INPUT_GET, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-01');
 $fechaHasta = filter_input(INPUT_GET, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-d');
 
+// Las solicitudes Tramitadas / Terminadas salen del listado y solo se ven con este filtro
+$verArchivadas = !empty(filter_input(INPUT_GET, 'archivadas', FILTER_SANITIZE_NUMBER_INT));
+
 $filtros = [
     'estado'       => filter_input(INPUT_GET, 'estado',       FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'prioridad'    => filter_input(INPUT_GET, 'prioridad',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'categoria_id' => filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
     'rol_creador'  => $tabActual,
+    'archivados'   => $verArchivadas ? 1 : 0,
 ];
 
 $categorias          = $tm->getCategorias($tabActual);
@@ -31,7 +35,8 @@ $tickets = array_values(array_filter(
     fn($t) => substr($t['creado_en'], 0, 10) >= $fechaDesde
            && substr($t['creado_en'], 0, 10) <= $fechaHasta
 ));
-$comentariosMap = $tm->getComentariosPorTickets(array_column($tickets, 'id'));
+$comentariosMap  = $tm->getComentariosPorTickets(array_column($tickets, 'id'));
+$documentosMap   = $tm->getDocumentosPorTickets(array_column($tickets, 'id'));
 
 $csrfToken = Auth::generarCsrf();
 
@@ -154,6 +159,15 @@ $pageTitle = 'Solicitudes – Habbit';
                     <?php endforeach; ?>
                 </select>
             </div>
+            <!-- Archivadas -->
+            <div>
+                <span class="block text-xs text-slate-500 mb-1">Archivo</span>
+                <label class="flex items-center gap-2 px-3 py-2 border border-slate-200 rounded-xl text-sm cursor-pointer select-none <?= $verArchivadas ? 'bg-slate-100 text-dark font-medium' : 'text-slate-600' ?>">
+                    <input type="checkbox" name="archivadas" value="1" <?= $verArchivadas ? 'checked' : '' ?>
+                           class="accent-primary">
+                    <i class="fa-solid fa-box-archive text-xs"></i> Ver archivadas
+                </label>
+            </div>
             <!-- Buttons -->
             <button type="submit"
                     class="flex items-center gap-1.5 bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm shadow-primary/20">
@@ -236,6 +250,16 @@ $pageTitle = 'Solicitudes – Habbit';
                                     'comentario' => $c['comentario'],
                                     'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
                                 ], $comentariosMap[$t['id']] ?? []);
+                                // Comprobantes del proceso: el admin ve y gestiona los de todas sus solicitudes
+                                $docs = array_map(fn($d) => [
+                                    'id'     => (int) $d['id'],
+                                    'nombre' => htmlspecialchars($d['nombre_original'], ENT_QUOTES),
+                                    'ext'    => $d['extension'],
+                                    'peso'   => habbit_peso_archivo((int) $d['tamano']),
+                                    'autor'  => htmlspecialchars($d['nombre'] . ' ' . $d['apellido'] . ' · ' . ucfirst($d['rol'])),
+                                    'fecha'  => date('d/m/Y H:i', strtotime($d['creado_en'])),
+                                    'borrar' => true,
+                                ], $documentosMap[$t['id']] ?? []);
                                 $td = [
                                     'id'          => $t['id'],
                                     'titulo'      => $t['titulo'],
@@ -250,6 +274,8 @@ $pageTitle = 'Solicitudes – Habbit';
                                     'soloLectura' => $soloLectura,
                                     'destinoRol'  => $t['destino_rol'],
                                     'comentarios' => $coms,
+                                    'documentos'  => $docs,
+                                    'archivada'   => !empty($t['status_archivado']),
                                 ];
                             ?>
                             <tr class="hover:bg-slate-50/80 transition cursor-pointer ticket-row"
@@ -463,15 +489,22 @@ function abrirDetalle(t, rowEl) {
 
     const prioClass = { urgente:'bg-red-100 text-red-700', media:'bg-yellow-100 text-yellow-700', baja:'bg-green-100 text-green-700' };
     const prioLbl   = { urgente:'Urgente', media:'Media', baja:'Baja' };
-    const ESTADOS_GENERALES    = { abierto:'Abierto', en_proceso:'En proceso', cerrado:'Cerrado' };
+    const ESTADOS_ADMIN        = <?= json_encode(array_combine(
+        habbit_estados_administrador(),
+        array_map(fn($v) => habbit_catalogo_estados_ticket()[$v]['label'], habbit_estados_administrador())
+    ), JSON_UNESCAPED_UNICODE) ?>;
     const ESTADOS_CONVIVENCIA  = <?= json_encode(array_combine(
         habbit_estados_convivencia(),
         array_map(fn($v) => habbit_catalogo_estados_ticket()[$v]['label'], habbit_estados_convivencia())
     ), JSON_UNESCAPED_UNICODE) ?>;
+    // Etiqueta de cualquier estado, incluidos los antiguos (Abierto / En proceso / Cerrado)
+    const ESTADOS_CATALOGO     = <?= json_encode(array_map(
+        fn($i) => $i['label'], habbit_catalogo_estados_ticket()
+    ), JSON_UNESCAPED_UNICODE) ?>;
 
-    // Los casos escalados desde Convivencia siguen su propio ciclo de vida de estados,
-    // no el genérico Abierto/En proceso/Cerrado de las solicitudes propias del Admin.
-    const estadosDisponibles = t.destinoRol === 'convivencia' ? ESTADOS_CONVIVENCIA : ESTADOS_GENERALES;
+    // Los casos escalados desde Convivencia siguen su propio ciclo de vida de estados;
+    // las solicitudes propias del Admin usan En Revisión → En Trámite → Tramitado / Terminado.
+    const estadosDisponibles = t.destinoRol === 'convivencia' ? ESTADOS_CONVIVENCIA : ESTADOS_ADMIN;
     const estadoOpts = Object.keys(estadosDisponibles)
         .map(e => `<option value="${e}" ${t.estado===e?'selected':''}>${estadosDisponibles[e]}</option>`)
         .join('');
@@ -489,6 +522,64 @@ function abrirDetalle(t, rowEl) {
               class="inline-flex items-center gap-1.5 text-xs text-primary hover:underline mt-2 font-medium">
                <i class="fa-solid fa-paperclip"></i> Evidencia adjunta
            </a>` : '';
+
+    const PUEDE_ADJUNTAR = true;
+    // ── Comprobantes del proceso (solo Administración y Convivencia los ven) ──
+    const iconoDoc = ext => ext === 'pdf'
+        ? 'fa-file-pdf text-red-500'
+        : 'fa-file-word text-blue-600';
+
+    const docsLista = t.documentos.length
+        ? `<div class="space-y-1.5">${t.documentos.map(d => `
+            <div class="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+                <i class="fa-solid ${iconoDoc(d.ext)} text-sm flex-shrink-0"></i>
+                <a href="${BASE_URL}routes/tickets.php?action=descargar_documento&id=${d.id}" target="_blank"
+                   class="flex-1 min-w-0" title="${d.nombre}">
+                    <p class="text-xs font-medium text-slate-700 truncate hover:text-primary">${d.nombre}</p>
+                    <p class="text-[10px] text-slate-400">${d.peso} · ${d.autor} · ${d.fecha}</p>
+                </a>
+                ${d.borrar ? `
+                <form method="POST" action="${BASE_URL}routes/tickets.php" class="flex-shrink-0"
+                      onsubmit="return confirm('¿Eliminar este documento del proceso?')">
+                    <input type="hidden" name="action" value="eliminar_documento">
+                    <input type="hidden" name="id"     value="${d.id}">
+                    <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+                    <button type="submit" class="text-slate-300 hover:text-red-500 transition px-1"
+                            aria-label="Eliminar documento">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                </form>` : ''}
+            </div>`).join('')}</div>`
+        : `<p class="text-xs text-slate-400">Aún no hay comprobantes adjuntos.</p>`;
+
+    const docsForm = PUEDE_ADJUNTAR ? `
+        <form method="POST" action="${BASE_URL}routes/tickets.php" enctype="multipart/form-data" class="mt-2">
+            <input type="hidden" name="action"    value="subir_documento">
+            <input type="hidden" name="ticket_id" value="${t.id}">
+            <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+            <input type="file" name="documento" required
+                   accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                   class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0
+                          file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-600 hover:file:bg-slate-200
+                          border border-slate-200 rounded-xl p-2">
+            <button type="submit"
+                    class="w-full mt-2 flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 text-slate-600 py-2 rounded-xl text-sm font-medium transition">
+                <i class="fa-solid fa-paperclip text-xs"></i> Adjuntar comprobante
+            </button>
+        </form>` : '';
+
+    const docsHtml = `
+        <div class="border-t border-slate-100 pt-4">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                Documentos del proceso
+            </p>
+            <p class="text-[10px] text-slate-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-lock text-[9px]"></i>
+                Visibles solo para Administración y Convivencia. PDF o Word, máx. 10 MB.
+            </p>
+            ${docsLista}
+            ${docsForm}
+        </div>`;
 
     const histItems = [
         ...t.comentarios.map(c => `
@@ -569,6 +660,8 @@ function abrirDetalle(t, rowEl) {
             ${evidHtml}
         </div>
 
+        ${docsHtml}
+
         <!-- Respuesta -->
         <div>
             <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Respuesta al residente</p>
@@ -603,7 +696,11 @@ function abrirDetalle(t, rowEl) {
                         class="flex items-center gap-1.5 border border-slate-200 hover:bg-slate-100 text-slate-600 px-3 py-2 rounded-xl text-sm font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-rotate text-xs"></i> Cambiar estado
                 </button>
-            </form>`}
+            </form>
+            <p class="text-[10px] text-slate-400 mt-1.5">
+                Estado actual: <span class="font-semibold text-slate-500">${ESTADOS_CATALOGO[t.estado] ?? t.estado}</span>
+                ${t.archivada ? ' · la solicitud está archivada' : ''}
+            </p>`}
         </div>
 
         <!-- Historial -->

@@ -9,10 +9,14 @@ $tm         = new TicketModel();
 $fechaDesde = filter_input(INPUT_GET, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-01');
 $fechaHasta = filter_input(INPUT_GET, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-d');
 
+// Los casos Archivados salen del listado y solo se ven con este filtro
+$verArchivadas = !empty(filter_input(INPUT_GET, 'archivadas', FILTER_SANITIZE_NUMBER_INT));
+
 $filtros = [
     'estado'       => filter_input(INPUT_GET, 'estado',       FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'prioridad'    => filter_input(INPUT_GET, 'prioridad',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'categoria_id' => filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
+    'archivados'   => $verArchivadas ? 1 : 0,
 ];
 
 $categorias = $tm->getCategorias();
@@ -28,6 +32,7 @@ $tickets = array_values(array_filter(
            && substr($t['creado_en'], 0, 10) <= $fechaHasta
 ));
 $comentariosMap = $tm->getComentariosPorTickets(array_column($tickets, 'id'));
+$documentosMap  = $tm->getDocumentosPorTickets(array_column($tickets, 'id'));
 
 $csrfToken = Auth::generarCsrf();
 
@@ -138,6 +143,15 @@ $pageTitle = 'Solicitudes – Convivencia';
                     <?php endforeach; ?>
                 </select>
             </div>
+            <!-- Archivadas -->
+            <div>
+                <span class="block text-xs text-slate-500 mb-1">Archivo</span>
+                <label class="flex items-center gap-2 px-3 py-2 border border-slate-200 rounded-xl text-sm cursor-pointer select-none <?= $verArchivadas ? 'bg-slate-100 text-dark font-medium' : 'text-slate-600' ?>">
+                    <input type="checkbox" name="archivadas" value="1" <?= $verArchivadas ? 'checked' : '' ?>
+                           class="accent-primary">
+                    <i class="fa-solid fa-box-archive text-xs"></i> Ver archivados
+                </label>
+            </div>
             <!-- Buttons -->
             <button type="submit"
                     class="flex items-center gap-1.5 bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm shadow-primary/20">
@@ -210,6 +224,17 @@ $pageTitle = 'Solicitudes – Convivencia';
                                     'comentario' => $c['comentario'],
                                     'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
                                 ], $comentariosMap[$t['id']] ?? []);
+                                // Un caso ya escalado queda en solo lectura: ni adjuntar ni eliminar
+                                $puedeAdjuntar = empty($t['escalado_admin']);
+                                $docs = array_map(fn($d) => [
+                                    'id'     => (int) $d['id'],
+                                    'nombre' => htmlspecialchars($d['nombre_original'], ENT_QUOTES),
+                                    'ext'    => $d['extension'],
+                                    'peso'   => habbit_peso_archivo((int) $d['tamano']),
+                                    'autor'  => htmlspecialchars($d['nombre'] . ' ' . $d['apellido'] . ' · ' . ucfirst($d['rol'])),
+                                    'fecha'  => date('d/m/Y H:i', strtotime($d['creado_en'])),
+                                    'borrar' => $puedeAdjuntar && (int) $d['subido_por'] === (int) $_SESSION['usuario_id'],
+                                ], $documentosMap[$t['id']] ?? []);
                                 $td = [
                                     'id'            => $t['id'],
                                     'titulo'        => $t['titulo'],
@@ -222,6 +247,8 @@ $pageTitle = 'Solicitudes – Convivencia';
                                     'creado_en'     => $t['creado_en'],
                                     'escaladoAdmin' => !empty($t['escalado_admin']),
                                     'comentarios'   => $coms,
+                                    'documentos'    => $docs,
+                                    'puedeAdjuntar' => $puedeAdjuntar,
                                 ];
                             ?>
                             <tr class="hover:bg-slate-50/80 transition cursor-pointer ticket-row"
@@ -386,6 +413,64 @@ function abrirDetalle(t, rowEl) {
                <i class="fa-solid fa-paperclip"></i> Evidencia adjunta
            </a>` : '';
 
+    const PUEDE_ADJUNTAR = !!t.puedeAdjuntar;
+    // ── Comprobantes del proceso (solo Administración y Convivencia los ven) ──
+    const iconoDoc = ext => ext === 'pdf'
+        ? 'fa-file-pdf text-red-500'
+        : 'fa-file-word text-blue-600';
+
+    const docsLista = t.documentos.length
+        ? `<div class="space-y-1.5">${t.documentos.map(d => `
+            <div class="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+                <i class="fa-solid ${iconoDoc(d.ext)} text-sm flex-shrink-0"></i>
+                <a href="${BASE_URL}routes/tickets.php?action=descargar_documento&id=${d.id}" target="_blank"
+                   class="flex-1 min-w-0" title="${d.nombre}">
+                    <p class="text-xs font-medium text-slate-700 truncate hover:text-primary">${d.nombre}</p>
+                    <p class="text-[10px] text-slate-400">${d.peso} · ${d.autor} · ${d.fecha}</p>
+                </a>
+                ${d.borrar ? `
+                <form method="POST" action="${BASE_URL}routes/tickets.php" class="flex-shrink-0"
+                      onsubmit="return confirm('¿Eliminar este documento del proceso?')">
+                    <input type="hidden" name="action" value="eliminar_documento">
+                    <input type="hidden" name="id"     value="${d.id}">
+                    <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+                    <button type="submit" class="text-slate-300 hover:text-red-500 transition px-1"
+                            aria-label="Eliminar documento">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                </form>` : ''}
+            </div>`).join('')}</div>`
+        : `<p class="text-xs text-slate-400">Aún no hay comprobantes adjuntos.</p>`;
+
+    const docsForm = PUEDE_ADJUNTAR ? `
+        <form method="POST" action="${BASE_URL}routes/tickets.php" enctype="multipart/form-data" class="mt-2">
+            <input type="hidden" name="action"    value="subir_documento">
+            <input type="hidden" name="ticket_id" value="${t.id}">
+            <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+            <input type="file" name="documento" required
+                   accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                   class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0
+                          file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-600 hover:file:bg-slate-200
+                          border border-slate-200 rounded-xl p-2">
+            <button type="submit"
+                    class="w-full mt-2 flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-50 text-slate-600 py-2 rounded-xl text-sm font-medium transition">
+                <i class="fa-solid fa-paperclip text-xs"></i> Adjuntar comprobante
+            </button>
+        </form>` : '';
+
+    const docsHtml = `
+        <div class="border-t border-slate-100 pt-4">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                Documentos del proceso
+            </p>
+            <p class="text-[10px] text-slate-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-lock text-[9px]"></i>
+                Visibles solo para Administración y Convivencia. PDF o Word, máx. 10 MB.
+            </p>
+            ${docsLista}
+            ${docsForm}
+        </div>`;
+
     const histItems = [
         ...t.comentarios.map(c => `
             <div class="flex gap-2.5">
@@ -464,6 +549,8 @@ function abrirDetalle(t, rowEl) {
             <p class="text-sm text-slate-600 leading-relaxed whitespace-pre-line">${t.descripcion}</p>
             ${evidHtml}
         </div>
+
+        ${docsHtml}
 
         <!-- Respuesta -->
         <div>

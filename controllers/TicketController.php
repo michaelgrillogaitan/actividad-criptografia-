@@ -149,6 +149,44 @@ class TicketController {
         };
     }
 
+    /**
+     * Quién puede VER los comprobantes de proceso de un ticket: solo administrador y
+     * convivencia, y únicamente sobre los tickets que ya aparecen en su propio listado.
+     */
+    private function puedeVerDocumentos(array $ticket, string $rol): bool {
+        return match ($rol) {
+            'administrador' => $ticket['destino_rol'] === 'administrador'
+                               || (int) $ticket['escalado_admin'] === 1
+                               || (int) $ticket['visible_admin_exencion'] === 1,
+            'convivencia'   => $ticket['destino_rol'] === 'convivencia',
+            default         => false,
+        };
+    }
+
+    /**
+     * Quién puede ADJUNTAR: misma regla que responder() — quien gestiona el caso,
+     * más el admin sobre los casos graves de Convivencia que ve por excepción.
+     */
+    private function puedeAdjuntarDocumento(array $ticket, string $rol): bool {
+        if (!in_array($rol, ['administrador', 'convivencia'], true)) return false;
+        return $this->puedeGestionar($ticket, $rol)
+            || ($rol === 'administrador' && (int) $ticket['visible_admin_exencion'] === 1);
+    }
+
+    // El rol interno ingeniero opera como administrador en todo el módulo de tickets
+    private function rolStaff(): string {
+        $rol = $_SESSION['usuario_rol'] ?? '';
+        return $rol === 'ingeniero' ? 'administrador' : $rol;
+    }
+
+    private function destinoStaff(string $rol): string {
+        return match ($rol) {
+            'convivencia' => BASE_URL . 'views/convivencia/tickets.php',
+            'contador'    => BASE_URL . 'views/contador/tickets.php',
+            default       => BASE_URL . 'views/administrador/tickets.php',
+        };
+    }
+
     public function actualizarEstado(): void {
         Auth::requerir(['administrador', 'convivencia', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
@@ -160,11 +198,14 @@ class TicketController {
 
         $ticket = $this->tickets->getConPropietario($ticketId);
 
-        // Los tickets enrutados a Convivencia (incluso ya escalados a Admin) usan su propio
-        // ciclo de vida de estados; el resto sigue con Abierto/En proceso/Cerrado.
-        $estados = ($ticket && $ticket['destino_rol'] === 'convivencia')
-            ? habbit_estados_convivencia()
-            : ['abierto', 'en_proceso', 'cerrado'];
+        // Cada enrutamiento tiene su propio ciclo de vida de estados:
+        // Convivencia (incluso ya escalado a Admin) → sus 8 estados;
+        // Administrador → En Revisión / En Trámite / Tramitado; Contador → el trío genérico.
+        $estados = match ($ticket ? $ticket['destino_rol'] : '') {
+            'convivencia'   => habbit_estados_convivencia(),
+            'administrador' => habbit_estados_administrador(),
+            default         => ['abierto', 'en_proceso', 'cerrado'],
+        };
 
         if ($ticket && in_array($estado, $estados, true) && $this->puedeGestionar($ticket, $rol)) {
             $this->tickets->cambiarEstado($ticketId, $estado, $_SESSION['usuario_id']);
@@ -315,6 +356,175 @@ class TicketController {
             default       => BASE_URL . 'views/administrador/tickets.php',
         };
         header('Location: ' . $destino);
+        exit;
+    }
+
+    /* ═══ Documentos de proceso (comprobantes) ═══════════════════════════ */
+
+    // Extensiones aceptadas y los MIME que libmagic suele devolver para cada una.
+    // Los ZIP/OLE genéricos aparecen porque .docx es un zip y .doc un contenedor OLE.
+    private const DOC_MIMES = [
+        'pdf'  => ['application/pdf'],
+        'doc'  => ['application/msword', 'application/vnd.ms-office',
+                   'application/x-ole-storage', 'application/octet-stream'],
+        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                   'application/zip', 'application/octet-stream'],
+    ];
+
+    private string $mensajeDocumento = '';
+
+    private function dirDocumentos(): string {
+        return UPLOAD_DIR . 'documentos/';
+    }
+
+    public function subirDocumento(): void {
+        Auth::requerir(['administrador', 'convivencia']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
+        Auth::verificarCsrf();
+
+        $rol      = $this->rolStaff();
+        $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
+        $ticket   = $ticketId ? $this->tickets->getConPropietario($ticketId) : false;
+
+        if (!$ticket || !$this->puedeAdjuntarDocumento($ticket, $rol)) {
+            $_SESSION['error'] = 'No tienes permiso para adjuntar documentos a esta solicitud.';
+            header('Location: ' . $this->destinoStaff($rol));
+            exit;
+        }
+
+        $ok = $this->guardarDocumento($ticketId);
+        $_SESSION[$ok ? 'success' : 'error'] = $this->mensajeDocumento;
+
+        header('Location: ' . $this->destinoStaff($rol));
+        exit;
+    }
+
+    private function guardarDocumento(int $ticketId): bool {
+        if (!isset($_FILES['documento']) || $_FILES['documento']['error'] !== UPLOAD_ERR_OK) {
+            $this->mensajeDocumento = 'No se recibió ningún archivo (revisa que pese menos de 10 MB).';
+            return false;
+        }
+        $file = $_FILES['documento'];
+
+        if ($file['size'] > 10 * 1024 * 1024) {
+            $this->mensajeDocumento = 'El documento supera el límite de 10 MB.';
+            return false;
+        }
+
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        if (!isset(self::DOC_MIMES[$ext])) {
+            $this->mensajeDocumento = 'Solo se aceptan documentos PDF o Word (.pdf, .doc, .docx).';
+            return false;
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime  = $finfo->file($file['tmp_name']);
+        if (!in_array($mime, self::DOC_MIMES[$ext], true)) {
+            $this->mensajeDocumento = 'El contenido del archivo no corresponde a un PDF o Word válido.';
+            return false;
+        }
+
+        $dir = $this->dirDocumentos();
+        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+            $this->mensajeDocumento = 'No se pudo preparar la carpeta de documentos.';
+            return false;
+        }
+        $this->protegerDirectorio($dir);
+
+        $nombreArchivo = uniqid('doc_', true) . '.' . $ext;
+        if (!move_uploaded_file($file['tmp_name'], $dir . $nombreArchivo)) {
+            $this->mensajeDocumento = 'No se pudo guardar el documento en el servidor.';
+            return false;
+        }
+
+        $this->tickets->agregarDocumento([
+            'ticket_id'       => $ticketId,
+            'subido_por'      => $_SESSION['usuario_id'],
+            'nombre_original' => mb_substr(basename($file['name']), 0, 255),
+            'archivo'         => $nombreArchivo,
+            'extension'       => $ext,
+            'tamano'          => (int) $file['size'],
+        ]);
+
+        $this->mensajeDocumento = 'Documento adjuntado a la solicitud.';
+        return true;
+    }
+
+    // uploads/ sí es servible por el navegador: se bloquea el acceso directo a la carpeta
+    // de comprobantes para que solo puedan leerse vía descargar_documento.
+    private function protegerDirectorio(string $dir): void {
+        $htaccess = $dir . '.htaccess';
+        if (is_file($htaccess)) { return; }
+        $reglas = "<IfModule mod_authz_core.c>" . PHP_EOL
+                . "    Require all denied" . PHP_EOL
+                . "</IfModule>" . PHP_EOL
+                . "<IfModule !mod_authz_core.c>" . PHP_EOL
+                . "    Order allow,deny" . PHP_EOL
+                . "    Deny from all" . PHP_EOL
+                . "</IfModule>" . PHP_EOL;
+        @file_put_contents($htaccess, $reglas);
+    }
+
+    public function descargarDocumento(): void {
+        Auth::requerir(['administrador', 'convivencia']);
+
+        $rol = $this->rolStaff();
+        $id  = (int) filter_input(INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT);
+        $doc = $id ? $this->tickets->getDocumento($id) : false;
+
+        $ticket = $doc ? $this->tickets->getConPropietario((int) $doc['ticket_id']) : false;
+        if (!$doc || !$ticket || !$this->puedeVerDocumentos($ticket, $rol)) {
+            header('HTTP/1.1 403 Forbidden');
+            exit('No tienes acceso a este documento.');
+        }
+
+        $ruta = $this->dirDocumentos() . basename($doc['archivo']);
+        if (!is_file($ruta)) {
+            header('HTTP/1.1 404 Not Found');
+            exit('El documento ya no está disponible.');
+        }
+
+        $tipos = [
+            'pdf'  => 'application/pdf',
+            'doc'  => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ];
+
+        while (ob_get_level() > 0) { ob_end_clean(); }
+        header('Content-Type: ' . ($tipos[$doc['extension']] ?? 'application/octet-stream'));
+        header('Content-Length: ' . filesize($ruta));
+        header('Content-Disposition: inline; filename="' . str_replace('"', '', $doc['nombre_original']) . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        readfile($ruta);
+        exit;
+    }
+
+    public function eliminarDocumento(): void {
+        Auth::requerir(['administrador', 'convivencia']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
+        Auth::verificarCsrf();
+
+        $rol = $this->rolStaff();
+        $id  = (int) filter_input(INPUT_POST, 'id', FILTER_SANITIZE_NUMBER_INT);
+        $doc = $id ? $this->tickets->getDocumento($id) : false;
+
+        $ticket = $doc ? $this->tickets->getConPropietario((int) $doc['ticket_id']) : false;
+
+        // Lo retira quien lo subió; el administrador puede retirar cualquiera de sus casos
+        $esPropio = $doc && (int) $doc['subido_por'] === (int) $_SESSION['usuario_id'];
+        if (!$doc || !$ticket || !$this->puedeAdjuntarDocumento($ticket, $rol)
+            || (!$esPropio && $rol !== 'administrador')) {
+            $_SESSION['error'] = 'No puedes eliminar este documento.';
+            header('Location: ' . $this->destinoStaff($rol));
+            exit;
+        }
+
+        @unlink($this->dirDocumentos() . basename($doc['archivo']));
+        $this->tickets->eliminarDocumento($id);
+        $_SESSION['success'] = 'Documento eliminado.';
+
+        header('Location: ' . $this->destinoStaff($rol));
         exit;
     }
 
