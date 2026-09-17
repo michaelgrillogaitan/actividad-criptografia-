@@ -19,10 +19,10 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 | Rol | Descripción |
 |---|---|
 | **Titular** | Antes llamado "Residente". Visualiza y paga obligaciones, crea solicitudes/tickets, reserva espacios, responde encuestas, registra residentes del hogar. No ve la prioridad ni el destino de sus solicitudes. Es el único rol que puede recibir llamados de atención. |
-| **Administrador** | Control total: usuarios, pagos, noticias, encuestas, reservas, chatbot, reportes financieros. De tickets solo ve los que le llegan a él (`destino_rol='administrador'`) más los casos de Convivencia escalados o marcados como excepción. |
-| **Contador** | Reportes financieros, exportación de datos, y gestión completa de las solicitudes que le llegan (`destino_rol='contador'`): paz y salvo, copia de factura, trámites contables, acuerdos de pago. |
+| **Administrador** | Control total: usuarios, pagos, noticias, encuestas, reservas, chatbot, reportes financieros. De tickets solo ve los que le llegan a él (`destino_rol='administrador'`) más los casos de Convivencia escalados o marcados como excepción. Adjunta comprobantes internos del proceso. |
+| **Contador** | Reportes financieros, exportación de datos, y gestión completa de las solicitudes que le llegan (`destino_rol='contador'`): paz y salvo, copia de factura, trámites contables, acuerdos de pago. Puede adjuntarles documentos PDF/Word **dirigidos al propietario** que la radicó. |
 | **Celador** | Reporta incidencias vía solicitudes/tickets. Verifica los códigos de confirmación de reservas en portería. Emite y retira llamados de atención. Acceso al Chatbot IA. |
-| **Convivencia** | Gestiona conflictos entre residentes vía las solicitudes que le llegan (`destino_rol='convivencia'`). Puede escalar un caso al Administrador. Emite y retira llamados de atención. Acceso al Chatbot IA. |
+| **Convivencia** | Gestiona conflictos entre residentes vía las solicitudes que le llegan (`destino_rol='convivencia'`). Puede escalar un caso al Administrador. Emite y retira llamados de atención. Adjunta comprobantes internos del proceso. Acceso al Chatbot IA. |
 | **Ingeniero** *(oculto)* | Rol interno con todos los poderes de Administrador + control exclusivo de `cargo_gestion_sistema`. Nunca aparece en ninguna UI/dropdown/lista. Ver «Rol Interno: Ingeniero». |
 
 > El rol "residente" fue renombrado a **"titular"** en toda la codebase. Los titulares pueden registrar residentes del hogar bajo su cargo.
@@ -67,7 +67,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v15
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v17
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -83,12 +83,15 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │                       auditoria, importar_usuarios, chatbot_config.php,
 │   │                       llamados.php (compartida con celador y convivencia)
 │   ├── /titular         → dashboard (muestra torre/apto y llamados de atención),
-│   │                       estado_cuenta, estado_pdf.php, mis_tickets,
+│   │                       estado_cuenta, estado_pdf.php, mis_tickets (con los
+│   │                       documentos que le dirige el contador),
 │   │                       reservas, noticias (con toggle notif), mis_residentes
-│   ├── /contador        → dashboard, reporte, exportar (accesible también al admin), tickets (solicitudes contables)
-│   ├── /celador         → dashboard, crear_ticket, mis_tickets, reservas (verificar código)
+│   ├── /contador        → dashboard, reporte, exportar (accesible también al admin),
+│   │                       tickets (solicitudes contables + documentos al propietario)
+│   ├── /celador         → dashboard, crear_ticket, mis_tickets (ve los documentos
+│   │                       que le dirige el contador), reservas (verificar código)
 │   ├── /convivencia     → dashboard, tickets (solicitudes asignadas, con opción de escalar a Admin)
-│   ├── /auth            → login.php, recuperar.php
+│   ├── /auth            → login.php, recuperar.php, verificar_2fa.php
 │   ├── /emails          → plantillas HTML de correo:
 │   │   ├── _layout.php                → Layout base de todos los correos
 │   │   ├── ticket_confirmacion.php    → Confirmación al titular/celador al crear ticket
@@ -98,21 +101,46 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── factura_administracion.php → Nueva factura al titular (concepto general)
 │   │   ├── factura_multa.php          → Aviso específico al titular cuando se aplica multa
 │   │   ├── mora_notificacion.php      → Aviso de cartera en mora (auto + manual)
+│   │   ├── recordatorio_pago.php      → Recordatorio N días antes del vencimiento (cron)
 │   │   ├── noticia_circular.php       → Noticia a titulares con notif activa
+│   │   ├── llamado_atencion.php       → Llamado de atención emitido a un titular
+│   │   ├── reserva_pendiente_pago.php → Reserva creada, pendiente de pago
+│   │   ├── reserva_confirmacion.php   → Reserva confirmada al pagar (incluye el código)
+│   │   ├── reserva_cancelacion.php    → Reserva cancelada
+│   │   ├── codigo_2fa.php             → Código de 2FA (administrador / ingeniero)
+│   │   ├── codigo_verificacion.php    → Código para cambiar contraseña sin la actual
 │   │   └── recuperar_contrasena.php   → Clave temporal de recuperación de contraseña
-│   └── /layouts         → head.php, sidebar.php, chatbot_widget.php, _alert.php
+│   ├── /layouts
+│   │   ├── head.php                   → <head> completo, favicon y config de Tailwind
+│   │   ├── sidebar.php                → Menú por rol (+ topbar móvil)
+│   │   ├── chatbot_widget.php         → Widget flotante del chatbot
+│   │   ├── _alert.php                 → Render de $_SESSION['success'] / ['error']
+│   │   ├── _ticket_kpis.php           → Fila de 7 KPIs de solicitudes (espera $statsBase)
+│   │   └── _documentos_titular.php    → Documentos que el contador dirige al autor (espera $docsTicket)
+│   └── perfil.php       → Perfil de usuario (datos, contraseña, vehículo)
 ├── /assets
 │   ├── /css             → dark.css y estilos globales
 │   ├── /js              → common.js y scripts por módulo
 │   ├── /img             → imágenes generales; incluye "pantalla de carga .mp4" (video de carga al iniciar sesión, usado en login.php)
 │   └── /logos           → LOGO.png (icono + wordmark) y FAVICON.png (solo icono); usados en sidebar, login y como favicon (`<link rel="icon">` en head.php y en las vistas de /auth)
-├── /routes          → auth.php, tickets.php, pagos.php, encuestas.php,
-│                       reservas.php, logout.php, usuarios.php,
-│                       chatbot.php, chatbot_admin.php, recuperar.php
+├── /routes          → admin.php, auth.php, chatbot.php, chatbot_admin.php,
+│                       encuestas.php, facturas.php, import.php, llamados.php,
+│                       logout.php, parqueaderos.php, recuperar.php, reservas.php,
+│                       tickets.php, titular.php, usuarios.php
+│                       (no existe pagos.php: los pagos van por facturas.php)
+├── /cron
+│   └── diario.php   → mora + recordatorios de pago (cPanel cron / Task Scheduler)
+├── /utils
+│   └── XlsxReader.php → lectura de .xlsx para la importación masiva de usuarios
 ├── /uploads         → evidencias de tickets e imágenes de noticias
+│   └── /documentos  → documentos de solicitudes; `.htaccess` deniega el acceso directo
 ├── /vendor          → dependencias Composer (PHPMailer, pdfparser)
 ├── /database
-│   └── kabash_retail.sql  → script de instalación completo (BD: habbit)
+│   ├── kabash_retail.sql          → instalación completa (trae CREATE DATABASE habbit)
+│   ├── kabash_retail - copia.sql  → misma instalación para hosting (sin CREATE DATABASE/USE)
+│   ├── agregar_columnas.sql       → parche suelto antiguo (referencia)
+│   └── /migrations                → SQL históricos 001–011 + aplicar_pendientes.sql,
+│                                     ya aplicados; se conservan como referencia
 │
 ├── /chatbot                     → Código Node.js LEGACY (no se usa en producción)
 │   └── /data/manual_index.json  → Índice del manual (leído también por PHP)
@@ -475,6 +503,8 @@ $mailer->enviar('destino@email.com', 'Asunto', $html);
 | Llamado de atención emitido | Titular | `llamado_atencion` |
 | Noticia publicada | Titulares con `notif_noticias = 1` | `noticia_circular` |
 | Recuperación de contraseña | Usuario solicitante | `recuperar_contrasena` |
+| Inicio de sesión de administrador / ingeniero (2FA) | El propio usuario | `codigo_2fa` |
+| Cambio de contraseña sin la actual | El propio usuario | `codigo_verificacion` |
 
 ### Cron diario (`cron/diario.php`)
 
@@ -630,6 +660,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Código modular, estructura MVC básica, sin frameworks PHP
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
+- Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
 - Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v17**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - El rol `ingeniero` es interno y oculto (ver «Rol Interno: Ingeniero»): cualquier consulta/vista nueva que liste roles o usuarios debe excluirlo explícitamente, y cualquier endpoint de creación/edición de usuario debe seguir rechazando ese rol_id
@@ -693,7 +724,7 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 1. Subir el contenido de `C:\xampp\htdocs\habbit` por FTP a la carpeta `public/` del dominio (incluir `vendor/`)
 2. phpMyAdmin → seleccionar la BD `webdeluxe_wp693` → importar **`database/kabash_retail - copia.sql`**
    (⚠ **no** `kabash_retail.sql`: ese trae `CREATE DATABASE habbit` + `USE habbit` y apuntaría a la BD equivocada)
-3. Dar permisos de escritura a `uploads/` y `chatbot/data/` (chmod 755)
+3. Dar permisos de escritura a `uploads/`, `uploads/documentos/` y `chatbot/data/` (chmod 755)
 4. Verificar PHP >= 8.1 en cPanel → MultiPHP
 5. Configurar el cron diario (ver «Cron diario»), ajustando el usuario de cPanel en la ruta
 6. Iniciar sesión como admin → Chatbot → Subir el PDF del manual

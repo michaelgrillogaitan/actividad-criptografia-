@@ -67,19 +67,16 @@ $pageTitle = 'Solicitudes – Convivencia';
             <!-- Month picker -->
             <div class="relative">
                 <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-dark cursor-pointer select-none"
-                     role="button"
-                     tabindex="-1"
-                     aria-hidden="true"
-                     onclick="document.getElementById('mesInput').showPicker?.()??document.getElementById('mesInput').click()"
-                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('mesInput').showPicker?.()??document.getElementById('mesInput').click()}">
+                     role="button" tabindex="0" aria-label="Seleccionar mes del reporte"
+                     onclick="abrirSelectorMes()"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirSelectorMes()}">
                     <i class="fa-solid fa-calendar-days text-primary"></i>
                     <span><?= htmlspecialchars($mesLabel) ?></span>
                     <i class="fa-solid fa-chevron-down text-slate-400 text-xs"></i>
                 </div>
-                <input type="month" id="mesInput"
+                <input type="month" id="mesInput" tabindex="-1" aria-hidden="true"
                        value="<?= date('Y-m', strtotime($fechaDesde)) ?>"
-                       aria-label="Seleccionar mes del reporte"
-                       class="absolute inset-0 opacity-0 cursor-pointer w-full"
+                       class="absolute inset-0 w-full h-full opacity-0 pointer-events-none"
                        onchange="cambiarMes(this.value)">
             </div>
             <!-- Generar reporte -->
@@ -347,6 +344,22 @@ const CSRF_NAME = '_csrf';
 const CSRF      = '<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>';
 
 // ── Month picker ───────────────────────────────────────────────
+// Abre el calendario nativo del <input type="month">.
+// El input está encima del botón solo para que el popup quede anclado a él, pero con
+// pointer-events:none, así que el clic llega siempre al botón (antes solo respondía
+// el borde del input, que es donde el navegador pinta su ícono de calendario).
+function abrirSelectorMes() {
+    const input = document.getElementById('mesInput');
+    if (!input) return;
+    if (typeof input.showPicker === 'function') {
+        // showPicker() devuelve undefined: hay que separarlo del fallback,
+        // si no se ejecutan los dos y el picker se abre y se cierra
+        try { input.showPicker(); return; } catch (e) { /* el navegador lo bloqueó */ }
+    }
+    input.focus();
+    input.click();
+}
+
 function cambiarMes(val) {
     if (!val) return;
     const [y, m] = val.split('-');
