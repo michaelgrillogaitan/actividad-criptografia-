@@ -7,6 +7,8 @@ Auth::requerir(['celador','titular']);
 
 $tm      = new TicketModel();
 $tickets = $tm->getByUsuario($_SESSION['usuario_id']);
+// Solo los documentos que el Contador dirigió a quien radicó la solicitud
+$documentos = $tm->getDocumentosPorTickets(array_column($tickets, 'id'), true);
 $pageTitle = 'Mis Reportes – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
@@ -37,12 +39,8 @@ $pageTitle = 'Mis Reportes – Habbit';
     <?php else: ?>
     <div class="space-y-3">
         <?php foreach ($tickets as $t):
-            $estadoConf = [
-                'abierto'    => ['bg' => 'bg-blue-100',   'text' => 'text-blue-700',   'label' => 'Abierto'],
-                'en_proceso' => ['bg' => 'bg-yellow-100', 'text' => 'text-yellow-700', 'label' => 'En proceso'],
-                'cerrado'    => ['bg' => 'bg-green-100',  'text' => 'text-green-700',  'label' => 'Cerrado'],
-            ];
-            $ec = $estadoConf[$t['estado']] ?? $estadoConf['abierto'];
+            $ec = habbit_catalogo_estados_ticket()[$t['estado']]
+                ?? ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'label' => ucfirst($t['estado'])];
         ?>
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 flex gap-4">
             <?php if ($t['evidencia_url'] && in_array(pathinfo($t['evidencia_url'], PATHINFO_EXTENSION), ['jpg','jpeg','png','webp'])): ?>
@@ -73,6 +71,10 @@ $pageTitle = 'Mis Reportes – Habbit';
                     </span>
                     <?php endif; ?>
                 </div>
+
+                <!-- Documentos dirigidos a quien radicó la solicitud -->
+                <?php $docsTicket = $documentos[$t['id']] ?? []; ?>
+                <?php include __DIR__ . '/../layouts/_documentos_titular.php'; ?>
             </div>
         </div>
         <?php endforeach; ?>

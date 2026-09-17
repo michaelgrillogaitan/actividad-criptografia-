@@ -136,29 +136,36 @@ class TicketModel extends BaseModel {
 
     public function agregarDocumento(array $data): int {
         $this->query(
-            "INSERT INTO documentos_ticket (ticket_id, subido_por, nombre_original, archivo, extension, tamano)
-             VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO documentos_ticket (ticket_id, subido_por, nombre_original, archivo, extension, visibilidad, tamano)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
             [
                 $data['ticket_id'],
                 $data['subido_por'],
                 $data['nombre_original'],
                 $data['archivo'],
                 $data['extension'],
+                $data['visibilidad'] ?? 'interno',
                 $data['tamano'],
             ]
         );
         return (int) $this->db->lastInsertId();
     }
 
-    public function getDocumentosPorTickets(array $ticketIds): array {
+    /**
+     * Documentos agrupados por ticket. Con $soloParaTitular = true devuelve únicamente los
+     * dirigidos al propietario de la solicitud (los que sube el contador), que son los únicos
+     * que puede ver quien la radicó.
+     */
+    public function getDocumentosPorTickets(array $ticketIds, bool $soloParaTitular = false): array {
         if (empty($ticketIds)) return [];
         $placeholders = implode(',', array_fill(0, count($ticketIds), '?'));
+        $filtro = $soloParaTitular ? " AND d.visibilidad = 'titular'" : '';
         $rows = $this->query(
             "SELECT d.*, u.nombre, u.apellido, r.nombre AS rol
              FROM documentos_ticket d
              JOIN usuarios u ON u.id = d.subido_por
              JOIN roles r    ON r.id = u.rol_id
-             WHERE d.ticket_id IN ($placeholders)
+             WHERE d.ticket_id IN ($placeholders)$filtro
              ORDER BY d.creado_en ASC",
             $ticketIds
         )->fetchAll();

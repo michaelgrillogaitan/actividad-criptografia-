@@ -14,6 +14,8 @@ $categorias  = $tm->getCategorias('titular');
 $tickets     = $tm->getByUsuario($_SESSION['usuario_id'], $filtros);
 $ticketIds   = array_column($tickets, 'id');
 $comentarios = $tm->getComentariosPorTickets($ticketIds);
+// Solo los documentos que el Contador dirigió al propietario
+$documentos  = $tm->getDocumentosPorTickets($ticketIds, true);
 $pageTitle = 'Mis Solicitudes – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
@@ -108,6 +110,10 @@ $pageTitle = 'Mis Solicitudes – Habbit';
                 </span>
                 <?php endif; ?>
             </div>
+
+            <!-- Documentos dirigidos al propietario -->
+            <?php $docsTicket = $documentos[$t['id']] ?? []; ?>
+            <?php include __DIR__ . '/../layouts/_documentos_titular.php'; ?>
 
             <!-- Respuestas -->
             <?php $coments = $comentarios[$t['id']] ?? []; ?>

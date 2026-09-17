@@ -138,7 +138,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 }
 ```
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -163,8 +163,9 @@ if (empty($_SESSION['_migrated_vN'])) {
 | *(tabla nueva)* `llamados_atencion` | Llamados de atención a titulares — ver «Módulo de Llamados de Atención» | v15 |
 | `tickets` | `estado` amplía su `ENUM` con 3 valores para el ciclo propio del Administrador (`en_revision`, `en_tramite`, `tramitado`) | v16 |
 | *(tabla nueva)* `documentos_ticket` | Comprobantes PDF/Word del proceso, visibles solo para administrador y convivencia — ver «Documentos de proceso» | v16 |
+| `documentos_ticket` | `visibilidad ENUM('interno','titular') DEFAULT 'interno'` — a quién va dirigido el documento | v17 |
 
-> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v16 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
+> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v17 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
 
 > Al agregar una tabla nueva al script de instalación, **también hay que agregarla al bloque `DROP TABLE IF EXISTS` del encabezado** (en los dos archivos `.sql`). Si no, reimportar el script sobre una instalación existente falla con «table already exists» — ya pasó con `llamados_atencion`.
 
@@ -188,7 +189,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `categorias_ticket` | Categorías predefinidas por rol (titular/celador); cada una define `criticidad` (prioridad automática) y `destino_rol` (a quién llega). `activo=0` marca las 55 categorías antiguas (deprecadas, se conservan solo por FK histórico) |
 | `tickets` | Solicitudes/incidencias; `prioridad` y `destino_rol` se copian de la categoría al crear (el creador no los ve ni los elige); `visible_admin_exencion` y `escalado_admin` controlan la visibilidad cruzada con Convivencia (ver «Sistema de Tickets»). Columna vieja `reenviado_convivencia` ya no se usa en código nuevo |
 | `comentarios_ticket` | Comentarios internos en tickets |
-| `documentos_ticket` | Comprobantes del proceso (PDF/Word) adjuntos por administrador y convivencia; el archivo vive en `uploads/documentos/` (bloqueada por `.htaccess`) y solo se sirve por `routes/tickets.php?action=descargar_documento` |
+| `documentos_ticket` | Documentos (PDF/Word) adjuntos por administrador, convivencia y contador; `visibilidad` define a quién van dirigidos (`interno` = staff, `titular` = quien radicó la solicitud); el archivo vive en `uploads/documentos/` (bloqueada por `.htaccess`) y solo se sirve por `routes/tickets.php?action=descargar_documento` |
 | `llamados_atencion` | Llamados de atención emitidos a titulares por celador/convivencia/administrador; `activo = 0` marca los retirados (se conserva el historial con `retirado_por`/`retirado_en`) |
 | `noticias` | Comunicados publicados por el admin |
 | `logs_auditoria` | Historial de acciones (BIGINT id); soporta `datos_json` |
@@ -321,13 +322,27 @@ las vistas de Administrador y Convivencia (`?archivadas=1` → `$filtros['archiv
 `TicketModel::getPorDestino()`). Ambos estados son también «finales» para `habbit_estado_ticket_es_final()`,
 así que fijan `cerrado_en`.
 
-### Documentos de proceso (v16)
-Comprobantes **PDF o Word** que adjuntan administrador y convivencia a una solicitud. Tabla
-`documentos_ticket`; acciones `subir_documento` · `descargar_documento` · `eliminar_documento` en
-`routes/tickets.php`.
+### Documentos de proceso (v16 · destinatario en v17)
+Archivos **PDF o Word** que adjunta el staff a una solicitud. Tabla `documentos_ticket`; acciones
+`subir_documento` · `descargar_documento` · `eliminar_documento` en `routes/tickets.php`.
 
-- **Visibilidad**: solo `administrador` y `convivencia` (más `ingeniero`, que `TicketController::rolStaff()`
-  normaliza a administrador). El titular, el celador y el contador nunca los ven ni los descargan.
+**`documentos_ticket.visibilidad` decide a quién van dirigidos, y lo fija el rol que sube el archivo**
+(`TicketController::visibilidadSegunRol()`, el usuario no lo elige):
+
+| Sube | `visibilidad` | Quién lo descarga |
+|---|---|---|
+| `administrador` · `convivencia` | `interno` | Solo administrador y convivencia — comprobante del proceso |
+| `contador` | `titular` | El contador **y quien radicó la solicitud** (titular o celador) |
+
+- El acceso a **un documento concreto** lo decide `TicketController::puedeVerDocumento()`: si es `titular`,
+  además del staff lo alcanza el autor de la solicitud (`tickets.creado_por`); si es `interno`, nunca sale
+  del staff. El gate de nivel ticket (`puedeVerDocumentos()`) sigue siendo el mismo criterio con que ese
+  ticket aparece en el listado de cada rol, por eso el admin y convivencia no ven nada de las solicitudes
+  contables y viceversa.
+- El autor los ve en `titular/mis_tickets.php` y `celador/mis_tickets.php` mediante el partial compartido
+  `views/layouts/_documentos_titular.php` (se incluye dentro de un `foreach`, por eso va con `include`),
+  alimentado por `TicketModel::getDocumentosPorTickets($ids, soloParaTitular: true)`.
+- `ingeniero` opera como administrador aquí, vía `TicketController::rolStaff()`.
 - **Almacenamiento**: `uploads/documentos/` con un `.htaccess` que deniega el acceso directo
   (`Require all denied` + fallback `Deny from all`); el nombre en disco es un `uniqid()`, el original se
   guarda en BD. El archivo **solo** se entrega por `descargar_documento`, que revalida el rol y que ese
@@ -615,7 +630,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Código modular, estructura MVC básica, sin frameworks PHP
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
-- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v16**)
+- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v17**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - El rol `ingeniero` es interno y oculto (ver «Rol Interno: Ingeniero»): cualquier consulta/vista nueva que liste roles o usuarios debe excluirlo explícitamente, y cualquier endpoint de creación/edición de usuario debe seguir rechazando ese rol_id
 - La base de datos se llama **`habbit`**; contraseñas en columna **`password_hash`**
@@ -708,7 +723,7 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 - Sistema de Solicitudes/Tickets rediseñado (v11): prioridad automática por categoría (el usuario no la elige ni la ve), enrutamiento a Administrador/Contador/Convivencia según categoría, excepción de visibilidad para casos graves de Convivencia (solo lectura para admin), escalamiento Convivencia→Admin con transferencia de control, nueva vista de gestión para Contador
 - Ciclo de estados propio del Administrador (v16): En Revisión → En Trámite → Tramitado / Terminado para las solicitudes con `destino_rol='administrador'` (el Contador conserva Abierto/En proceso/Cerrado)
 - Archivado automático (v16): pasar un caso a «Tramitado / Terminado» (Admin) o «Archivado» (Convivencia) marca `status_archivado = 1` y saca la solicitud de todos los listados; se recupera con el filtro «Ver archivadas» de Admin y Convivencia
-- Documentos de proceso en solicitudes (v16): administrador y convivencia adjuntan comprobantes PDF/Word; se guardan fuera del alcance web directo y solo se sirven, tras revalidar el rol, por `routes/tickets.php?action=descargar_documento` — ningún otro rol los ve
+- Documentos de proceso en solicitudes (v16-v17): administrador y convivencia adjuntan comprobantes PDF/Word **internos** (nunca salen del staff), y el contador adjunta documentos **dirigidos al propietario**, que los descarga desde «Mis Solicitudes». Todos se guardan fuera del alcance web directo y solo se sirven, tras revalidar rol y destinatario, por `routes/tickets.php?action=descargar_documento`
 - Ciclo de estados propio para casos de Convivencia (v13): 8 estados (En Revisión de Convivencia → ... → Archivado) en vez de Abierto/En proceso/Cerrado, visibles para Convivencia, Administrador (casos escalados) y el titular que reportó; edición sigue la misma regla de propiedad que el escalamiento (Convivencia edita hasta que se escala a Admin, luego solo Admin)
 - Aviso de "reporte responsable" antes de crear una solicitud: al titular le aparece un modal con el aviso al entrar a "Nueva solicitud", que debe aceptar ("Acepto los términos") antes de ver el formulario
 - Dashboard del rol convivencia con KPIs y tickets asignados

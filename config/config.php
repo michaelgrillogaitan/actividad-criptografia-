@@ -649,4 +649,29 @@ if (empty($_SESSION['_migrated_v16'])) {
     $_SESSION['_migrated_v16'] = true;
 }
 
+/* =============================================================
+   v17 — Destinatario de los documentos de una solicitud
+   ============================================================= */
+if (empty($_SESSION['_migrated_v17'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // 'interno'  → comprobante del proceso: solo administrador y convivencia.
+        // 'titular'  → documento dirigido al propietario que radicó la solicitud (lo sube el contador).
+        $__hay = $__pdo->query("SHOW COLUMNS FROM documentos_ticket LIKE 'visibilidad'")->fetch();
+        if (!$__hay) {
+            $__pdo->exec(
+                "ALTER TABLE documentos_ticket
+                 ADD COLUMN visibilidad ENUM('interno','titular') NOT NULL DEFAULT 'interno' AFTER extension"
+            );
+        }
+
+        unset($__pdo, $__hay);
+    } catch (Throwable $e) {
+        error_log('[Migración v17] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v17'] = true;
+}
+
 require_once __DIR__ . '/helpers.php';

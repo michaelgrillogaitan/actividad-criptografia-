@@ -445,6 +445,7 @@ CREATE TABLE documentos_ticket (
     nombre_original VARCHAR(255) NOT NULL,
     archivo         VARCHAR(255) NOT NULL,
     extension       VARCHAR(10)  NOT NULL,
+    visibilidad     ENUM('interno','titular') NOT NULL DEFAULT 'interno',
     tamano          INT UNSIGNED NOT NULL DEFAULT 0,
     creado_en       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_doc_ticket (ticket_id),

@@ -150,8 +150,8 @@ class TicketController {
     }
 
     /**
-     * Quién puede VER los comprobantes de proceso de un ticket: solo administrador y
-     * convivencia, y únicamente sobre los tickets que ya aparecen en su propio listado.
+     * Qué rol de staff alcanza a ver los documentos de un ticket, según su enrutamiento:
+     * el mismo criterio con el que ese ticket aparece en su listado.
      */
     private function puedeVerDocumentos(array $ticket, string $rol): bool {
         return match ($rol) {
@@ -159,8 +159,32 @@ class TicketController {
                                || (int) $ticket['escalado_admin'] === 1
                                || (int) $ticket['visible_admin_exencion'] === 1,
             'convivencia'   => $ticket['destino_rol'] === 'convivencia',
+            'contador'      => $ticket['destino_rol'] === 'contador',
             default         => false,
         };
+    }
+
+    /**
+     * Acceso a UN documento concreto, que depende de a quién va dirigido:
+     *  - 'interno' (administrador / convivencia) → comprobante del proceso, nunca sale del staff.
+     *  - 'titular' (contador)                    → dirigido a quien radicó la solicitud, que sí lo descarga.
+     */
+    private function puedeVerDocumento(array $ticket, array $doc, string $rol): bool {
+        $paraTitular = ($doc['visibilidad'] ?? 'interno') === 'titular';
+
+        // El autor de la solicitud solo alcanza los documentos marcados para él
+        if (in_array($rol, ['titular', 'celador'], true)) {
+            return $paraTitular && (int) $ticket['creado_por'] === (int) ($_SESSION['usuario_id'] ?? 0);
+        }
+        return $this->puedeVerDocumentos($ticket, $rol);
+    }
+
+    /**
+     * A quién va dirigido lo que sube cada rol: el contador le entrega documentos al
+     * propietario; administrador y convivencia dejan comprobantes internos del proceso.
+     */
+    private function visibilidadSegunRol(string $rol): string {
+        return $rol === 'contador' ? 'titular' : 'interno';
     }
 
     /**
@@ -168,7 +192,7 @@ class TicketController {
      * más el admin sobre los casos graves de Convivencia que ve por excepción.
      */
     private function puedeAdjuntarDocumento(array $ticket, string $rol): bool {
-        if (!in_array($rol, ['administrador', 'convivencia'], true)) return false;
+        if (!in_array($rol, ['administrador', 'convivencia', 'contador'], true)) return false;
         return $this->puedeGestionar($ticket, $rol)
             || ($rol === 'administrador' && (int) $ticket['visible_admin_exencion'] === 1);
     }
@@ -378,7 +402,7 @@ class TicketController {
     }
 
     public function subirDocumento(): void {
-        Auth::requerir(['administrador', 'convivencia']);
+        Auth::requerir(['administrador', 'convivencia', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
@@ -392,14 +416,14 @@ class TicketController {
             exit;
         }
 
-        $ok = $this->guardarDocumento($ticketId);
+        $ok = $this->guardarDocumento($ticketId, $this->visibilidadSegunRol($rol));
         $_SESSION[$ok ? 'success' : 'error'] = $this->mensajeDocumento;
 
         header('Location: ' . $this->destinoStaff($rol));
         exit;
     }
 
-    private function guardarDocumento(int $ticketId): bool {
+    private function guardarDocumento(int $ticketId, string $visibilidad): bool {
         if (!isset($_FILES['documento']) || $_FILES['documento']['error'] !== UPLOAD_ERR_OK) {
             $this->mensajeDocumento = 'No se recibió ningún archivo (revisa que pese menos de 10 MB).';
             return false;
@@ -443,10 +467,13 @@ class TicketController {
             'nombre_original' => mb_substr(basename($file['name']), 0, 255),
             'archivo'         => $nombreArchivo,
             'extension'       => $ext,
+            'visibilidad'     => $visibilidad,
             'tamano'          => (int) $file['size'],
         ]);
 
-        $this->mensajeDocumento = 'Documento adjuntado a la solicitud.';
+        $this->mensajeDocumento = $visibilidad === 'titular'
+            ? 'Documento adjuntado y disponible para el propietario.'
+            : 'Documento adjuntado a la solicitud.';
         return true;
     }
 
@@ -466,14 +493,14 @@ class TicketController {
     }
 
     public function descargarDocumento(): void {
-        Auth::requerir(['administrador', 'convivencia']);
+        Auth::requerir(['administrador', 'convivencia', 'contador', 'titular', 'celador']);
 
         $rol = $this->rolStaff();
         $id  = (int) filter_input(INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT);
         $doc = $id ? $this->tickets->getDocumento($id) : false;
 
         $ticket = $doc ? $this->tickets->getConPropietario((int) $doc['ticket_id']) : false;
-        if (!$doc || !$ticket || !$this->puedeVerDocumentos($ticket, $rol)) {
+        if (!$doc || !$ticket || !$this->puedeVerDocumento($ticket, $doc, $rol)) {
             header('HTTP/1.1 403 Forbidden');
             exit('No tienes acceso a este documento.');
         }
@@ -501,7 +528,7 @@ class TicketController {
     }
 
     public function eliminarDocumento(): void {
-        Auth::requerir(['administrador', 'convivencia']);
+        Auth::requerir(['administrador', 'convivencia', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
