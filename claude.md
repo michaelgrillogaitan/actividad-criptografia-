@@ -625,6 +625,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - La sesión solo guarda: `usuario_id`, `usuario_rol`, `usuario_nombre`. Para el email hay que consultar la BD.
 - `include_once` solo se usa la **primera vez** que se incluye un partial. Si el mismo partial se incluye más de una vez en la misma ejecución, usar `include`.
 - `Auth::requerir()` acepta string o array: `Auth::requerir(['contador', 'administrador'])`
+- **Nunca guardar un `.php` con BOM de UTF-8.** El BOM se emite como salida antes del `<!DOCTYPE`: el navegador se come solo el primero (el del archivo que entra primero), así que si la vista *y* `head.php` lo traen, el segundo queda como carácter real antes del doctype → el documento cae en **quirks mode** y el parser empuja el `<head>` entero dentro del `<body>`, con lo que el `<link rel="icon">` deja de contar y las medidas del layout cambian. Pasó con 27 archivos (vistas + `head.php` + `sidebar.php` + `index.php`): solo las páginas cuyo archivo no tenía BOM (llamados, chatbot, convivencia/tickets) mostraban el favicon y el menú con el tamaño correcto. Guardar siempre en «UTF-8 sin BOM»
 - `helpers.php` se incluye automáticamente desde `config.php`; no re-incluir manualmente
 - Al agregar `actualizarMora()` en una nueva vista, también llamar `habbit_notif_mora($fm)` después
 

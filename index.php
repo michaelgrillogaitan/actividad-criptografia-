@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // ── FrontController: punto de entrada único de Habbit ──────
 require_once __DIR__ . '/config/config.php';
 

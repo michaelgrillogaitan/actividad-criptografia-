@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $rol    = $_SESSION['usuario_rol']    ?? '';
 $nombre = $_SESSION['usuario_nombre'] ?? 'Usuario';
 // "ingeniero" es un rol interno invisible para los demás roles: reutiliza el menú de
