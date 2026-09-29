@@ -674,4 +674,132 @@ if (empty($_SESSION['_migrated_v17'])) {
     $_SESSION['_migrated_v17'] = true;
 }
 
+// ─── Migración v18: nombre del conjunto editable por el administrador ─────────
+if (empty($_SESSION['_migrated_v18'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // `parametros.valor` es DECIMAL(15,4) y no sirve para texto, así que los
+        // parámetros de texto (hoy solo el nombre del conjunto) viven en su propia
+        // columna. Para esas filas `valor` queda en 0 y se ignora.
+        $__hay = $__pdo->query("SHOW COLUMNS FROM parametros LIKE 'valor_texto'")->fetch();
+        if (!$__hay) {
+            $__pdo->exec("ALTER TABLE parametros ADD COLUMN valor_texto VARCHAR(255) DEFAULT NULL AFTER valor");
+        }
+
+        // Semilla con el valor que hasta ahora estaba fijo en la constante CONJUNTO_NOMBRE.
+        $__existe = $__pdo->query("SELECT 1 FROM parametros WHERE clave = 'nombre_conjunto'")->fetchColumn();
+        if (!$__existe) {
+            $__stmt = $__pdo->prepare(
+                "INSERT INTO parametros (clave, valor, valor_texto, descripcion)
+                 VALUES ('nombre_conjunto', 0, ?, 'Nombre del conjunto visible en la app y en los correos')"
+            );
+            $__stmt->execute([defined('CONJUNTO_NOMBRE') ? CONJUNTO_NOMBRE : 'Conjunto Residencial Habbit']);
+            unset($__stmt);
+        }
+
+        unset($__pdo, $__hay, $__existe);
+    } catch (Throwable $e) {
+        error_log('[Migración v18] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v18'] = true;
+}
+
+// ─── Migración v19: límite de 24 h para pagar una reserva ────────────────────
+if (empty($_SESSION['_migrated_v19'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Tres estados en una sola columna, para no añadir dos:
+        //   NULL → la reserva no fue cancelada por vencimiento (activa, o cancelada a mano).
+        //   0    → la canceló el vencimiento y falta avisarle al titular.
+        //   1    → ya se le avisó. Lo marca cron/diario.php tras enviar el correo.
+        $__hay = $__pdo->query("SHOW COLUMNS FROM reservas LIKE 'notif_vencimiento_enviada'")->fetch();
+        if (!$__hay) {
+            $__pdo->exec(
+                "ALTER TABLE reservas
+                 ADD COLUMN notif_vencimiento_enviada TINYINT(1) DEFAULT NULL AFTER estado"
+            );
+        }
+
+        unset($__pdo, $__hay);
+    } catch (Throwable $e) {
+        error_log('[Migración v19] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v19'] = true;
+}
+
+// ─── Migración v20: varios vehículos por titular ─────────────────────────────
+if (empty($_SESSION['_migrated_v20'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // `usuarios.placa_vehiculo` solo admite una placa. Esta tabla guarda todas,
+        // una fila por vehículo. La columna vieja se mantiene con la PRIMERA placa
+        // porque la leen el sorteo, el reporte de parqueaderos y varias consultas.
+        $__pdo->exec(
+            "CREATE TABLE IF NOT EXISTS vehiculos_usuario (
+                id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                usuario_id INT UNSIGNED NOT NULL,
+                tipo       ENUM('carro','moto') NOT NULL,
+                placa      VARCHAR(20)  NOT NULL,
+                creado_en  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_vu_usuario (usuario_id, tipo),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        // Traslada las placas que ya existían para no perder nada. Solo la primera vez:
+        // si la tabla ya tiene filas de ese usuario, no se duplica.
+        $__pdo->exec(
+            "INSERT INTO vehiculos_usuario (usuario_id, tipo, placa)
+             SELECT u.id,
+                    CASE WHEN u.tipo_vehiculo = 'moto' THEN 'moto' ELSE 'carro' END,
+                    u.placa_vehiculo
+             FROM usuarios u
+             WHERE u.placa_vehiculo IS NOT NULL AND u.placa_vehiculo <> ''
+               AND NOT EXISTS (SELECT 1 FROM vehiculos_usuario v WHERE v.usuario_id = u.id)"
+        );
+
+        unset($__pdo);
+    } catch (Throwable $e) {
+        error_log('[Migración v20] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v20'] = true;
+}
+
+// ─── Migración v21: el Admin lleva su propio estado en los casos escalados ───
+if (empty($_SESSION['_migrated_v21'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Un caso escalado desde Convivencia tiene DOS estados en paralelo:
+        //   `estado`       → el de Convivencia, que queda congelado al escalar.
+        //   `estado_admin` → el ciclo propio del Administrador sobre ese caso.
+        // NULL significa que la solicitud nunca se designó al Admin.
+        $__hay = $__pdo->query("SHOW COLUMNS FROM tickets LIKE 'estado_admin'")->fetch();
+        if (!$__hay) {
+            $__pdo->exec(
+                "ALTER TABLE tickets
+                 ADD COLUMN estado_admin ENUM('en_revision','en_tramite','tramitado')
+                 DEFAULT NULL AFTER estado"
+            );
+            // Los que ya estaban escalados arrancan en el primer estado del ciclo.
+            $__pdo->exec(
+                "UPDATE tickets SET estado_admin = 'en_revision'
+                 WHERE escalado_admin = 1 AND estado_admin IS NULL"
+            );
+        }
+
+        unset($__pdo, $__hay);
+    } catch (Throwable $e) {
+        error_log('[Migración v21] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v21'] = true;
+}
+
 require_once __DIR__ . '/helpers.php';

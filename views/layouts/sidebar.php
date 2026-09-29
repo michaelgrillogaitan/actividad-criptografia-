@@ -12,6 +12,7 @@ $menus = [
         ['icon' => 'fa-house',          'label' => 'Inicio',          'href' => $base . 'titular/dashboard.php'],
         ['icon' => 'fa-file-invoice',   'label' => 'Estado de Cuenta','href' => $base . 'titular/estado_cuenta.php'],
         ['icon' => 'fa-ticket',         'label' => 'Mis Solicitudes', 'href' => $base . 'titular/mis_tickets.php'],
+        ['icon' => 'fa-triangle-exclamation', 'label' => 'Llamados de Atención', 'href' => $base . 'titular/mis_llamados.php'],
         ['icon' => 'fa-calendar-check', 'label' => 'Reservas',        'href' => $base . 'titular/reservas.php'],
         ['icon' => 'fa-newspaper',      'label' => 'Noticias',        'href' => $base . 'titular/noticias.php'],
         ['icon' => 'fa-users',          'label' => 'Mis Residentes',  'href' => $base . 'titular/mis_residentes.php'],
@@ -42,7 +43,9 @@ $menus = [
         ['icon' => 'fa-circle-plus',    'label' => 'Nueva Solicitud',  'href' => $base . 'celador/crear_ticket.php'],
         ['icon' => 'fa-list-check',     'label' => 'Mis Solicitudes',  'href' => $base . 'celador/mis_tickets.php'],
         ['icon' => 'fa-calendar-check', 'label' => 'Reservas',         'href' => $base . 'celador/reservas.php'],
-        ['icon' => 'fa-triangle-exclamation', 'label' => 'Llamados de Atención', 'href' => $base . 'administrador/llamados.php'],
+        // Reutiliza la vista del titular: ahí las encuestas ya están limitadas a
+        // usuario_rol === 'titular', así que el celador solo ve los comunicados.
+        ['icon' => 'fa-newspaper',      'label' => 'Noticias',         'href' => $base . 'titular/noticias.php'],
         ['icon' => 'fa-building',       'label' => 'Mapa de Torres',   'href' => $base . 'administrador/apartamentos.php'],
         ['icon' => 'fa-square-parking', 'label' => 'Parqueaderos',     'href' => $base . 'administrador/parqueaderos.php'],
     ],

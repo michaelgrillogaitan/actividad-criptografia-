@@ -13,7 +13,9 @@
 if (!function_exists('emailLayout')) {
     function emailLayout(string $contenido, string $asunto = 'Notificación', string $preheader = ''): string
     {
-        $conjunto = defined('CONJUNTO_NOMBRE') ? htmlspecialchars(CONJUNTO_NOMBRE) : 'Habbit';
+        $conjunto = function_exists('habbit_nombre_conjunto')
+            ? htmlspecialchars(habbit_nombre_conjunto())
+            : (defined('CONJUNTO_NOMBRE') ? htmlspecialchars(CONJUNTO_NOMBRE) : 'Habbit');
         $anio     = date('Y');
         $pre      = htmlspecialchars($preheader);
 

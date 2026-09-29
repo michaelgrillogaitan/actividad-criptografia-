@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../models/FacturaModel.php';
 require_once __DIR__ . '/../../models/TicketModel.php';
 require_once __DIR__ . '/../../models/UsuarioModel.php';
 require_once __DIR__ . '/../../models/LlamadoAtencionModel.php';
+require_once __DIR__ . '/../../models/ParqueaderoModel.php';
 
 Auth::requerir('titular');
 
@@ -27,12 +28,19 @@ $sinPlaca        = ($usuarioActual['tipo_vehiculo'] ?? 'ninguno') !== 'ninguno'
                    && empty($usuarioActual['placa_vehiculo']);
 $ubicacion       = $um->getApartamentoTitular((int) $_SESSION['usuario_id']);
 
+// Puestos de parqueadero vigentes. Se consultan siempre (no solo si hay vehículo
+// registrado): si el titular tiene puesto asignado conviene mostrárselo igual.
+$pm            = new ParqueaderoModel();
+$parqueaderos  = $pm->getAsignacionesPorUsuario((int) $_SESSION['usuario_id']);
+$tieneVehiculo = ($usuarioActual['tipo_vehiculo'] ?? 'ninguno') !== 'ninguno';
+
 $pageTitle = 'Mi Dashboard – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
+    <?php include_once __DIR__ . '/../layouts/_logo_conjunto.php'; ?>
     <!-- Encabezado -->
     <div class="flex flex-wrap items-start justify-between gap-4 mb-8">
         <div>
@@ -42,59 +50,54 @@ $pageTitle = 'Mi Dashboard – Habbit';
             <p class="text-slate-500">Aquí tienes el resumen de tu estado de cuenta.</p>
         </div>
 
-        <?php if ($ubicacion): ?>
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 px-5 py-3 flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                <i class="fa-solid fa-building text-primary"></i>
+        <div class="flex flex-wrap items-start gap-3">
+            <?php if ($ubicacion): ?>
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 px-5 py-3 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <i class="fa-solid fa-building text-primary"></i>
+                </div>
+                <div>
+                    <p class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">Tu unidad</p>
+                    <p class="text-sm font-bold text-dark">
+                        <?= htmlspecialchars($ubicacion['torre']) ?> · Apto <?= htmlspecialchars($ubicacion['numero']) ?>
+                    </p>
+                </div>
             </div>
-            <div>
-                <p class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">Tu unidad</p>
-                <p class="text-sm font-bold text-dark">
-                    <?= htmlspecialchars($ubicacion['torre']) ?> · Apto <?= htmlspecialchars($ubicacion['numero']) ?>
-                </p>
+            <?php else: ?>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-3 flex items-center gap-3">
+                <i class="fa-solid fa-circle-info text-amber-500"></i>
+                <p class="text-xs text-amber-700">Aún no tienes un apartamento asignado. Contacta a la administración.</p>
             </div>
-        </div>
-        <?php else: ?>
-        <div class="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-3 flex items-center gap-3">
-            <i class="fa-solid fa-circle-info text-amber-500"></i>
-            <p class="text-xs text-amber-700">Aún no tienes un apartamento asignado. Contacta a la administración.</p>
-        </div>
-        <?php endif; ?>
-    </div>
+            <?php endif; ?>
 
-    <!-- Llamados de atención vigentes -->
-    <?php if (!empty($llamados)): ?>
-    <div class="bg-red-50 border border-red-300 rounded-2xl px-5 py-4 mb-6">
-        <div class="flex items-start gap-4">
-            <div class="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <i class="fa-solid fa-triangle-exclamation text-red-500 text-lg"></i>
-            </div>
-            <div class="flex-1 min-w-0">
-                <p class="font-bold text-red-800 text-sm mb-0.5">
-                    Tienes <?= count($llamados) ?> llamado<?= count($llamados) === 1 ? '' : 's' ?> de atención
-                </p>
-                <p class="text-xs text-red-700 leading-relaxed">
-                    Permanecerá<?= count($llamados) === 1 ? '' : 'n' ?> visible<?= count($llamados) === 1 ? '' : 's' ?>
-                    aquí hasta que la administración, el comité de convivencia o la portería lo<?= count($llamados) === 1 ? '' : 's' ?> retire<?= count($llamados) === 1 ? '' : 'n' ?>.
-                </p>
-
-                <div class="mt-3 space-y-2">
-                    <?php foreach ($llamados as $l): ?>
-                    <div class="bg-white border border-red-200 rounded-xl px-4 py-3">
-                        <p class="text-sm font-semibold text-red-800"><?= htmlspecialchars($l['motivo']) ?></p>
-                        <p class="text-sm text-slate-600 mt-1 leading-relaxed whitespace-pre-line"><?= htmlspecialchars($l['descripcion']) ?></p>
-                        <p class="text-[11px] text-slate-400 mt-2">
-                            <?= date('d/m/Y', strtotime($l['creado_en'])) ?>
-                            · Emitido por <?= htmlspecialchars($l['emisor_nombre'] . ' ' . $l['emisor_apellido']) ?>
-                            (<?= htmlspecialchars(ucfirst($l['emisor_rol'])) ?>)
-                        </p>
-                    </div>
+            <?php if (!empty($parqueaderos)): ?>
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 px-5 py-3 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <i class="fa-solid fa-square-parking text-primary"></i>
+                </div>
+                <div>
+                    <p class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold">
+                        <?= count($parqueaderos) === 1 ? 'Tu parqueadero' : 'Tus parqueaderos' ?>
+                    </p>
+                    <?php foreach ($parqueaderos as $pq): ?>
+                    <p class="text-sm font-bold text-dark flex items-center gap-1.5">
+                        <i class="fa-solid <?= $pq['tipo'] === 'moto' ? 'fa-motorcycle' : 'fa-car' ?> text-[10px] text-slate-400"></i>
+                        <?= htmlspecialchars($pq['zona']) ?> · Puesto <?= htmlspecialchars($pq['numero']) ?>
+                    </p>
                     <?php endforeach; ?>
                 </div>
             </div>
+            <?php elseif ($tieneVehiculo): ?>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-3 flex items-center gap-3">
+                <i class="fa-solid fa-square-parking text-amber-500"></i>
+                <div>
+                    <p class="text-[11px] uppercase tracking-wide text-amber-500 font-semibold">Tu parqueadero</p>
+                    <p class="text-xs text-amber-700">Sin puesto asignado. Contacta a la administración.</p>
+                </div>
+            </div>
+            <?php endif; ?>
         </div>
     </div>
-    <?php endif; ?>
 
     <!-- Advertencia: sin residentes registrados -->
     <?php if (empty($residentes)): ?>
@@ -135,7 +138,20 @@ $pageTitle = 'Mi Dashboard – Habbit';
     <?php endif; ?>
 
     <!-- Semáforo de cuotas -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <?php $hayLlamados = !empty($llamados); ?>
+        <a href="mis_llamados.php"
+           class="bg-white rounded-2xl p-5 shadow-sm border <?= $hayLlamados ? 'border-red-200' : 'border-slate-100' ?> flex items-center gap-4 hover:shadow-md transition">
+            <div class="w-12 h-12 rounded-xl <?= $hayLlamados ? 'bg-danger/15' : 'bg-success/15' ?> flex items-center justify-center">
+                <i class="fa-solid <?= $hayLlamados ? 'fa-triangle-exclamation text-danger' : 'fa-shield-halved text-success' ?> text-xl"></i>
+            </div>
+            <div>
+                <p class="text-2xl font-bold text-dark"><?= count($llamados) ?></p>
+                <p class="text-sm text-slate-500">Llamados de atención</p>
+            </div>
+            <div class="ml-auto w-3 h-3 rounded-full <?= $hayLlamados ? 'semaforo-rojo' : 'semaforo-verde' ?>"></div>
+        </a>
+
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center gap-4">
             <div class="w-12 h-12 rounded-xl bg-success/15 flex items-center justify-center">
                 <i class="fa-solid fa-circle-check text-success text-xl"></i>

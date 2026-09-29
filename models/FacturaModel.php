@@ -199,7 +199,22 @@ class FacturaModel extends BaseModel {
         )->fetchAll();
     }
 
-    // Marca como notificadas todas las facturas en mora pendientes de aviso
+    // Marca como notificadas las facturas en mora de UN solo usuario.
+    // Se llama justo después de enviarle su correo: así, si el lote se corta a
+    // mitad, lo ya enviado queda registrado y no se le reenvía en la próxima corrida.
+    public function marcarMoraNotificadaUsuario(int $usuarioId): void {
+        $this->query(
+            "UPDATE facturas SET notif_mora_enviada = 1
+             WHERE usuario_id = ? AND estado = 'mora'
+               AND notif_mora_enviada = 0 AND status_archivado = 0",
+            [$usuarioId]
+        );
+    }
+
+    // Marca como notificadas todas las facturas en mora pendientes de aviso.
+    // OJO: ya no lo usa habbit_notif_mora(), que marca usuario por usuario con
+    // marcarMoraNotificadaUsuario(). Marcar el lote entero de golpe daba por
+    // avisados a titulares a los que el correo nunca les salió.
     public function marcarMoraNotificada(): void {
         $this->query(
             "UPDATE facturas SET notif_mora_enviada = 1

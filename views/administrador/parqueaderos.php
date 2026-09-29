@@ -53,10 +53,27 @@ $pageTitle = 'Parqueaderos – Habbit';
             <p class="text-slate-500">Gestión de zonas, asignaciones y sorteo.</p>
         </div>
         <?php if (!$esCelador): ?>
-        <button onclick="toggleModal('modalNuevaZona')"
-                class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
-            <i class="fa-solid fa-square-parking"></i> Nueva zona
-        </button>
+        <div class="flex flex-wrap gap-2">
+            <a href="<?= BASE_URL ?>routes/parqueaderos.php?action=reporte" target="_blank"
+               class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
+                <i class="fa-solid fa-file-lines"></i> Reporte
+            </a>
+
+            <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php"
+                  onsubmit="return confirm('¿Ejecutar el SORTEO TOTAL de carros y motos? Se liberarán TODAS las asignaciones actuales de ambos tipos y se sortearán desde cero. Se publicará una única noticia con el resultado.')">
+                <input type="hidden" name="action" value="sortear_total">
+                <?= Auth::campoCsrf() ?>
+                <button type="submit"
+                        class="bg-slate-700 hover:bg-dark text-white px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-dice"></i> Sorteo total
+                </button>
+            </form>
+
+            <button onclick="toggleModal('modalNuevaZona')"
+                    class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
+                <i class="fa-solid fa-square-parking"></i> Nueva zona
+            </button>
+        </div>
         <?php endif; ?>
     </div>
 
@@ -75,7 +92,11 @@ $pageTitle = 'Parqueaderos – Habbit';
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 mb-6">
         <h2 class="font-bold text-dark mb-3 flex items-center gap-2">
             <i class="fa-solid fa-dice text-primary"></i>
-            Resultado sorteo — <?= $resultado['tipo'] === 'carro' ? 'Carros' : 'Motos' ?>
+            Resultado sorteo — <?= match ($resultado['tipo']) {
+                'carro' => 'Carros',
+                'moto'  => 'Motos',
+                default => 'Carros y Motos',   // sorteo total
+            } ?>
         </h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <?php if (!empty($resultado['asignados'])): ?>
@@ -264,9 +285,11 @@ $pageTitle = 'Parqueaderos – Habbit';
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">
         <i class="fa-solid fa-square-parking text-slate-200 text-6xl mb-4"></i>
         <p class="text-slate-500 font-medium">No hay zonas de parqueadero registradas.</p>
+        <?php if (!$esCelador): ?>
         <button onclick="toggleModal('modalNuevaZona')" class="mt-4 text-primary hover:underline text-sm">
             Crear la primera zona →
         </button>
+        <?php endif; ?>
     </div>
     <?php else: ?>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -318,6 +341,7 @@ $pageTitle = 'Parqueaderos – Habbit';
     <?php endif; ?>
 </main>
 
+<?php if (!$esCelador): ?>
 <!-- ─── Modal Nueva Zona ──────────────────────────────────────────── -->
 <div id="modalNuevaZona" class="modal-back fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
@@ -364,6 +388,7 @@ $pageTitle = 'Parqueaderos – Habbit';
         </form>
     </div>
 </div>
+<?php endif; ?>
 
 <!-- ─── Modal Editar Zona ─────────────────────────────────────────── -->
 <div id="modalEditarZona" class="modal-back fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
@@ -455,7 +480,10 @@ $pageTitle = 'Parqueaderos – Habbit';
                 <div id="panelContenido"></div>
             </div>
 
-            <!-- Botón agregar parqueadero -->
+            <!-- Botón agregar parqueadero — el celador no crea puestos.
+                 El bloqueo real está en ParqueaderoController::crearParqueadero(),
+                 que exige rol administrador; esto solo evita mostrarle un botón muerto. -->
+            <?php if (!$esCelador): ?>
             <div class="border-t border-slate-100 pt-4 mt-2">
                 <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="flex gap-2">
                     <input type="hidden" name="action"  value="crear_parqueadero">
@@ -470,6 +498,7 @@ $pageTitle = 'Parqueaderos – Habbit';
                     </button>
                 </form>
             </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -599,7 +628,10 @@ function seleccionarSpot(spot, el) {
                     <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xs"></i>
                     <p class="text-xs text-amber-700 font-medium">Sin placa registrada</p>
                 </div>` : ''}
-                <!-- Desasignar -->
+                <!-- Desasignar — solo para quien puede: ParqueaderoController::desasignar()
+                     exige administrador, así que al celador se le ocultaba el formulario de
+                     asignar pero no este, y le quedaba un botón que siempre fallaba. -->
+                ${esCelador ? '' : `
                 <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php"
                       onsubmit="return confirm('¿Liberar este parqueadero?')" class="pt-1">
                     <input type="hidden" name="action"         value="desasignar">
@@ -608,7 +640,7 @@ function seleccionarSpot(spot, el) {
                     <button class="w-full py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-xl text-xs font-medium transition">
                         <i class="fa-solid fa-user-xmark mr-1"></i> Liberar parqueadero
                     </button>
-                </form>
+                </form>`}
             </div>`;
     } else {
         // Libre

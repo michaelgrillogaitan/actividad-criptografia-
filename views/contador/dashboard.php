@@ -75,6 +75,7 @@ $pageTitle = 'Panel Financiero – Habbit';
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-4 sm:p-6 min-h-screen">
+    <?php include_once __DIR__ . '/../layouts/_logo_conjunto.php'; ?>
 
     <!-- ═══ HEADER ═══ -->
     <div class="flex flex-wrap items-start justify-between gap-4 mb-6">

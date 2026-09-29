@@ -33,6 +33,7 @@ $pageTitle = 'Dashboard – Convivencia';
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-4 sm:p-6 min-h-screen">
+    <?php include_once __DIR__ . '/../layouts/_logo_conjunto.php'; ?>
     <div class="mb-6">
         <h1 class="text-2xl font-bold text-dark">Hola, <?= htmlspecialchars($_SESSION['usuario_nombre']) ?></h1>
         <p class="text-slate-500 text-sm">Panel de gestión de convivencia</p>

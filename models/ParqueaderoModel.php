@@ -292,6 +292,36 @@ class ParqueaderoModel extends BaseModel {
         return ['asignados' => $asignados, 'sin_espacio' => $sinEspacio, 'tipo' => $tipo];
     }
 
+    /**
+     * Inventario completo de puestos para el reporte del administrador: a qué
+     * apartamento pertenece cada uno y con qué vehículo. Incluye los puestos libres
+     * (las columnas del titular vienen en NULL) para que el reporte cuadre con el total.
+     */
+    public function getReporteParqueaderos(): array {
+        if (!$this->tablaExiste('asignaciones_parqueadero')) return [];
+        // Las columnas de vehículo las añadió una migración: puede que no existan.
+        $colTipo  = $this->columnaExiste('usuarios', 'tipo_vehiculo')  ? 'u.tipo_vehiculo'  : "NULL AS tipo_vehiculo";
+        $colPlaca = $this->columnaExiste('usuarios', 'placa_vehiculo') ? 'u.placa_vehiculo' : "NULL AS placa_vehiculo";
+
+        return $this->query(
+            "SELECT z.nombre AS zona, z.tipo AS tipo_zona, z.activo AS zona_activa,
+                    pq.numero AS puesto, pq.activo AS puesto_activo,
+                    u.nombre AS titular_nombre, u.apellido AS titular_apellido,
+                    u.documento_identidad, u.telefono,
+                    {$colTipo}, {$colPlaca},
+                    t.nombre AS torre, ap2.numero AS apartamento,
+                    asg.fecha_inicio, asg.tipo_asignacion
+             FROM parqueaderos pq
+             JOIN zonas_parqueadero z ON z.id = pq.zona_id
+             LEFT JOIN asignaciones_parqueadero asg ON asg.parqueadero_id = pq.id AND asg.fecha_fin IS NULL
+             LEFT JOIN usuarios u ON u.id = asg.usuario_id
+             LEFT JOIN historial_propiedad hp ON hp.usuario_id = u.id AND hp.fecha_fin IS NULL
+             LEFT JOIN apartamentos ap2 ON ap2.id = hp.apartamento_id
+             LEFT JOIN torres t ON t.id = ap2.torre_id
+             ORDER BY z.tipo, z.nombre, LENGTH(pq.numero), pq.numero"
+        )->fetchAll();
+    }
+
     public function getResumenTitulares(): array {
         $total = (int) $this->query(
             "SELECT COUNT(u.id) FROM usuarios u
@@ -341,6 +371,84 @@ class ParqueaderoModel extends BaseModel {
             'con_vehiculo'           => $conVehiculo,
             'con_vehiculo_sin_spot'  => $conVehiculoSinSpot,
         ];
+    }
+
+    // Puestos de parqueadero vigentes de un titular (asignación sin fecha_fin),
+    // con su zona y tipo. Devuelve lista porque un titular con vehículo 'ambos'
+    // puede tener dos puestos asignados (uno de carro y uno de moto).
+    public function getAsignacionesPorUsuario(int $usuarioId): array {
+        if (!$this->tablaExiste('asignaciones_parqueadero')) return [];
+        return $this->query(
+            "SELECT p.numero, z.nombre AS zona, z.tipo, ap.fecha_inicio
+             FROM asignaciones_parqueadero ap
+             JOIN parqueaderos p      ON p.id = ap.parqueadero_id
+             JOIN zonas_parqueadero z ON z.id = p.zona_id
+             WHERE ap.usuario_id = ? AND ap.fecha_fin IS NULL
+             ORDER BY z.tipo, p.numero",
+            [$usuarioId]
+        )->fetchAll();
+    }
+
+    // Tope de vehículos por tipo que puede declarar un titular.
+    public const MAX_VEHICULOS_POR_TIPO = 5;
+
+    // Vehículos declarados por un usuario (tabla vehiculos_usuario, migración v20).
+    public function getVehiculos(int $usuarioId): array {
+        if (!$this->tablaExiste('vehiculos_usuario')) return [];
+        return $this->query(
+            "SELECT id, tipo, placa FROM vehiculos_usuario
+             WHERE usuario_id = ? ORDER BY tipo, id",
+            [$usuarioId]
+        )->fetchAll();
+    }
+
+    /**
+     * Reemplaza por completo la lista de vehículos del usuario.
+     * $placas llega como ['carro' => [...], 'moto' => [...]]; las vacías se descartan
+     * y solo se aceptan los tipos coherentes con $tipo ('carro', 'moto' o 'ambos').
+     *
+     * Mantiene sincronizadas `usuarios.tipo_vehiculo` y `usuarios.placa_vehiculo` (esta
+     * última con la PRIMERA placa): el sorteo, el reporte de parqueaderos y varias
+     * consultas siguen leyendo esa columna y romperían si se quedara vacía.
+     */
+    public function guardarVehiculos(int $usuarioId, string $tipo, array $placas): void {
+        if (!in_array($tipo, ['ninguno', 'carro', 'moto', 'ambos'], true)) $tipo = 'ninguno';
+
+        $permitidos = match ($tipo) {
+            'carro' => ['carro'],
+            'moto'  => ['moto'],
+            'ambos' => ['carro', 'moto'],
+            default => [],
+        };
+
+        $limpias = [];
+        foreach ($permitidos as $t) {
+            $lista = is_array($placas[$t] ?? null) ? $placas[$t] : [];
+            foreach (array_slice($lista, 0, self::MAX_VEHICULOS_POR_TIPO) as $pl) {
+                $pl = strtoupper(trim((string) $pl));
+                if ($pl !== '') $limpias[] = [$t, substr($pl, 0, 20)];
+            }
+        }
+
+        $propia = !$this->db->inTransaction();
+        if ($propia) $this->db->beginTransaction();
+        try {
+            if ($this->tablaExiste('vehiculos_usuario')) {
+                $this->query("DELETE FROM vehiculos_usuario WHERE usuario_id = ?", [$usuarioId]);
+                foreach ($limpias as [$t, $pl]) {
+                    $this->query(
+                        "INSERT INTO vehiculos_usuario (usuario_id, tipo, placa) VALUES (?, ?, ?)",
+                        [$usuarioId, $t, $pl]
+                    );
+                }
+            }
+            $this->actualizarTipoVehiculo($usuarioId, $tipo);
+            $this->actualizarPlacaVehiculo($usuarioId, $limpias[0][1] ?? null);
+            if ($propia) $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($propia) $this->db->rollBack();
+            throw $e;
+        }
     }
 
     public function actualizarTipoVehiculo(int $usuarioId, string $tipo): void {

@@ -33,6 +33,26 @@ class LlamadoAtencionModel extends BaseModel {
         )->fetchAll();
     }
 
+    // Llamados de un titular, para su propia vista «Mis Llamados».
+    // Con $soloActivos = false trae también los retirados (y quién los retiró),
+    // porque al titular se le muestra el historial aunque ya no estén vigentes.
+    public function getPorUsuario(int $usuarioId, bool $soloActivos = true): array {
+        $where = $soloActivos ? 'AND l.activo = 1' : '';
+        return $this->query(
+            "SELECT l.*,
+                    emi.nombre AS emisor_nombre, emi.apellido AS emisor_apellido,
+                    rol_emi.nombre AS emisor_rol,
+                    ret.nombre AS retirador_nombre, ret.apellido AS retirador_apellido
+             FROM llamados_atencion l
+             JOIN usuarios emi  ON emi.id = l.creado_por
+             JOIN roles rol_emi ON rol_emi.id = emi.rol_id
+             LEFT JOIN usuarios ret ON ret.id = l.retirado_por
+             WHERE l.usuario_id = ? $where
+             ORDER BY l.activo DESC, l.creado_en DESC",
+            [$usuarioId]
+        )->fetchAll();
+    }
+
     public function getTodos(bool $soloActivos = true): array {
         $where = $soloActivos ? "WHERE l.activo = 1" : "";
         return $this->query(

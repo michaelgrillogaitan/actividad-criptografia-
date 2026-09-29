@@ -7,6 +7,10 @@ require_once __DIR__ . '/../../models/ReservaModel.php';
 Auth::requerir('titular');
 
 $model       = new ReservaModel();
+// Cancela las reservas que pasaron su límite de pago antes de listar, para que el
+// horario quede libre y nadie vea como vigente algo ya vencido. Solo toca la BD:
+// el correo de aviso lo manda cron/diario.php.
+$model->cancelarVencidas();
 $espacios    = $model->getEspaciosActivos();
 $misReservas = $model->getMisReservas((int) $_SESSION['usuario_id']);
 $pageTitle   = 'Mis Reservas – Habbit';
@@ -80,7 +84,11 @@ $pageTitle   = 'Mis Reservas – Habbit';
                             <span class="text-slate-600" id="resumenDetalle"></span>
                             <span class="font-bold text-primary" id="resumenTotal"></span>
                         </div>
-                        <p class="text-xs text-slate-400 mt-1">Se generará un recibo de pago; la reserva se confirma al pagarlo.</p>
+                        <p class="text-xs text-slate-400 mt-1">
+                            Se generará un recibo de pago; la reserva se confirma al pagarlo.
+                            Tienes <strong><?= ReservaModel::HORAS_LIMITE_PAGO ?> horas</strong> para pagarlo
+                            (o hasta el inicio de la reserva, lo que ocurra primero) o se cancelará sola.
+                        </p>
                     </div>
 
                     <button type="submit"
@@ -166,6 +174,14 @@ $pageTitle   = 'Mis Reservas – Habbit';
                                 &nbsp;·&nbsp;
                                 $<?= number_format((float)($r['precio_total'] ?? 0), 0, ',', '.') ?>
                             </p>
+
+                            <?php if ($pendiente && !empty($r['limite_pago'])): ?>
+                            <p class="text-[11px] text-amber-600 font-semibold mt-1.5">
+                                <i class="fa-solid fa-hourglass-half"></i>
+                                Paga antes del <?= date('d/m/Y  \l\s H:i', strtotime($r['limite_pago'])) ?>
+                                o la reserva se cancelará sola.
+                            </p>
+                            <?php endif; ?>
 
                             <?php if (!$cancelada && !empty($r['codigo_confirmacion'])): ?>
                             <div class="mt-2 inline-flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">

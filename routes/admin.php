@@ -8,6 +8,33 @@ Auth::requerir('administrador');
 $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS)
        ?? filter_input(INPUT_GET,  'action', FILTER_SANITIZE_SPECIAL_CHARS);
 
+if ($action === 'actualizar_nombre_conjunto' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::verificarCsrf();
+
+    $nombre = trim((string) ($_POST['nombre_conjunto'] ?? ''));
+    if ($nombre === '' || mb_strlen($nombre) > 120) {
+        $_SESSION['error'] = 'El nombre del conjunto debe tener entre 1 y 120 caracteres.';
+    } else {
+        try {
+            require_once __DIR__ . '/../config/database.php';
+            // `clave` es UNIQUE, así que el upsert cubre también el caso de que la
+            // fila semilla de la migración v18 no exista todavía.
+            $stmt = Database::getConnection()->prepare(
+                "INSERT INTO parametros (clave, valor, valor_texto, descripcion)
+                 VALUES ('nombre_conjunto', 0, ?, 'Nombre del conjunto visible en la app y en los correos')
+                 ON DUPLICATE KEY UPDATE valor_texto = VALUES(valor_texto)"
+            );
+            $stmt->execute([$nombre]);
+            $_SESSION['success'] = 'Nombre del conjunto actualizado.';
+        } catch (\Throwable $e) {
+            error_log('[Nombre conjunto] ' . $e->getMessage());
+            $_SESSION['error'] = 'No se pudo guardar el nombre del conjunto.';
+        }
+    }
+    header('Location: ' . BASE_URL . 'views/administrador/dashboard.php');
+    exit;
+}
+
 if ($action === 'subir_logo' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     Auth::verificarCsrf();
 

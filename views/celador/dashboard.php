@@ -18,6 +18,7 @@ $pageTitle = 'Dashboard Celador – Habbit';
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-4 sm:p-6 min-h-screen">
+    <?php include_once __DIR__ . '/../layouts/_logo_conjunto.php'; ?>
     <!-- Encabezado móvil-first -->
     <div class="mb-6">
         <h1 class="text-2xl font-bold text-dark">Hola, <?= htmlspecialchars($_SESSION['usuario_nombre']) ?></h1>

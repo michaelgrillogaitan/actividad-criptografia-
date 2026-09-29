@@ -48,6 +48,12 @@ class EmailService
         $this->mailer->Port       = SMTP_PORT;
         $this->mailer->CharSet    = 'UTF-8';
         $this->mailer->Timeout    = 10;
+
+        // Mantiene abierta la conexión SMTP entre envíos. Sin esto PHPMailer
+        // rehace TCP + TLS + AUTH en cada correo, lo que vuelve inviables los
+        // lotes grandes (facturación masiva, circulares, mora). La cierra __destruct().
+        $this->mailer->SMTPKeepAlive = true;
+
         $this->mailer->setFrom(SMTP_FROM, SMTP_FROM_NAME);
     }
 
@@ -130,4 +136,20 @@ class EmailService
         include $archivo;
         return ob_get_clean() ?: '';
     }
+
+    /**
+     * Cierra el socket SMTP que SMTPKeepAlive deja abierto.
+     * Cerrar la conexión nunca debe propagar un error al exterior.
+     */
+    public function __destruct()
+    {
+        try {
+            if (isset($this->mailer)) {
+                $this->mailer->smtpClose();
+            }
+        } catch (\Throwable $e) {
+            // Silencio deliberado: el destructor no debe lanzar.
+        }
+    }
+
 }

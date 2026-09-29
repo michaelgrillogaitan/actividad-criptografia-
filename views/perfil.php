@@ -41,11 +41,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
     } elseif ($action === 'vehiculo') {
-        $tipo  = filter_input(INPUT_POST, 'tipo_vehiculo', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'ninguno';
-        $placa = filter_input(INPUT_POST, 'placa_vehiculo', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
-        $pm    = new ParqueaderoModel();
-        $pm->actualizarTipoVehiculo($userId, $tipo);
-        $pm->actualizarPlacaVehiculo($userId, $placa ?: null);
+        $tipo = filter_input(INPUT_POST, 'tipo_vehiculo', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'ninguno';
+
+        // Las placas llegan como placas[carro][] / placas[moto][]. filter_input no
+        // maneja bien arreglos anidados, así que se toman de $_POST y se limpian a mano:
+        // solo letras, números y guion, en mayúsculas y con tope de 10 caracteres.
+        $placasPost = $_POST['placas'] ?? [];
+        $placas     = ['carro' => [], 'moto' => []];
+        foreach (['carro', 'moto'] as $t) {
+            if (!is_array($placasPost[$t] ?? null)) continue;
+            foreach ($placasPost[$t] as $pl) {
+                if (!is_scalar($pl)) continue;
+                $pl = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string) $pl));
+                if ($pl !== '') $placas[$t][] = substr($pl, 0, 10);
+            }
+        }
+
+        // guardarVehiculos() reemplaza la lista completa y deja sincronizada la
+        // columna antigua usuarios.placa_vehiculo con la primera placa.
+        (new ParqueaderoModel())->guardarVehiculos($userId, $tipo, $placas);
         $_SESSION['success'] = 'Información de vehículo actualizada.';
         header('Location: ' . BASE_URL . 'views/perfil.php');
         exit;
@@ -383,7 +397,33 @@ $pageTitle = 'Mi Perfil – Habbit';
     </div>
 
     <?php if (($_SESSION['usuario_rol'] ?? '') === 'titular'): ?>
-    <?php $tipoVehiculo = $usuario['tipo_vehiculo'] ?? 'ninguno'; ?>
+    <?php
+    $tipoVehiculo = $usuario['tipo_vehiculo'] ?? 'ninguno';
+    // Placas ya declaradas, agrupadas por tipo, para precargar el formulario.
+    $pmPerfil      = new ParqueaderoModel();
+    $vehiculos     = $pmPerfil->getVehiculos($userId);
+    $placasPorTipo = ['carro' => [], 'moto' => []];
+    foreach ($vehiculos as $v) {
+        $placasPorTipo[$v['tipo']][] = $v['placa'];
+    }
+    // Compatibilidad: si aún no hay filas en vehiculos_usuario pero sí la placa vieja.
+    if (!$vehiculos && !empty($usuario['placa_vehiculo']) && $tipoVehiculo !== 'ninguno') {
+        $placasPorTipo[$tipoVehiculo === 'moto' ? 'moto' : 'carro'][] = $usuario['placa_vehiculo'];
+    }
+    $maxVeh = ParqueaderoModel::MAX_VEHICULOS_POR_TIPO;
+    ?>
+    <style>
+        /* La selección se pinta por JS con classList (las variantes peer-checked de
+           Tailwind no funcionan con colores personalizados en el CDN). Los colores van
+           en variables CSS por tarjeta para no depender de clases dinámicas. */
+        .opt-veh { border: 2px solid #e2e8f0; transition: border-color .15s, background-color .15s; }
+        .opt-veh:hover { border-color: #cbd5e1; }
+        .opt-veh i, .opt-veh span { color: #94a3b8; }
+        .opt-veh.sel { border-color: var(--c); background: var(--cbg); }
+        .opt-veh.sel i { color: var(--c); }
+        .opt-veh.sel span { color: var(--ctxt); font-weight: 600; }
+    </style>
+
     <!-- Vehículo (solo titulares) -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mt-6">
         <div class="flex items-center gap-3 mb-5">
@@ -401,32 +441,45 @@ $pageTitle = 'Mi Perfil – Habbit';
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="tipoVehiculoGrid">
                 <?php
                 $opciones = [
-                    'ninguno' => ['label' => 'Sin vehículo', 'icon' => 'fa-ban',        'color' => 'slate'],
-                    'carro'   => ['label' => 'Solo carro',   'icon' => 'fa-car',         'color' => 'blue'],
-                    'moto'    => ['label' => 'Solo moto',    'icon' => 'fa-motorcycle',  'color' => 'indigo'],
-                    'ambos'   => ['label' => 'Carro y moto', 'icon' => 'fa-car-side',    'color' => 'purple'],
+                    'ninguno' => ['label' => 'Sin vehículo', 'icon' => 'fa-ban',       'c' => '#64748b', 'cbg' => '#f8fafc', 'ctxt' => '#475569'],
+                    'carro'   => ['label' => 'Solo carro',   'icon' => 'fa-car',        'c' => '#3b82f6', 'cbg' => '#eff6ff', 'ctxt' => '#1d4ed8'],
+                    'moto'    => ['label' => 'Solo moto',    'icon' => 'fa-motorcycle', 'c' => '#6366f1', 'cbg' => '#eef2ff', 'ctxt' => '#4338ca'],
+                    'ambos'   => ['label' => 'Carro y moto', 'icon' => 'fa-car-side',   'c' => '#a855f7', 'cbg' => '#faf5ff', 'ctxt' => '#7e22ce'],
                 ];
                 foreach ($opciones as $val => $op):
                     $activo = $tipoVehiculo === $val;
                 ?>
-                <label class="flex flex-col items-center gap-2 border-2 rounded-xl px-3 py-4 cursor-pointer transition
-                              <?= $activo ? "border-{$op['color']}-500 bg-{$op['color']}-50" : 'border-slate-200 hover:border-slate-300' ?>">
+                <label class="opt-veh flex flex-col items-center gap-2 rounded-xl px-3 py-4 cursor-pointer<?= $activo ? ' sel' : '' ?>"
+                       data-veh="<?= $val ?>"
+                       style="--c:<?= $op['c'] ?>;--cbg:<?= $op['cbg'] ?>;--ctxt:<?= $op['ctxt'] ?>">
                     <input type="radio" name="tipo_vehiculo" value="<?= $val ?>" <?= $activo ? 'checked' : '' ?>
-                           onchange="togglePlacaPerfil(this.value)" class="hidden">
-                    <i class="fa-solid <?= $op['icon'] ?> text-xl <?= $activo ? "text-{$op['color']}-500" : 'text-slate-300' ?>"></i>
-                    <span class="text-xs font-medium text-center <?= $activo ? "text-{$op['color']}-700" : 'text-slate-500' ?>"><?= $op['label'] ?></span>
+                           onchange="seleccionarVehiculo(this.value)" class="hidden">
+                    <i class="fa-solid <?= $op['icon'] ?> text-xl"></i>
+                    <span class="text-xs font-medium text-center"><?= $op['label'] ?></span>
                 </label>
                 <?php endforeach; ?>
             </div>
-            <!-- Campo placa -->
-            <div id="placaPerfilField" class="<?= $tipoVehiculo === 'ninguno' ? 'hidden' : '' ?>">
-                <label for="placaPerfilInput" class="block text-sm font-medium text-slate-700 mb-1.5">Placa del vehículo</label>
-                <input type="text" name="placa_vehiculo" id="placaPerfilInput"
-                       value="<?= htmlspecialchars($usuario['placa_vehiculo'] ?? '') ?>"
-                       maxlength="10" placeholder="Ej: ABC123"
-                       style="text-transform:uppercase"
-                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 uppercase">
+
+            <!-- Cuántos vehículos de cada tipo -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <?php foreach (['carro' => 'carros', 'moto' => 'motos'] as $t => $plural): ?>
+                <div id="cant<?= ucfirst($t) ?>Wrap" class="hidden">
+                    <label for="cant<?= ucfirst($t) ?>" class="block text-xs font-medium text-slate-600 mb-1.5">
+                        ¿Cuántos <?= $plural ?> tienes?
+                    </label>
+                    <select id="cant<?= ucfirst($t) ?>" onchange="repintarPlacas()"
+                            class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
+                        <?php for ($i = 1; $i <= $maxVeh; $i++): ?>
+                        <option value="<?= $i ?>"><?= $i ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <?php endforeach; ?>
             </div>
+
+            <!-- Placas: se generan según la cantidad elegida -->
+            <div id="placasWrap" class="space-y-3"></div>
+
             <button type="submit"
                     class="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-semibold text-sm transition">
                 <i class="fa-solid fa-floppy-disk mr-2"></i>Guardar vehículo
@@ -482,11 +535,76 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // ── Vehículo ────────────────────────────────────────────────────────────
-function togglePlacaPerfil(tipo) {
-    const field = document.getElementById('placaPerfilField');
-    field?.classList.toggle('hidden', tipo === 'ninguno');
-    if (tipo === 'ninguno') setVal('placaPerfilInput', '');
+<?php if (($_SESSION['usuario_rol'] ?? '') === 'titular'): ?>
+const MAX_VEH        = <?= $maxVeh ?>;
+const PLACAS_GUARDADAS = <?= json_encode($placasPorTipo, JSON_UNESCAPED_UNICODE) ?>;
+
+// Marca visualmente la tarjeta elegida. Se hace con classList y no con las
+// variantes peer-checked de Tailwind, que no funcionan con colores propios en el CDN.
+function seleccionarVehiculo(tipo) {
+    document.querySelectorAll('#tipoVehiculoGrid .opt-veh').forEach(function (el) {
+        el.classList.toggle('sel', el.dataset.veh === tipo);
+    });
+
+    const usaCarro = (tipo === 'carro' || tipo === 'ambos');
+    const usaMoto  = (tipo === 'moto'  || tipo === 'ambos');
+    document.getElementById('cantCarroWrap')?.classList.toggle('hidden', !usaCarro);
+    document.getElementById('cantMotoWrap')?.classList.toggle('hidden', !usaMoto);
+
+    repintarPlacas();
 }
+
+function tipoVehiculoActual() {
+    return document.querySelector('#tipoVehiculoGrid input[name="tipo_vehiculo"]:checked')?.value || 'ninguno';
+}
+
+// Regenera los campos de placa: uno por vehículo declarado. Conserva lo que el
+// usuario ya escribió y, si no hay nada, cae a lo que estaba guardado en la BD.
+function repintarPlacas() {
+    const wrap = document.getElementById('placasWrap');
+    if (!wrap) return;
+
+    const tipo     = tipoVehiculoActual();
+    const escritas = { carro: [], moto: [] };
+    wrap.querySelectorAll('input[data-tipo]').forEach(function (inp) {
+        escritas[inp.dataset.tipo].push(inp.value);
+    });
+
+    wrap.innerHTML = '';
+    if (tipo === 'ninguno') return;
+
+    const bloques = tipo === 'ambos' ? ['carro', 'moto'] : [tipo];
+    bloques.forEach(function (t) {
+        const sel   = document.getElementById(t === 'carro' ? 'cantCarro' : 'cantMoto');
+        const total = Math.min(parseInt(sel?.value || '1', 10) || 1, MAX_VEH);
+        const etiq  = t === 'carro' ? 'Carro' : 'Moto';
+
+        for (let i = 0; i < total; i++) {
+            const valor = escritas[t][i] ?? (PLACAS_GUARDADAS[t] || [])[i] ?? '';
+            const div   = document.createElement('div');
+            div.innerHTML =
+                '<label class="block text-sm font-medium text-slate-700 mb-1.5">'
+              + 'Placa ' + etiq + ' ' + (total > 1 ? (i + 1) : '') + '</label>'
+              + '<input type="text" name="placas[' + t + '][]" data-tipo="' + t + '" maxlength="10" '
+              + 'placeholder="Ej: ABC123" style="text-transform:uppercase" '
+              + 'class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm '
+              + 'focus:outline-none focus:ring-2 focus:ring-primary/40 uppercase">';
+            div.querySelector('input').value = valor;
+            wrap.appendChild(div);
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    // Arranca con la cantidad igual a las placas ya guardadas de cada tipo.
+    ['carro', 'moto'].forEach(function (t) {
+        const sel = document.getElementById(t === 'carro' ? 'cantCarro' : 'cantMoto');
+        const n   = (PLACAS_GUARDADAS[t] || []).length;
+        if (sel && n > 0) sel.value = Math.min(n, MAX_VEH);
+    });
+    seleccionarVehiculo(tipoVehiculoActual());
+});
+<?php endif; ?>
 
 function togglePw(inputId, btn) {
     const input = document.getElementById(inputId);

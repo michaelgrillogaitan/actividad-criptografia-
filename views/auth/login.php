@@ -338,10 +338,10 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
     </div>
 
     <!-- Pantalla de carga al iniciar sesión -->
-    <div id="loadingScreen" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-white">
-        <video id="loadingVideo" class="w-full h-full object-cover rounded-2xl" autoplay muted playsinline>
-            <source src="<?= BASE_URL . 'assets/img/' . rawurlencode('pantalla de carga .mp4') ?>" type="video/mp4">
-        </video>
+    <div id="loadingScreen" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-[#f2f2f2]"
+         style="background-color:#f2f2f2">
+        <img id="loadingGif" src="<?= BASE_URL ?>assets/img/loading.gif.gif" alt="Cargando..."
+             class="max-w-full max-h-full object-contain rounded-2xl">
     </div>
 
     <script>
@@ -356,23 +356,27 @@ $success = $_SESSION['success'] ?? null; unset($_SESSION['success']);
     (function() {
         const form = document.querySelector('form[action*="auth.php"]');
         const overlay = document.getElementById('loadingScreen');
-        const video = document.getElementById('loadingVideo');
+        const gif = document.getElementById('loadingGif');
+        const gifSrc = gif.getAttribute('src');
+        const DURACION = 4300; // ms: una vuelta completa de loading.gif.gif (104 fotogramas)
         let listo = false;
 
         form.addEventListener('submit', function(e) {
-            if (listo) return; // segundo submit (ya reprodujo el video): dejarlo pasar
+            if (listo) return; // segundo submit (ya se mostro la animacion): dejarlo pasar
             e.preventDefault();
 
             overlay.classList.remove('hidden');
             overlay.classList.add('flex');
-            video.currentTime = 0;
-            video.play();
 
-            video.addEventListener('ended', function onEnded() {
-                video.removeEventListener('ended', onEnded);
+            // Un GIF no tiene evento 'ended': se reinicia reasignando el src (ya esta en cache,
+            // no se vuelve a descargar) y se deja correr una vuelta con un temporizador.
+            gif.removeAttribute('src');
+            gif.setAttribute('src', gifSrc);
+
+            setTimeout(function() {
                 listo = true;
                 form.submit();
-            });
+            }, DURACION);
         });
     })();
     </script>

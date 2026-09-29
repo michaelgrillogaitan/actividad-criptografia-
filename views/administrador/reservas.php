@@ -7,6 +7,10 @@ require_once __DIR__ . '/../../models/ReservaModel.php';
 Auth::requerir('administrador');
 
 $model    = new ReservaModel();
+// Cancela las reservas que pasaron su límite de pago antes de listar, para que el
+// horario quede libre y nadie vea como vigente algo ya vencido. Solo toca la BD:
+// el correo de aviso lo manda cron/diario.php.
+$model->cancelarVencidas();
 $espacios = $model->getTodosEspacios();
 $reservas = $model->getTodasReservas();
 $tab      = filter_input(INPUT_GET, 'tab', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'espacios';

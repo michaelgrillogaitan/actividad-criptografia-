@@ -5,6 +5,17 @@ class ReservaModel extends BaseModel {
 
     // ── Espacios ──────────────────────────────────────────────────────
 
+    // Horas que tiene el titular para pagar una reserva antes de que se cancele sola.
+    // Si algún día se quiere configurable, esto pasa a una fila de `parametros`.
+    public const HORAS_LIMITE_PAGO = 24;
+
+    // Momento límite de pago. Son 24 h desde que se creó, pero nunca más allá del
+    // inicio de la reserva: reservar para mañana a las 8am no puede dar 24 h reales.
+    // Espera que la tabla `reservas` venga aliaseada como `r`.
+    private const SQL_LIMITE_PAGO =
+        'LEAST(r.creado_en + INTERVAL ' . self::HORAS_LIMITE_PAGO . ' HOUR,
+               TIMESTAMP(r.fecha_reserva, r.hora_inicio))';
+
     public function getEspaciosActivos(): array {
         return $this->query(
             "SELECT * FROM espacios_reserva WHERE activo = 1 ORDER BY nombre"
@@ -152,7 +163,7 @@ class ReservaModel extends BaseModel {
 
     public function getMisReservas(int $usuarioId): array {
         return $this->query(
-            "SELECT r.*, e.nombre AS espacio
+            "SELECT r.*, e.nombre AS espacio, ' . self::SQL_LIMITE_PAGO . ' AS limite_pago
              FROM reservas r
              JOIN espacios_reserva e ON e.id = r.espacio_id
              WHERE r.usuario_id = ?
@@ -189,8 +200,93 @@ class ReservaModel extends BaseModel {
         return $row ?: null;
     }
 
+    // La cancelación manual también elimina la factura sin pagar. Antes la dejaba viva
+    // y el titular acababa en mora por una reserva que ya no existe.
     public function cancelarReserva(int $id): void {
-        $this->query("UPDATE reservas SET estado = 'cancelada' WHERE id = ?", [$id]);
+        $facturaId = (int) $this->query("SELECT factura_id FROM reservas WHERE id = ?", [$id])->fetchColumn();
+        $propia = !$this->db->inTransaction();
+        if ($propia) $this->db->beginTransaction();
+        try {
+            $this->query("UPDATE reservas SET estado = 'cancelada' WHERE id = ?", [$id]);
+            $this->borrarFacturaNoPagada($facturaId);
+            if ($propia) $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($propia) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Cancela las reservas que pasaron su límite de pago sin pagarse y borra la factura
+     * que se les había generado. Devuelve cuántas canceló.
+     *
+     * No envía correos a propósito: también se llama al abrir las vistas de reservas, y
+     * un lote de correos dentro de una petición web es justo lo que se sacó del sistema.
+     * El aviso lo manda cron/diario.php leyendo getVencidasSinNotificar().
+     */
+    public function cancelarVencidas(): int {
+        $vencidas = $this->query(
+            "SELECT r.id, r.factura_id FROM reservas r
+             WHERE r.estado = 'pendiente_pago' AND NOW() >= " . self::SQL_LIMITE_PAGO
+        )->fetchAll();
+        if (!$vencidas) return 0;
+
+        $n = 0;
+        foreach ($vencidas as $r) {
+            $this->db->beginTransaction();
+            try {
+                // El AND del estado evita pisar una reserva que se pagó entre el SELECT y esto.
+                $this->query(
+                    "UPDATE reservas SET estado = 'cancelada', notif_vencimiento_enviada = 0
+                     WHERE id = ? AND estado = 'pendiente_pago'",
+                    [$r['id']]
+                );
+                $this->borrarFacturaNoPagada((int) $r['factura_id']);
+                $this->db->commit();
+                $n++;
+            } catch (\Throwable $e) {
+                $this->db->rollBack();
+                error_log('[Reserva vencida] ' . $e->getMessage());
+            }
+        }
+        return $n;
+    }
+
+    /**
+     * Borra la factura de una reserva cancelada, pero solo si nadie la pagó.
+     *
+     * `facturas.estado` no tiene un valor 'anulado', y decenas de consultas del sistema
+     * tratan como deuda cualquier factura distinta de 'pagado', así que agregar un estado
+     * nuevo las rompería en silencio. Eliminar la fila la saca de todas de una vez, y
+     * `reservas.factura_id` es ON DELETE SET NULL, así que no deja huérfanos.
+     */
+    private function borrarFacturaNoPagada(int $facturaId): void {
+        if ($facturaId <= 0) return;
+        $intocable = (int) $this->query(
+            "SELECT COUNT(*) FROM facturas f
+             WHERE f.id = ?
+               AND (f.estado = 'pagado'
+                    OR EXISTS (SELECT 1 FROM pagos p WHERE p.factura_id = f.id))",
+            [$facturaId]
+        )->fetchColumn();
+        if ($intocable > 0) return;
+        $this->query("DELETE FROM facturas WHERE id = ?", [$facturaId]);
+    }
+
+    // Reservas que canceló el vencimiento y a cuyo titular todavía no se le avisó.
+    public function getVencidasSinNotificar(): array {
+        return $this->query(
+            "SELECT r.*, e.nombre AS espacio,
+                    u.nombre AS residente_nombre, u.apellido AS residente_apellido, u.email AS residente_email
+             FROM reservas r
+             JOIN espacios_reserva e ON e.id = r.espacio_id
+             JOIN usuarios u ON u.id = r.usuario_id
+             WHERE r.estado = 'cancelada' AND r.notif_vencimiento_enviada = 0"
+        )->fetchAll();
+    }
+
+    public function marcarVencimientoNotificado(int $id): void {
+        $this->query("UPDATE reservas SET notif_vencimiento_enviada = 1 WHERE id = ?", [$id]);
     }
 
     public function perteneceAUsuario(int $reservaId, int $usuarioId): bool {

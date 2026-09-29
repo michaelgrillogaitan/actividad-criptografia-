@@ -13,6 +13,8 @@ match ($action) {
     'asignar'           => $ctrl->asignar(),
     'desasignar'        => $ctrl->desasignar(),
     'sortear'           => $ctrl->sortear(),
+    'sortear_total'     => $ctrl->sortearTotal(),
+    'reporte'           => $ctrl->reporte(),
     'actualizar_vehiculo' => $ctrl->actualizarVehiculo(),
     default             => $ctrl->mostrar(),
 };

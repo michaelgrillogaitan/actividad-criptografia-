@@ -81,15 +81,10 @@ try {
 
 $pageTitle = 'Panel Administrador – Habbit';
 
-// Logo del conjunto
-$logoExts = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
-$logoUrl  = null;
-foreach ($logoExts as $ext) {
-    if (file_exists(ROOT_DIR . '/uploads/logo_conjunto.' . $ext)) {
-        $logoUrl = BASE_URL . 'uploads/logo_conjunto.' . $ext;
-        break;
-    }
-}
+// Logo del conjunto — misma detección que usan los demás roles vía el partial
+// views/layouts/_logo_conjunto.php. Aquí no se usa ese partial porque este
+// encabezado añade el botón de cámara para cambiarlo.
+$logoUrl = habbit_logo_conjunto();
 
 // Tickets urgentes (prioridad urgente)
 $ticketsUrgentes = count(array_filter($tickets, fn($t) => $t['prioridad'] === 'urgente'));
@@ -139,7 +134,14 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
                     <i class="fa-solid fa-camera text-slate-500 text-xs"></i>
                 </button>
             </div>
-            <p class="text-sm font-semibold text-dark"><?= htmlspecialchars(CONJUNTO_NOMBRE) ?></p>
+            <div class="flex items-center gap-2">
+                <p class="text-sm font-semibold text-dark"><?= htmlspecialchars(habbit_nombre_conjunto()) ?></p>
+                <button onclick="toggleModal('modalLogo')"
+                        title="Editar nombre del conjunto"
+                        class="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition">
+                    <i class="fa-solid fa-pen text-slate-500 text-[10px]"></i>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -279,11 +281,33 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
 <div id="modalLogo" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
         <div class="flex items-center justify-between mb-5">
-            <h3 class="font-bold text-dark text-lg">Logo del conjunto</h3>
+            <h3 class="font-bold text-dark text-lg">Identidad del conjunto</h3>
             <button onclick="toggleModal('modalLogo')" class="text-slate-400 hover:text-slate-600">
                 <i class="fa-solid fa-xmark text-xl"></i>
             </button>
         </div>
+
+        <!-- Nombre del conjunto -->
+        <form method="POST" action="<?= BASE_URL ?>routes/admin.php" class="space-y-3 mb-5">
+            <input type="hidden" name="action" value="actualizar_nombre_conjunto">
+            <?= Auth::campoCsrf() ?>
+            <div>
+                <label for="input-nombre-conjunto" class="block text-xs font-medium text-slate-600 mb-1.5">
+                    Nombre del conjunto
+                </label>
+                <input type="text" id="input-nombre-conjunto" name="nombre_conjunto" required maxlength="120"
+                       value="<?= htmlspecialchars(habbit_nombre_conjunto()) ?>"
+                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <p class="text-[11px] text-slate-400 mt-1.5">Se muestra en el inicio de todos los roles y en los correos.</p>
+            </div>
+            <button type="submit"
+                    class="w-full py-2.5 rounded-xl bg-primary hover:bg-blue-500 text-white font-semibold text-sm transition">
+                <i class="fa-solid fa-floppy-disk mr-2"></i>Guardar nombre
+            </button>
+        </form>
+
+        <hr class="border-slate-100 mb-4">
+        <p class="text-xs font-semibold text-slate-500 mb-3">Logo</p>
         <?php if ($logoUrl): ?>
         <div class="flex justify-center mb-4">
             <img src="<?= htmlspecialchars($logoUrl) ?>" alt="Logo actual" class="h-28 object-contain">

@@ -7,6 +7,10 @@ require_once __DIR__ . '/../../models/ReservaModel.php';
 Auth::requerir('celador');
 
 $model    = new ReservaModel();
+// Cancela las reservas que pasaron su límite de pago antes de listar, para que el
+// horario quede libre y nadie vea como vigente algo ya vencido. Solo toca la BD:
+// el correo de aviso lo manda cron/diario.php.
+$model->cancelarVencidas();
 $hoy      = date('Y-m-d');
 $reservas = $model->getReservasDelDia($hoy);
 

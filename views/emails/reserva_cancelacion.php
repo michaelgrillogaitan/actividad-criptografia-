@@ -19,6 +19,10 @@ $fechaFmt   = emailFmtFecha($fecha ?? date('Y-m-d'));
 $horaInicio = htmlspecialchars($hora_inicio ?? '');
 $horaFin    = htmlspecialchars($hora_fin ?? '');
 $url        = rtrim($base_url ?? '', '/') . '/views/titular/reservas.php';
+// Opcional: por qué se canceló. Lo manda el cron cuando la cancela el vencimiento
+// del plazo de pago; en la cancelación manual no llega y el bloque no se pinta.
+$motivoH    = htmlspecialchars($motivo ?? '');
+$motivoTxt  = $motivoH !== '' ? "<br>{$motivoH}" : '';
 
 $filas  = emailFila('Espacio',     $espacio);
 $filas .= emailFila('Fecha',       $fechaFmt);
@@ -30,7 +34,7 @@ $contenido = <<<HTML
 
 <div class="alert a-warn">
   &#9888;&nbsp; <strong>Tu reserva ha sido cancelada.</strong><br>
-  La siguiente reserva fue cancelada en la plataforma Habbit.
+  La siguiente reserva fue cancelada en la plataforma Habbit.{$motivoTxt}
 </div>
 
 <div class="card">

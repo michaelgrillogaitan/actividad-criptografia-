@@ -110,6 +110,8 @@ class ParqueaderoController {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
 
+        Auth::verificarCsrf();
+
         $tipo = filter_input(INPUT_POST, 'tipo', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
         if (!in_array($tipo, ['carro', 'moto'], true)) {
             header('Location: ' . BASE_URL . 'views/administrador/parqueaderos.php');
@@ -121,29 +123,89 @@ class ParqueaderoController {
         $_SESSION['success'] = "Sorteo de " . ($tipo === 'carro' ? 'carros' : 'motos') . ": {$n} parqueadero(s) asignado(s).";
 
         if ($n > 0) {
-            $this->publicarNoticiaSorteo($res, $tipo);
+            $this->publicarNoticiaSorteo([$res]);
         }
 
         header('Location: ' . BASE_URL . 'views/administrador/parqueaderos.php');
         exit;
     }
 
-    private function publicarNoticiaSorteo(array $res, string $tipo): void {
-        require_once __DIR__ . '/../models/NoticiaModel.php';
-        $nm   = new NoticiaModel();
-        $etiq = $tipo === 'carro' ? 'Carros' : 'Motos';
+    /**
+     * Sorteo total: carros y motos de una sola vez. Publica **una** noticia y manda
+     * **una** circular con los dos resultados juntos, en vez de las dos que saldrían
+     * al ejecutar los sorteos por separado.
+     */
+    public function sortearTotal(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
+        Auth::verificarCsrf();
 
-        $lineas = [];
-        foreach ($res['asignados'] as $a) {
-            $torre    = $a['torre']       ?? '—';
-            $apto     = $a['apartamento'] ?? '—';
-            $lineas[] = "• Torre {$torre} – Apto {$apto} → {$a['puesto']}";
+        $resultados = [];
+        $asignados  = [];
+        $sinEspacio = [];
+        foreach (['carro', 'moto'] as $tipo) {
+            $res          = $this->pm->ejecutarSorteo($tipo, $_SESSION['usuario_id']);
+            $resultados[] = $res;
+            $asignados    = array_merge($asignados,  $res['asignados']);
+            $sinEspacio   = array_merge($sinEspacio, $res['sin_espacio']);
         }
 
+        // El panel de resultados de la vista espera un solo bloque.
+        $_SESSION['sorteo_resultado'] = [
+            'tipo'        => 'total',
+            'asignados'   => $asignados,
+            'sin_espacio' => $sinEspacio,
+        ];
+        $n = count($asignados);
+        $_SESSION['success'] = "Sorteo total (carros y motos): {$n} parqueadero(s) asignado(s).";
+
+        if ($n > 0) {
+            $this->publicarNoticiaSorteo($resultados);
+        }
+
+        header('Location: ' . BASE_URL . 'views/administrador/parqueaderos.php');
+        exit;
+    }
+
+    // Reporte imprimible: a qué apartamento pertenece cada puesto y con qué vehículo.
+    public function reporte(): void {
+        Auth::requerir('administrador');
+        $filas = $this->pm->getReporteParqueaderos();
+        include_once __DIR__ . '/../views/administrador/reporte_parqueaderos.php';
+    }
+
+    /**
+     * Publica el resultado del sorteo. Recibe una **lista** de resultados (uno por
+     * tipo) y genera siempre UNA sola noticia y UNA sola circular: así el sorteo
+     * total no avisa dos veces a los titulares.
+     */
+    private function publicarNoticiaSorteo(array $resultados): void {
+        require_once __DIR__ . '/../models/NoticiaModel.php';
+        $nm        = new NoticiaModel();
+        $etiquetas = ['carro' => 'Carros', 'moto' => 'Motos'];
+
+        $bloques = [];
+        $tipos   = [];
+        foreach ($resultados as $res) {
+            if (empty($res['asignados'])) continue;   // un tipo sin asignaciones no se anuncia
+            $etiqTipo = $etiquetas[$res['tipo']] ?? $res['tipo'];
+            $tipos[]  = $etiqTipo;
+
+            $lineas = [];
+            foreach ($res['asignados'] as $a) {
+                $torre    = $a['torre']       ?? '—';
+                $apto     = $a['apartamento'] ?? '—';
+                $lineas[] = "• Torre {$torre} – Apto {$apto} → {$a['puesto']}";
+            }
+            $bloques[] = $etiqTipo . ":\n" . implode("\n", $lineas);
+        }
+        if (!$bloques) return;
+
+        $etiq      = implode(' y ', $tipos);
         $titulo    = "Resultado Sorteo de Parqueaderos — {$etiq}";
         $contenido = "Se realizó el sorteo de parqueaderos para {$etiq}. "
                    . "A continuación las asignaciones:\n\n"
-                   . implode("\n", $lineas);
+                   . implode("\n\n", $bloques);
 
         $nm->crear($_SESSION['usuario_id'], $titulo, $contenido);
 

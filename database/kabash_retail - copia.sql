@@ -22,6 +22,7 @@ SET NAMES utf8mb4;
 -- -------------------------------------------------------------
 --  LIMPIEZA (orden inverso de FK)
 -- -------------------------------------------------------------
+DROP TABLE IF EXISTS vehiculos_usuario;
 DROP TABLE IF EXISTS llamados_atencion;
 DROP TABLE IF EXISTS reservas;
 DROP TABLE IF EXISTS espacios_reserva;
@@ -56,6 +57,8 @@ CREATE TABLE parametros (
     id             INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
     clave          VARCHAR(80)   NOT NULL UNIQUE,
     valor          DECIMAL(15,4) NOT NULL,
+    -- Parámetros de texto (hoy solo 'nombre_conjunto'): `valor` queda en 0 y se ignora.
+    valor_texto    VARCHAR(255)  DEFAULT NULL,
     descripcion    VARCHAR(255)  DEFAULT NULL,
     actualizado_en TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
                                  ON UPDATE CURRENT_TIMESTAMP
@@ -73,6 +76,10 @@ INSERT INTO parametros (clave, valor, descripcion) VALUES
 ('descuento_puntual',            0.0000, 'Monto fijo a descontar por pago puntual'),
 ('dias_recordatorio_pago',       5.0000, 'Días antes del vencimiento para enviar recordatorio de pago'),
 ('cargo_gestion_sistema',     1000.0000, 'Cargo de gestión del sistema por factura (solo editable por el rol interno ingeniero)');
+
+-- Nombre del conjunto: parámetro de texto, editable por el administrador desde su panel.
+INSERT INTO parametros (clave, valor, valor_texto, descripcion) VALUES
+('nombre_conjunto', 0, 'Conjunto Residencial Habbit', 'Nombre del conjunto visible en la app y en los correos');
 
 -- =============================================================
 --  2. TORRES Y APARTAMENTOS
@@ -202,6 +209,19 @@ CREATE TABLE parqueaderos (
     numero  VARCHAR(20)  NOT NULL,
     activo  TINYINT(1)   NOT NULL DEFAULT 1,
     FOREIGN KEY (zona_id) REFERENCES zonas_parqueadero(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Vehículos declarados por un titular: una fila por vehículo.
+-- `usuarios.placa_vehiculo` se conserva con la PRIMERA placa porque la leen el
+-- sorteo, el reporte de parqueaderos y varias consultas.
+CREATE TABLE vehiculos_usuario (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    usuario_id INT UNSIGNED NOT NULL,
+    tipo       ENUM('carro','moto') NOT NULL,
+    placa      VARCHAR(20)  NOT NULL,
+    creado_en  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_vu_usuario (usuario_id, tipo),
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE asignaciones_parqueadero (
@@ -386,6 +406,9 @@ CREATE TABLE tickets (
                                  'en_revision_convivencia','llamado_atencion_pedagogico','citacion_conciliacion',
                                  'reincidente_requiere_atencion','acuerdo_compromisos','asignado_administracion',
                                  'cierre_preventivo','archivado') NOT NULL DEFAULT 'abierto',
+    -- Ciclo propio del Administrador sobre un caso escalado desde Convivencia.
+    -- NULL = la solicitud nunca se designó al Admin. `estado` conserva el de Convivencia.
+    estado_admin           ENUM('en_revision','en_tramite','tramitado') DEFAULT NULL,
     prioridad              ENUM('baja','media','urgente')         NOT NULL DEFAULT 'media',
     destino_rol            ENUM('administrador','contador','convivencia') NOT NULL DEFAULT 'administrador',
     visible_admin_exencion TINYINT(1)   NOT NULL DEFAULT 0,
@@ -540,6 +563,8 @@ CREATE TABLE reservas (
     codigo_verificado_en TIMESTAMP     NULL DEFAULT NULL,
     verificado_por       INT UNSIGNED  DEFAULT NULL,
     estado               ENUM('pendiente_pago','confirmada','cancelada') NOT NULL DEFAULT 'pendiente_pago',
+    -- NULL = no la canceló el vencimiento · 0 = la canceló y falta avisar · 1 = ya se avisó
+    notif_vencimiento_enviada TINYINT(1) DEFAULT NULL,
     creado_en            TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_r_codigo (codigo_confirmacion),
     FOREIGN KEY (espacio_id) REFERENCES espacios_reserva(id) ON DELETE CASCADE,

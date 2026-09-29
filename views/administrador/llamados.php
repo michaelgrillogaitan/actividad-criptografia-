@@ -3,8 +3,13 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/LlamadoAtencionModel.php';
 
-// Vista compartida: la usan administrador, celador y convivencia
-Auth::requerir(['administrador', 'celador', 'convivencia']);
+// Vista compartida por administrador y convivencia. El celador quedó fuera: no
+// emite llamados ni los retira, así que tampoco tiene la pestaña en su menú.
+Auth::requerir(['administrador', 'convivencia']);
+
+// El celador entra a consultar y retirar, pero no puede emitir: se le oculta el
+// botón y el modal. El bloqueo real está en LlamadoController::crear().
+$puedeEmitir = in_array(Auth::rolActual(), ['administrador', 'ingeniero', 'convivencia'], true);
 
 $model     = new LlamadoAtencionModel();
 $titulares = $model->getTitulares();
@@ -33,10 +38,12 @@ $pageTitle = 'Llamados de Atención – Habbit';
                 Quedan asociados al titular de forma indefinida hasta que se retiren.
             </p>
         </div>
+        <?php if ($puedeEmitir): ?>
         <button onclick="document.getElementById('modalCrearLlamado').classList.remove('hidden')"
                 class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
             <i class="fa-solid fa-triangle-exclamation"></i> Nuevo llamado
         </button>
+        <?php endif; ?>
     </div>
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
@@ -183,6 +190,7 @@ $pageTitle = 'Llamados de Atención – Habbit';
 
 </main>
 
+<?php if ($puedeEmitir): ?>
 <!-- Modal: Nuevo llamado -->
 <div id="modalCrearLlamado" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
@@ -277,7 +285,9 @@ $pageTitle = 'Llamados de Atención – Habbit';
         <?php endif; ?>
     </div>
 </div>
+<?php endif; ?>
 
+<?php if ($puedeEmitir): ?>
 <!-- Modal: el titular ya tiene llamados de atencion -->
 <div id="modalReincidencia" class="fixed inset-0 bg-black/60 z-[60] hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
@@ -310,8 +320,10 @@ $pageTitle = 'Llamados de Atención – Habbit';
         </div>
     </div>
 </div>
+<?php endif; ?>
 
 <script>
+<?php if ($puedeEmitir): ?>
 const TITULARES = <?= json_encode(array_map(fn($t) => [
     'id'     => (int) $t['id'],
     'nombre' => $t['nombre'] . ' ' . $t['apellido'],
@@ -323,11 +335,14 @@ const TITULARES = <?= json_encode(array_map(fn($t) => [
 ], $titulares), JSON_UNESCAPED_UNICODE) ?>;
 
 // Quita tildes para que "Sofia" encuentre a "Sofía"
+<?php endif; ?>
+
 const DIACRITICOS = new RegExp("[\u0300-\u036f]", "g");
 function normalizar(txt) {
     return (txt || "").toString().toLowerCase().normalize("NFD").replace(DIACRITICOS, "");
 }
 
+<?php if ($puedeEmitir): ?>
 function filtrarTitulares() {
     const torre  = document.getElementById('filtroTorre')?.value || '';
     const apto   = normalizar(document.getElementById('filtroApto')?.value).trim();
@@ -430,6 +445,8 @@ function continuarReincidencia() {
 }
 
 // Filtro del listado de llamados vigentes
+<?php endif; ?>
+
 function filtrarListado() {
     const q = normalizar(document.getElementById('buscarLlamado')?.value).trim();
     let visibles = 0;
@@ -442,7 +459,10 @@ function filtrarListado() {
     if (vacio) vacio.classList.toggle('hidden', visibles > 0);
 }
 
+<?php if ($puedeEmitir): ?>
 document.addEventListener('DOMContentLoaded', filtrarTitulares);
+<?php endif; ?>
+
 </script>
 
 </div></body></html>

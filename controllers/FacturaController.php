@@ -255,8 +255,35 @@ class FacturaController {
         $factura   = $this->facturas->getById($facturaId);
         if ($factura) {
             $this->facturas->marcarPagado($facturaId);
+
+            // Si la factura era de una reserva, el pago es lo que la confirma. Sin esto la
+            // reserva se quedaba en 'pendiente_pago' y el titular seguía viendo «Pendiente de
+            // pago» aunque el admin ya la hubiera marcado como pagada desde su panel.
+            $reservas = new ReservaModel();
+            $reservas->confirmarPorFactura($facturaId);
+            $reserva = $reservas->getPorFactura($facturaId);
+
             $this->auditoria->registrar($_SESSION['usuario_id'], 'marcar_pagado', 'facturas', $facturaId, (float)$factura['total'], 0);
-            $_SESSION['success'] = 'Factura marcada como pagada.';
+
+            if ($reserva && !empty($reserva['residente_email'])) {
+                try {
+                    $mailer = new EmailService();
+                    $html   = EmailService::renderPlantilla('reserva_confirmacion', [
+                        'residente_nombre' => $reserva['residente_nombre'],
+                        'espacio'          => $reserva['espacio'],
+                        'fecha'            => $reserva['fecha_reserva'],
+                        'hora_inicio'      => $reserva['hora_inicio'],
+                        'hora_fin'         => $reserva['hora_fin'],
+                        'codigo'           => $reserva['codigo_confirmacion'],
+                        'base_url'         => BASE_URL,
+                    ]);
+                    $mailer->enviar($reserva['residente_email'], 'Reserva confirmada – Habbit', $html);
+                } catch (\Throwable) {}
+            }
+
+            $_SESSION['success'] = $reserva
+                ? 'Factura marcada como pagada. La reserva quedó confirmada (código ' . $reserva['codigo_confirmacion'] . ').'
+                : 'Factura marcada como pagada.';
         }
         header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
         exit;
@@ -330,7 +357,8 @@ class FacturaController {
 
         $this->facturas->actualizarParametro($clave, (float)$valor);
         $afectadas = $this->facturas->actualizarMora();
-        habbit_notif_mora($this->facturas);
+        // Los correos de mora los despacha cron/diario.php, no este POST:
+        // recalcular la tasa puede meter en mora a cientos de facturas de golpe.
         $this->auditoria->registrar($_SESSION['usuario_id'], 'actualizar_parametro_' . $clave, 'parametros', null);
 
         $msg = 'Parámetro actualizado.';
@@ -361,7 +389,8 @@ class FacturaController {
         }
 
         $afectadas = $this->facturas->actualizarMora();
-        habbit_notif_mora($this->facturas);
+        // Los correos de mora los despacha cron/diario.php, no este POST:
+        // recalcular la tasa puede meter en mora a cientos de facturas de golpe.
         $this->auditoria->registrar($_SESSION['usuario_id'], 'actualizar_config_financiera', 'parametros', null);
 
         $msg = 'Configuración financiera guardada.';

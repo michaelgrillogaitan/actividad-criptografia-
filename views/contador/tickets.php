@@ -44,10 +44,14 @@ $pageTitle = 'Solicitudes – Contaduría';
 <style>
 .ticket-row.selected { background-color: #f0f9ff; }
 .ticket-row.selected > td:first-child { border-left: 3px solid #38b6ff; }
-.detail-scroll { max-height: calc(100vh - 130px); overflow-y: auto; }
+/* El detalle abre como ventana flotante centrada, no como panel lateral:
+   la tabla queda a todo el ancho y el detalle tiene mucho más espacio. */
+.detail-scroll { max-height: calc(100vh - 120px); overflow-y: auto; }
+#detailOverlay:not(.hidden) { display: flex; }
 @media print {
   .no-print { display: none !important; }
-  #detailPanelWrapper { width: 100%; }
+  #detailOverlay { position: static; background: none; padding: 0; }
+  #detailOverlay .detail-scroll { max-height: none; box-shadow: none; }
 }
 </style>
 
@@ -236,6 +240,9 @@ $pageTitle = 'Solicitudes – Contaduría';
                                     'categoria'   => $t['categoria'],
                                     'evidencia'   => $t['evidencia_url'] ?? '',
                                     'creador'     => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
+                                    // Apartamento señalado como posible implicado (lo pone el celador; opcional).
+                                    'implicado'     => trim((string)($t['implicado_torre'] ?? '')
+                                                      . (!empty($t['implicado_apto']) ? ' - Apto ' . $t['implicado_apto'] : '')),
                                     'creado_en'   => $t['creado_en'],
                                     'comentarios' => $coms,
                                     'documentos'  => $docs,
@@ -311,19 +318,12 @@ $pageTitle = 'Solicitudes – Contaduría';
             </div>
         </div>
 
-        <!-- ── RIGHT: Detail Panel ── -->
-        <div class="w-[440px] flex-shrink-0 sticky top-6" id="detailPanelWrapper">
-            <!-- Placeholder -->
-            <div id="detailPlaceholder" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-10 text-center">
-                <div class="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mx-auto mb-4">
-                    <i class="fa-solid fa-ticket-simple text-slate-300 text-2xl"></i>
-                </div>
-                <p class="text-slate-600 font-semibold mb-1">Ninguna solicitud seleccionada</p>
-                <p class="text-slate-400 text-sm">Haz clic en <strong>Abrir</strong> para ver los detalles.</p>
-            </div>
-            <!-- Detail content -->
+        <!-- ── Detalle: ventana flotante ── -->
+        <div id="detailOverlay"
+             class="hidden fixed inset-0 z-50 bg-slate-900/50 items-start justify-center p-4 sm:p-6 overflow-y-auto"
+             onclick="if (event.target === this) cerrarDetalle()">
             <div id="detailContent"
-                 class="hidden bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden detail-scroll">
+                 class="bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-3xl my-auto overflow-hidden detail-scroll">
             </div>
         </div>
 
@@ -388,6 +388,17 @@ function descargarCSV() {
 
 // ── Detail Panel ───────────────────────────────────────────────
 let activeRow = null;
+
+// Cierra la ventana flotante del detalle y devuelve el scroll al listado.
+function cerrarDetalle() {
+    document.getElementById('detailOverlay')?.classList.add('hidden');
+    document.body.style.overflow = '';
+    if (activeRow) { activeRow.classList.remove('selected'); activeRow = null; }
+}
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') cerrarDetalle();
+});
+
 
 function abrirDetalle(t, rowEl) {
     if (activeRow) activeRow.classList.remove('selected');
@@ -492,17 +503,21 @@ function abrirDetalle(t, rowEl) {
         </div>`
     ].join('');
 
-    document.getElementById('detailPlaceholder')?.classList.add('hidden');
-    const panel = document.getElementById('detailContent');
-    if (!panel) return;
-    panel.classList.remove('hidden');
+    const panel   = document.getElementById('detailContent');
+    const overlay = document.getElementById('detailOverlay');
+    if (!panel || !overlay) return;
+    // La ventana flotante bloquea el scroll del fondo mientras está abierta.
+    overlay.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    panel.scrollTop = 0;
     panel.innerHTML = `
     <!-- Panel header -->
     <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
         <p class="font-bold text-dark text-sm">Detalle de la solicitud #${t.id}</p>
         <div class="flex items-center gap-2 text-slate-400">
             <button type="button" class="hover:text-warning transition"><i class="fa-regular fa-star"></i></button>
-            <button type="button" class="hover:text-slate-600 transition"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+            <button type="button" onclick="cerrarDetalle()" title="Cerrar"
+                    class="hover:text-slate-600 transition text-lg leading-none px-1"><i class="fa-solid fa-xmark"></i></button>
         </div>
     </div>
 
@@ -543,6 +558,14 @@ function abrirDetalle(t, rowEl) {
                         <p class="text-[10px] text-slate-400 mt-0.5">Fecha de creación</p>
                     </div>
                 </div>
+                ${t.implicado ? `
+                <div class="flex items-start gap-1.5 col-span-2">
+                    <i class="fa-solid fa-house-circle-exclamation text-amber-400 text-xs mt-0.5 w-3 text-center"></i>
+                    <div>
+                        <p class="text-xs font-semibold text-dark leading-tight">${t.implicado}</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Posible implicado</p>
+                    </div>
+                </div>` : ''}
             </div>
         </div>
 

@@ -8,7 +8,9 @@ session_write_close();
 
 $fm       = new FacturaModel();
 $fm->actualizarMora();
-habbit_notif_mora($fm);
+// El aviso de mora por correo NO se envía aquí: lo despacha cron/diario.php.
+// Enviarlo en la carga de la página dejaba al usuario esperando un lote de
+// cientos de correos ajenos, y un corte a mitad provocaba reenvíos.
 $facturas = $fm->getByUsuario($_SESSION['usuario_id']);
 
 $nombre   = trim(($_SESSION['usuario_nombre'] ?? '') . ' ' . ($_SESSION['usuario_apellido'] ?? ''));

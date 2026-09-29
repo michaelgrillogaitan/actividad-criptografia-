@@ -15,8 +15,10 @@ class LlamadoController {
         $this->auditoria = new AuditoriaModel();
     }
 
+    // El celador NO puede emitir llamados: solo administrador y convivencia.
+    // Sí conserva poder retirarlos (ver retirar()).
     public function crear(): void {
-        Auth::requerir(['administrador', 'celador', 'convivencia']);
+        Auth::requerir(['administrador', 'convivencia']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
@@ -74,8 +76,9 @@ class LlamadoController {
         $this->volver();
     }
 
+    // Al celador se le quitó el acceso completo al módulo: ni emite ni retira.
     public function retirar(): void {
-        Auth::requerir(['administrador', 'celador', 'convivencia']);
+        Auth::requerir(['administrador', 'convivencia']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 

@@ -29,6 +29,10 @@ $precioHora = (float) ($precio_hora ?? 0);
 $total      = (float) ($precio_total ?? 0);
 $gestion    = (float) ($cargo_gestion ?? 0);
 $url        = rtrim($base_url ?? '', '/') . '/views/titular/estado_cuenta.php';
+$horasLim   = (int) ($horas_limite ?? 24);
+$limiteFmt  = !empty($limite_pago)
+            ? date('d/m/Y  \l\s H:i', strtotime($limite_pago))
+            : '';
 
 $horasTxt = rtrim(rtrim(number_format($horasNum, 1, ',', '.'), '0'), ',');
 
@@ -63,6 +67,12 @@ $contenido = <<<HTML
     Deberás mostrar este código al administrador o al celador el día de tu reserva.
     También lo puedes consultar en cualquier momento desde la sección Reservas de la plataforma.
   </p>
+</div>
+
+<div class="alert a-warn">
+  &#9888;&nbsp; <strong>Tienes {$horasLim} horas para pagar esta reserva.</strong><br>
+  Si no registramos el pago antes del {$limiteFmt}, la reserva se cancelará
+  automáticamente y el horario volverá a quedar libre para otros residentes.
 </div>
 
 <div class="btn-wrap">

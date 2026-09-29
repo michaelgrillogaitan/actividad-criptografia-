@@ -3,6 +3,25 @@ require_once __DIR__ . '/BaseModel.php';
 
 class TicketModel extends BaseModel {
 
+    // Apartamentos activos con su torre, para el selector de «posible implicado» del
+    // celador. Se embeben en el formulario y el <select> se reconstruye por JS al
+    // cambiar de torre (ocultar <option> con CSS no funciona en varios navegadores).
+    public function getApartamentosConTorre(): array {
+        return $this->query(
+            "SELECT a.id, a.numero, a.torre_id, t.nombre AS torre
+             FROM apartamentos a
+             JOIN torres t ON t.id = a.torre_id
+             WHERE a.activo = 1
+             ORDER BY t.nombre, LENGTH(a.numero), a.numero"
+        )->fetchAll();
+    }
+
+    public function existeApartamento(int $id): bool {
+        return (bool) $this->query(
+            "SELECT COUNT(*) FROM apartamentos WHERE id = ? AND activo = 1", [$id]
+        )->fetchColumn();
+    }
+
     public function crear(array $data): int {
         $destinoRol    = $data['destino_rol'] ?? 'administrador';
         $estadoInicial = match ($destinoRol) {
@@ -51,10 +70,13 @@ class TicketModel extends BaseModel {
         }
 
         return $this->query(
-            "SELECT t.*, ct.nombre AS categoria, u.nombre AS asignado_nombre
+            "SELECT t.*, ct.nombre AS categoria, u.nombre AS asignado_nombre,
+                    ap.numero AS implicado_apto, tor.nombre AS implicado_torre
              FROM tickets t
              JOIN categorias_ticket ct ON ct.id = t.categoria_id
              LEFT JOIN usuarios u ON u.id = t.asignado_a
+             LEFT JOIN apartamentos ap ON ap.id = t.apartamento_id
+             LEFT JOIN torres tor      ON tor.id = ap.torre_id
              WHERE " . implode(' AND ', $where) . "
              ORDER BY t.creado_en DESC",
             $params
@@ -88,12 +110,15 @@ class TicketModel extends BaseModel {
         }
         $sql = "SELECT t.*, ct.nombre AS categoria, r.nombre AS creador_rol,
                        u.nombre AS creador_nombre, u.apellido AS creador_apellido,
-                       a2.nombre AS asignado_nombre
+                       a2.nombre AS asignado_nombre,
+                       ap.numero AS implicado_apto, tor.nombre AS implicado_torre
                 FROM tickets t
                 JOIN categorias_ticket ct ON ct.id = t.categoria_id
                 JOIN usuarios u  ON u.id  = t.creado_por
                 JOIN roles r     ON r.id  = u.rol_id
                 LEFT JOIN usuarios a2 ON a2.id = t.asignado_a
+                LEFT JOIN apartamentos ap ON ap.id = t.apartamento_id
+                LEFT JOIN torres tor      ON tor.id = ap.torre_id
                 WHERE " . implode(' AND ', $where) . "
                 ORDER BY t.prioridad DESC, t.creado_en DESC";
         return $this->query($sql, $params)->fetchAll();
@@ -114,10 +139,28 @@ class TicketModel extends BaseModel {
         return $this->getPorDestino("t.destino_rol = 'convivencia'", $filtros);
     }
 
+    // Al escalar, el caso arranca el ciclo propio del Admin en 'en_revision'.
+    // `estado` (el de Convivencia) queda congelado tal como estaba.
     public function escalarAAdmin(int $ticketId): void {
         $this->query(
-            "UPDATE tickets SET escalado_admin = 1 WHERE id = ? AND destino_rol = 'convivencia'",
+            "UPDATE tickets SET escalado_admin = 1, estado_admin = 'en_revision'
+             WHERE id = ? AND destino_rol = 'convivencia'",
             [$ticketId]
+        );
+    }
+
+    /**
+     * Cambia el estado del ciclo del Administrador sobre un caso escalado.
+     * Escribe `estado_admin`, NO `estado`: Convivencia conserva el suyo.
+     * 'tramitado' cierra y archiva la solicitud igual que en el flujo normal.
+     */
+    public function cambiarEstadoAdmin(int $ticketId, string $estado, int $adminId): void {
+        $cerradoEn = habbit_estado_ticket_es_final($estado) ? 'NOW()' : 'NULL';
+        $archivado = habbit_estado_ticket_archiva($estado) ? 1 : 0;
+        $this->query(
+            "UPDATE tickets SET estado_admin = ?, asignado_a = ?, cerrado_en = $cerradoEn,
+                    status_archivado = ? WHERE id = ?",
+            [$estado, $adminId, $archivado, $ticketId]
         );
     }
 

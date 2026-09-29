@@ -174,6 +174,13 @@ if ($action === 'crear_reserva') {
         $volver('No se pudo registrar la reserva. Intenta nuevamente.');
     }
 
+    // Mismo criterio que ReservaModel::SQL_LIMITE_PAGO: 24 h desde ahora, pero nunca
+    // más allá del inicio de la reserva.
+    $limitePago = date('Y-m-d H:i:s', min(
+        time() + ReservaModel::HORAS_LIMITE_PAGO * 3600,
+        strtotime($fecha . ' ' . $horaInicio)
+    ));
+
     // Email al titular: reserva registrada, pendiente de pago
     try {
         $emailStmt = $db->prepare("SELECT email FROM usuarios WHERE id = ?");
@@ -193,13 +200,17 @@ if ($action === 'crear_reserva') {
                 'precio_total'     => $precioTotal,
                 'cargo_gestion'    => $cargoGestion,
                 'codigo'           => $codigo,
+                'limite_pago'      => $limitePago,
+                'horas_limite'     => ReservaModel::HORAS_LIMITE_PAGO,
                 'base_url'         => BASE_URL,
             ]);
             $mailer->enviar($emailUsuario, 'Reserva registrada – pendiente de pago – Habbit', $html);
         }
     } catch (\Throwable) {}
 
-    $_SESSION['success'] = 'Reserva registrada. Se generó el recibo de pago: la reserva quedará confirmada al registrarse el pago.';
+    $_SESSION['success'] = 'Reserva registrada. Se generó el recibo de pago: la reserva quedará'
+        . ' confirmada al registrarse el pago. Tienes hasta el ' . date('d/m/Y H:i', strtotime($limitePago))
+        . ' para pagarla o se cancelará automáticamente.';
     header('Location: ' . BASE_URL . 'views/titular/reservas.php');
     exit;
 }

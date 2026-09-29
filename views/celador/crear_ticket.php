@@ -7,6 +7,11 @@ Auth::requerir(['celador', 'titular']);
 
 $tm         = new TicketModel();
 $categorias = $tm->getCategorias($_SESSION['usuario_rol'] ?? '');
+$esCelador  = ($_SESSION['usuario_rol'] ?? '') === 'celador';
+// Solo el celador señala un «posible implicado», así que los apartamentos se cargan
+// únicamente para él y no se embeben en el formulario del titular.
+$torres        = $esCelador ? $tm->getTorres() : [];
+$apartamentos  = $esCelador ? $tm->getApartamentosConTorre() : [];
 $pageTitle  = 'Nueva Solicitud – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
@@ -80,6 +85,35 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
                       class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white resize-none"></textarea>
         </div>
 
+        <?php if ($esCelador): ?>
+        <!-- Posible implicado (opcional) -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <p class="text-sm font-semibold text-dark">Posible implicado</p>
+            <p class="text-xs text-slate-500 mt-0.5 mb-3">
+                Opcional. Si el reporte apunta a una unidad concreta, indícala. Déjalo vacío si no aplica.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="celTorre" class="block text-xs font-medium text-slate-600 mb-1.5">Torre</label>
+                    <select id="celTorre" onchange="filtrarApartamentos()"
+                            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white text-sm">
+                        <option value="">Todas</option>
+                        <?php foreach ($torres as $tr): ?>
+                        <option value="<?= (int) $tr['id'] ?>"><?= htmlspecialchars($tr['nombre']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label for="celApartamento" class="block text-xs font-medium text-slate-600 mb-1.5">Apartamento</label>
+                    <select id="celApartamento" name="apartamento_id"
+                            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white text-sm">
+                        <option value="">Sin especificar</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
+
         <!-- Evidencia (foto / PDF) -->
         <div>
             <label for="evidencia" class="block text-sm font-medium text-slate-700 mb-1.5">
@@ -132,6 +166,36 @@ function mostrarNombre(input) {
         reader.readAsDataURL(file);
     }
 }
+<?php if ($esCelador): ?>
+const APARTAMENTOS = <?= json_encode($apartamentos, JSON_UNESCAPED_UNICODE) ?>;
+
+// El <select> se reconstruye en vez de ocultar <option> con CSS: varios navegadores
+// ignoran el display:none dentro de un select.
+function filtrarApartamentos() {
+    const torreId = document.getElementById('celTorre').value;
+    const sel     = document.getElementById('celApartamento');
+    const previo  = sel.value;
+
+    sel.innerHTML = '';
+    const vacio = document.createElement('option');
+    vacio.value = '';
+    vacio.textContent = 'Sin especificar';
+    sel.appendChild(vacio);
+
+    APARTAMENTOS
+        .filter(a => !torreId || String(a.torre_id) === torreId)
+        .forEach(a => {
+            const o = document.createElement('option');
+            o.value = a.id;
+            o.textContent = a.torre + ' - Apto ' + a.numero;
+            sel.appendChild(o);
+        });
+
+    // Conserva la selección previa si sigue disponible tras filtrar
+    if (previo && sel.querySelector('option[value="' + previo + '"]')) sel.value = previo;
+}
+document.addEventListener('DOMContentLoaded', filtrarApartamentos);
+<?php endif; ?>
 </script>
 
 </div><!-- cierre sidebar -->

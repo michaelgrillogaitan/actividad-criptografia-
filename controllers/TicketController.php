@@ -28,6 +28,11 @@ class TicketController {
 
             $evidenciaUrl = $this->subirEvidencia();
 
+            $aptoPost             = (int) filter_input(INPUT_POST, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT);
+            $apartamentoImplicado = ($aptoPost > 0 && $this->tickets->existeApartamento($aptoPost))
+                                  ? $aptoPost
+                                  : null;
+
             $data = [
                 'creado_por'             => $_SESSION['usuario_id'],
                 'categoria_id'           => $categoriaId,
@@ -37,6 +42,10 @@ class TicketController {
                 'destino_rol'            => $categoria['destino_rol'],
                 'visible_admin_exencion' => (int) $categoria['exencion_admin'],
                 'evidencia_url'          => $evidenciaUrl,
+                // «Posible implicado»: apartamento señalado en el reporte. Opcional, y hoy
+                // solo lo ofrece el formulario del celador. Se valida contra la BD para que
+                // un id manipulado en el POST no entre.
+                'apartamento_id'         => $apartamentoImplicado,
             ];
 
             $ticketId = $this->tickets->crear($data);
@@ -222,17 +231,27 @@ class TicketController {
 
         $ticket = $this->tickets->getConPropietario($ticketId);
 
-        // Cada enrutamiento tiene su propio ciclo de vida de estados:
-        // Convivencia (incluso ya escalado a Admin) → sus 8 estados;
-        // Administrador → En Revisión / En Trámite / Tramitado; Contador → el trío genérico.
-        $estados = match ($ticket ? $ticket['destino_rol'] : '') {
-            'convivencia'   => habbit_estados_convivencia(),
-            'administrador' => habbit_estados_administrador(),
-            default         => ['abierto', 'en_proceso', 'cerrado'],
+        // Un caso de Convivencia ya escalado lo gestiona el Admin, pero con SU propio
+        // ciclo (En Revisión / En Trámite / Tramitado) y sobre la columna `estado_admin`.
+        // El `estado` de Convivencia queda congelado como historial del caso.
+        $esEscalado = $ticket
+                   && $ticket['destino_rol'] === 'convivencia'
+                   && (int) $ticket['escalado_admin'] === 1;
+        $pistaAdmin = $esEscalado && $this->rolStaff() === 'administrador';
+
+        $estados = match (true) {
+            $pistaAdmin                                          => habbit_estados_administrador(),
+            ($ticket && $ticket['destino_rol'] === 'convivencia') => habbit_estados_convivencia(),
+            ($ticket && $ticket['destino_rol'] === 'administrador') => habbit_estados_administrador(),
+            default                                              => ['abierto', 'en_proceso', 'cerrado'],
         };
 
         if ($ticket && in_array($estado, $estados, true) && $this->puedeGestionar($ticket, $rol)) {
-            $this->tickets->cambiarEstado($ticketId, $estado, $_SESSION['usuario_id']);
+            if ($pistaAdmin) {
+                $this->tickets->cambiarEstadoAdmin($ticketId, $estado, $_SESSION['usuario_id']);
+            } else {
+                $this->tickets->cambiarEstado($ticketId, $estado, $_SESSION['usuario_id']);
+            }
         } else {
             $_SESSION['error'] = 'No tienes permiso para cambiar el estado de esta solicitud.';
         }

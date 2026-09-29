@@ -82,6 +82,47 @@ function habbit_estado_ticket_archiva(string $estado): bool
 }
 
 /**
+ * Nombre del conjunto. Lo edita el administrador y se guarda en
+ * parametros.valor_texto bajo la clave 'nombre_conjunto' (migración v18).
+ *
+ * Cae a la constante CONJUNTO_NOMBRE de config.php si la migración todavía no
+ * corrió, si la fila no existe o si la consulta falla: así una plantilla de correo
+ * renderizada desde el cron nunca se queda sin nombre.
+ */
+function habbit_nombre_conjunto(): string
+{
+    static $cache = null;
+    if ($cache !== null) return $cache;
+
+    $porDefecto = defined('CONJUNTO_NOMBRE') ? CONJUNTO_NOMBRE : 'Habbit';
+    try {
+        require_once ROOT_DIR . '/config/database.php';
+        $valor = Database::getConnection()
+            ->query("SELECT valor_texto FROM parametros WHERE clave = 'nombre_conjunto'")
+            ->fetchColumn();
+        $cache = (is_string($valor) && trim($valor) !== '') ? trim($valor) : $porDefecto;
+    } catch (\Throwable $e) {
+        $cache = $porDefecto;
+    }
+    return $cache;
+}
+
+/**
+ * URL del logo que el administrador subió para el conjunto, o null si aún no hay ninguno.
+ * El archivo vive en uploads/logo_conjunto.<ext>, lo escribe routes/admin.php?action=subir_logo,
+ * que borra las extensiones anteriores al subir: por eso solo puede existir una a la vez.
+ */
+function habbit_logo_conjunto(): ?string
+{
+    foreach (['png', 'jpg', 'jpeg', 'webp', 'svg'] as $ext) {
+        if (file_exists(ROOT_DIR . '/uploads/logo_conjunto.' . $ext)) {
+            return BASE_URL . 'uploads/logo_conjunto.' . $ext;
+        }
+    }
+    return null;
+}
+
+/**
  * Peso de un archivo en formato legible, para el listado de documentos de proceso.
  */
 function habbit_peso_archivo(int $bytes): string
@@ -114,14 +155,17 @@ function habbit_notif_mora(FacturaModel $fm): void
                 'total_mora'       => (float) $u['total_mora'],
                 'base_url'         => BASE_URL,
             ]);
-            $mailer->enviar($u['email'], 'Aviso de cartera en mora – Habbit', $html);
+            // Se marca a cada usuario en cuanto su correo sale, no al final del
+            // lote: si el proceso muere a mitad, quien ya fue avisado no se reenvía.
+            if ($mailer->enviar($u['email'], 'Aviso de cartera en mora – Habbit', $html)) {
+                $fm->marcarMoraNotificadaUsuario((int) $u['id']);
+            } else {
+                error_log('[Mora auto] Fallo al enviar a: ' . $u['email']);
+            }
         }
     } catch (\Throwable $e) {
         error_log('[Mora auto] ' . $e->getMessage());
     }
-
-    // Marca todas las facturas recién detectadas para no reenviar
-    $fm->marcarMoraNotificada();
 }
 
 /**
@@ -136,7 +180,6 @@ function habbit_recordatorio_pago(FacturaModel $fm, int $dias = 5): void
     require_once ROOT_DIR . '/config/database.php';
     require_once ROOT_DIR . '/services/EmailService.php';
 
-    $enviados = [];
     try {
         $mailer = new EmailService();
         foreach ($facturas as $f) {
@@ -150,17 +193,15 @@ function habbit_recordatorio_pago(FacturaModel $fm, int $dias = 5): void
                 'dias_restantes'   => $dias,
                 'base_url'         => BASE_URL,
             ]);
+            // Igual que en la mora: se marca factura por factura al enviarla,
+            // para que un corte del cron no provoque recordatorios duplicados.
             if ($mailer->enviar($f['email'], "Recordatorio: tu pago vence en {$dias} días – Habbit", $html)) {
-                $enviados[] = $f['id'];
+                $fm->marcarRecordatorioEnviado([$f['id']]);
             } else {
                 error_log('[Recordatorio] Fallo al enviar a: ' . $f['email']);
             }
         }
     } catch (\Throwable $e) {
         error_log('[Recordatorio] Error: ' . $e->getMessage());
-    }
-
-    if (!empty($enviados)) {
-        $fm->marcarRecordatorioEnviado($enviados);
     }
 }
