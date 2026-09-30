@@ -802,4 +802,109 @@ if (empty($_SESSION['_migrated_v21'])) {
     $_SESSION['_migrated_v21'] = true;
 }
 
+// ─── Migración v22: notas internas en las solicitudes ───────────────────────
+if (empty($_SESSION['_migrated_v22'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // `comentarios_ticket` ya era la conversación con quien radicó la solicitud
+        // (cada respuesta del staff le manda correo). Esta bandera separa de ahí las
+        // notas internas: interno = 1 solo las ven administrador y convivencia, y no
+        // generan ningún aviso. Las filas existentes quedan en 0, o sea públicas.
+        $__hay = $__pdo->query("SHOW COLUMNS FROM comentarios_ticket LIKE 'interno'")->fetch();
+        if (!$__hay) {
+            $__pdo->exec(
+                "ALTER TABLE comentarios_ticket
+                 ADD COLUMN interno TINYINT(1) NOT NULL DEFAULT 0 AFTER comentario"
+            );
+        }
+
+        unset($__pdo, $__hay);
+    } catch (Throwable $e) {
+        error_log('[Migración v22] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v22'] = true;
+}
+
+// ─── Migración v23: medidas aplicadas a una solicitud ───────────────────────
+if (empty($_SESSION['_migrated_v23'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Una fila por medida marcada, con quién la marcó y cuándo: son sanciones,
+        // así que interesa el rastro, no solo el estado final.
+        // `medida` es VARCHAR y no ENUM a propósito: el catálogo vive en
+        // habbit_medidas_solicitud() y agregar una opción no debe exigir migración.
+        $__pdo->exec(
+            "CREATE TABLE IF NOT EXISTS medidas_ticket (
+                id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                ticket_id   INT UNSIGNED NOT NULL,
+                medida      VARCHAR(50)  NOT NULL,
+                marcado_por INT UNSIGNED NOT NULL,
+                creado_en   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_medida_ticket (ticket_id, medida),
+                FOREIGN KEY (ticket_id)   REFERENCES tickets(id) ON DELETE CASCADE,
+                FOREIGN KEY (marcado_por) REFERENCES usuarios(id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        unset($__pdo);
+    } catch (Throwable $e) {
+        error_log('[Migración v23] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v23'] = true;
+}
+
+// ─── Migración v24: permiso para cambiar la información de vehículo ─────────
+if (empty($_SESSION['_migrated_v24'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Tras el primer registro, el titular necesita autorización del admin para
+        // tocar sus vehículos. Cada solicitud guarda las dos fotos y, al aprobarse,
+        // un código de un solo uso que el titular pega en su perfil para desbloquear.
+        $__pdo->exec(
+            "CREATE TABLE IF NOT EXISTS permisos_vehiculo (
+                id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                usuario_id    INT UNSIGNED NOT NULL,
+                ticket_id     INT UNSIGNED DEFAULT NULL,
+                tarjeta_url   VARCHAR(255) NOT NULL,
+                soat_url      VARCHAR(255) NOT NULL,
+                estado        ENUM('pendiente','aprobado','denegado') NOT NULL DEFAULT 'pendiente',
+                codigo        VARCHAR(12)  DEFAULT NULL,
+                usado         TINYINT(1)   NOT NULL DEFAULT 0,
+                respuesta     TEXT         DEFAULT NULL,
+                resuelto_por  INT UNSIGNED DEFAULT NULL,
+                resuelto_en   TIMESTAMP    NULL DEFAULT NULL,
+                creado_en     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_pv_usuario (usuario_id, estado, usado),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+                FOREIGN KEY (ticket_id)  REFERENCES tickets(id)  ON DELETE SET NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        // Categoría del ticket que le llega al Admin. Va con activo = 0 a propósito:
+        // el sistema la crea sola, no debe ofrecerse en el selector del titular
+        // (getCategorias() filtra por activo = 1).
+        $__existe = $__pdo->query(
+            "SELECT id FROM categorias_ticket
+             WHERE nombre = 'Autorización de cambio de información de vehículo'"
+        )->fetchColumn();
+        if (!$__existe) {
+            $__pdo->exec(
+                "INSERT INTO categorias_ticket (nombre, rol, criticidad, destino_rol, exencion_admin, activo)
+                 VALUES ('Autorización de cambio de información de vehículo', 'titular', 'media', 'administrador', 0, 0)"
+            );
+        }
+
+        unset($__pdo, $__existe);
+    } catch (Throwable $e) {
+        error_log('[Migración v24] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v24'] = true;
+}
+
 require_once __DIR__ . '/helpers.php';

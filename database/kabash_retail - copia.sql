@@ -31,6 +31,8 @@ DROP TABLE IF EXISTS opciones_encuesta;
 DROP TABLE IF EXISTS encuestas;
 DROP TABLE IF EXISTS logs_auditoria;
 DROP TABLE IF EXISTS documentos_ticket;
+DROP TABLE IF EXISTS permisos_vehiculo;
+DROP TABLE IF EXISTS medidas_ticket;
 DROP TABLE IF EXISTS comentarios_ticket;
 DROP TABLE IF EXISTS tickets;
 DROP TABLE IF EXISTS categorias_ticket;
@@ -393,6 +395,11 @@ INSERT INTO categorias_ticket (nombre, rol, criticidad, destino_rol, exencion_ad
 ('Alteración del orden público',                                        'celador', 'media',   'convivencia', 0),
 ('Abandono o maltrato intrafamiliar',                                    'celador', 'urgente', 'convivencia', 1);
 
+-- Categoría que crea el sistema para el permiso de cambio de vehículo.
+-- activo = 0 a propósito: no debe aparecer en el selector del titular.
+INSERT INTO categorias_ticket (nombre, rol, criticidad, destino_rol, exencion_admin, activo) VALUES
+('Autorización de cambio de información de vehículo', 'titular', 'media', 'administrador', 0, 0);
+
 CREATE TABLE tickets (
     id                     INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     creado_por             INT UNSIGNED NOT NULL,
@@ -426,11 +433,46 @@ CREATE TABLE tickets (
     FOREIGN KEY (asignado_a)     REFERENCES usuarios(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Medidas (sanciones) marcadas por el Administrador sobre una solicitud.
+-- `medida` es VARCHAR y no ENUM: el catálogo vive en habbit_medidas_solicitud().
+-- Permisos para cambiar la información de vehículo tras el primer registro.
+-- Guarda las dos fotos y el código de un solo uso que desbloquea el formulario.
+CREATE TABLE permisos_vehiculo (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    usuario_id    INT UNSIGNED NOT NULL,
+    ticket_id     INT UNSIGNED DEFAULT NULL,
+    tarjeta_url   VARCHAR(255) NOT NULL,
+    soat_url      VARCHAR(255) NOT NULL,
+    estado        ENUM('pendiente','aprobado','denegado') NOT NULL DEFAULT 'pendiente',
+    codigo        VARCHAR(12)  DEFAULT NULL,
+    usado         TINYINT(1)   NOT NULL DEFAULT 0,
+    respuesta     TEXT         DEFAULT NULL,
+    resuelto_por  INT UNSIGNED DEFAULT NULL,
+    resuelto_en   TIMESTAMP    NULL DEFAULT NULL,
+    creado_en     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_pv_usuario (usuario_id, estado, usado),
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (ticket_id)  REFERENCES tickets(id)  ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE medidas_ticket (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ticket_id   INT UNSIGNED NOT NULL,
+    medida      VARCHAR(50)  NOT NULL,
+    marcado_por INT UNSIGNED NOT NULL,
+    creado_en   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_medida_ticket (ticket_id, medida),
+    FOREIGN KEY (ticket_id)   REFERENCES tickets(id) ON DELETE CASCADE,
+    FOREIGN KEY (marcado_por) REFERENCES usuarios(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE comentarios_ticket (
     id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     ticket_id  INT UNSIGNED NOT NULL,
     usuario_id INT UNSIGNED NOT NULL,
     comentario TEXT         NOT NULL,
+    -- 0 = conversación con quien radicó la solicitud · 1 = nota interna del staff
+    interno    TINYINT(1)   NOT NULL DEFAULT 0,
     creado_en  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (ticket_id)  REFERENCES tickets(id)  ON DELETE CASCADE,
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id)

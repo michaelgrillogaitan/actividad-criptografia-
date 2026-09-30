@@ -13,9 +13,14 @@ $filtros = [
     'estado'       => filter_input(INPUT_GET, 'estado',       FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'prioridad'    => filter_input(INPUT_GET, 'prioridad',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'categoria_id' => filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
+    'torre_id'       => filter_input(INPUT_GET, 'torre_id', FILTER_SANITIZE_NUMBER_INT)       ?? '',
+    'apartamento_id' => filter_input(INPUT_GET, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT) ?? '',
 ];
 
 $categorias = $tm->getCategorias();
+// Selectores del filtro por unidad de quien radica la solicitud
+$torresFiltro = $tm->getTorres();
+$aptosFiltro  = $tm->getApartamentosConTorre();
 
 // Stats — sin filtro de fecha
 $statsBase = $tm->getParaContador([]);
@@ -138,6 +143,26 @@ $pageTitle = 'Solicitudes – Contaduría';
                         <?= htmlspecialchars($cat['nombre']) ?>
                     </option>
                     <?php endforeach; ?>
+                </select>
+            </div>
+            <!-- Torre / Apartamento de quien radicó la solicitud -->
+            <div>
+                <label for="ctkTorre" class="block text-xs text-slate-500 mb-1">Torre</label>
+                <select id="ctkTorre" name="torre_id" onchange="filtrarAptosSolicitudes()"
+                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <option value="">Todas</option>
+                    <?php foreach ($torresFiltro as $tf): ?>
+                    <option value="<?= (int) $tf['id'] ?>" <?= (int) $filtros['torre_id'] === (int) $tf['id'] ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($tf['nombre']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label for="ctkApto" class="block text-xs text-slate-500 mb-1">Apartamento</label>
+                <select id="ctkApto" name="apartamento_id"
+                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <option value="">Todos</option>
                 </select>
             </div>
             <!-- Buttons -->
@@ -267,6 +292,11 @@ $pageTitle = 'Solicitudes – Contaduría';
                                 </td>
                                 <td class="px-4 py-3 text-slate-600 text-sm">
                                     <?= htmlspecialchars($t['creador_nombre'] . ' ' . $t['creador_apellido']) ?>
+                                    <?php if (!empty($t['creador_apto'])): ?>
+                                    <span class="block text-[11px] text-slate-400">
+                                        <?= htmlspecialchars(($t['creador_torre'] ?? '') . ' · Apto ' . $t['creador_apto']) ?>
+                                    </span>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     <span class="<?= $prioBadge ?> text-xs font-semibold px-2.5 py-1 rounded-full">
@@ -612,7 +642,7 @@ function abrirDetalle(t, rowEl) {
 
         <!-- Historial -->
         <div class="border-t border-slate-100 pt-4">
-            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-3">Historial / Notas internas</p>
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-3">Historial de la solicitud</p>
             <div class="space-y-3">${histItems}</div>
         </div>
     </div>`;
@@ -623,6 +653,37 @@ document.addEventListener('DOMContentLoaded', () => {
     allRows = Array.from(document.querySelectorAll('.ticket-row'));
     renderPage(1);
 });
+// ── Filtro de unidad: el selector de apartamentos se reconstruye según la torre.
+// Se reconstruye en vez de ocultar <option> con CSS, que varios navegadores ignoran.
+const APTOS_FILTRO   = <?= json_encode($aptosFiltro, JSON_UNESCAPED_UNICODE) ?>;
+const APTO_FILTRO_SEL = '<?= (int) $filtros['apartamento_id'] ?: '' ?>';
+
+function filtrarAptosSolicitudes() {
+    const selTorre = document.getElementById('ctkTorre');
+    const selApto  = document.getElementById('ctkApto');
+    if (!selTorre || !selApto) return;
+
+    const torreId = selTorre.value;
+    const previo  = selApto.value || APTO_FILTRO_SEL;
+
+    selApto.innerHTML = '';
+    const todos = document.createElement('option');
+    todos.value = '';
+    todos.textContent = 'Todos';
+    selApto.appendChild(todos);
+
+    APTOS_FILTRO
+        .filter(a => !torreId || String(a.torre_id) === torreId)
+        .forEach(a => {
+            const o = document.createElement('option');
+            o.value = a.id;
+            o.textContent = a.torre + ' - ' + a.numero;
+            selApto.appendChild(o);
+        });
+
+    if (previo && selApto.querySelector('option[value="' + previo + '"]')) selApto.value = previo;
+}
+document.addEventListener('DOMContentLoaded', filtrarAptosSolicitudes);
 </script>
 
 </div></body></html>

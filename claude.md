@@ -67,7 +67,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v21
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v24
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -111,6 +111,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── reserva_cancelacion.php    → Reserva cancelada
 │   │   ├── codigo_2fa.php             → Código de 2FA (administrador / ingeniero)
 │   │   ├── codigo_verificacion.php    → Código para cambiar contraseña sin la actual
+│   │   ├── vehiculo_permiso.php       → Resultado del permiso de cambio de vehículo (lleva el código)
 │   │   └── recuperar_contrasena.php   → Clave temporal de recuperación de contraseña
 │   ├── /layouts
 │   │   ├── head.php                   → <head> completo, favicon y config de Tailwind
@@ -120,7 +121,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── _ticket_kpis.php           → Fila de 7 KPIs de solicitudes (espera $statsBase)
 │   │   ├── _documentos_titular.php    → Documentos que el contador dirige al autor (espera $docsTicket)
 │   │   └── _logo_conjunto.php        → Logo del conjunto en el inicio de todos los roles (menos admin)
-│   └── perfil.php       → Perfil de usuario (datos, contraseña, vehículo)
+│   └── perfil.php       → Perfil de usuario (datos, contraseña, vehículo). Lo abren los **cinco**
+│                         roles desde el enlace del sidebar; el bloque de vehículo solo lo ve el titular
 ├── /assets
 │   ├── /css             → dark.css y estilos globales
 │   ├── /js              → common.js y scripts por módulo
@@ -132,7 +134,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 ├── /routes          → admin.php, auth.php, chatbot.php, chatbot_admin.php,
 │                       encuestas.php, facturas.php, import.php, llamados.php,
 │                       logout.php, parqueaderos.php, recuperar.php, reservas.php,
-│                       tickets.php, titular.php, usuarios.php
+│                       tickets.php, titular.php, usuarios.php, vehiculos.php
 │                       (no existe pagos.php: los pagos van por facturas.php)
 ├── /cron
 │   └── diario.php   → mora + recordatorios de pago (cPanel cron / Task Scheduler)
@@ -172,7 +174,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 }
 ```
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -198,12 +200,15 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `tickets` | `estado` amplía su `ENUM` con 3 valores para el ciclo propio del Administrador (`en_revision`, `en_tramite`, `tramitado`) | v16 |
 | *(tabla nueva)* `documentos_ticket` | Comprobantes PDF/Word del proceso, visibles solo para administrador y convivencia — ver «Documentos de proceso» | v16 |
 | `documentos_ticket` | `visibilidad ENUM('interno','titular') DEFAULT 'interno'` — a quién va dirigido el documento | v17 |
+| *(tabla nueva)* `permisos_vehiculo` | Permiso para cambiar la información de vehículo: las dos fotos, el estado y el código de un solo uso. Siembra además la categoría de ticket «Autorización de cambio de información de vehículo» con `activo = 0` | v24 |
+| *(tabla nueva)* `medidas_ticket` | Medidas (sanciones) marcadas por el Admin sobre una solicitud, una fila por medida con quién y cuándo | v23 |
+| `comentarios_ticket` | `interno TINYINT(1) NOT NULL DEFAULT 0` — separa las notas internas del staff de la conversación con quien radicó la solicitud | v22 |
 | `tickets` | `estado_admin ENUM('en_revision','en_tramite','tramitado') NULL` — ciclo propio del Admin sobre un caso escalado; `NULL` = nunca se designó al Admin | v21 |
 | *(tabla nueva)* `vehiculos_usuario` | Un vehículo por fila (`usuario_id`, `tipo`, `placa`). La migración traslada las placas que ya había en `usuarios.placa_vehiculo` | v20 |
 | `reservas` | `notif_vencimiento_enviada TINYINT(1) NULL` — tres estados en una columna: `NULL` = no la canceló el vencimiento · `0` = la canceló y falta avisar · `1` = ya se avisó | v19 |
 | `parametros` | `valor_texto VARCHAR(255) NULL` + fila `nombre_conjunto` — `valor` es DECIMAL y no sirve para texto, así que los parámetros de texto usan esta columna (para esas filas `valor` queda en 0 y se ignora) | v18 |
 
-> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v21 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
+> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v24 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
 
 > Al agregar una tabla nueva al script de instalación, **también hay que agregarla al bloque `DROP TABLE IF EXISTS` del encabezado** (en los dos archivos `.sql`). Si no, reimportar el script sobre una instalación existente falla con «table already exists» — ya pasó con `llamados_atencion`.
 
@@ -227,8 +232,10 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `pagos` | Pagos registrados |
 | `categorias_ticket` | Categorías predefinidas por rol (titular/celador); cada una define `criticidad` (prioridad automática) y `destino_rol` (a quién llega). `activo=0` marca las 55 categorías antiguas (deprecadas, se conservan solo por FK histórico) |
 | `tickets` | Solicitudes/incidencias; `prioridad` y `destino_rol` se copian de la categoría al crear (el creador no los ve ni los elige); `visible_admin_exencion` y `escalado_admin` controlan la visibilidad cruzada con Convivencia (ver «Sistema de Tickets»). Columna vieja `reenviado_convivencia` ya no se usa en código nuevo |
-| `comentarios_ticket` | Comentarios internos en tickets |
+| `comentarios_ticket` | Dos cosas en una tabla, separadas por `interno`: `0` = conversación con quien radicó la solicitud (cada respuesta del staff le manda correo), `1` = **nota interna** que solo ven administrador y convivencia |
 | `documentos_ticket` | Documentos (PDF/Word) adjuntos por administrador, convivencia y contador; `visibilidad` define a quién van dirigidos (`interno` = staff, `titular` = quien radicó la solicitud); el archivo vive en `uploads/documentos/` (bloqueada por `.htaccess`) y solo se sirve por `routes/tickets.php?action=descargar_documento` |
+| `medidas_ticket` | Checklist de medidas aplicadas a una solicitud. Ver «Medidas aplicadas» |
+| `permisos_vehiculo` | Permisos de cambio de información de vehículo. Ver «Permiso de cambio de vehículo» |
 | `llamados_atencion` | Llamados de atención emitidos a titulares por celador/convivencia/administrador; `activo = 0` marca los retirados (se conserva el historial con `retirado_por`/`retirado_en`) |
 | `noticias` | Comunicados publicados por el admin |
 | `logs_auditoria` | Historial de acciones (BIGINT id); soporta `datos_json` |
@@ -286,6 +293,51 @@ hacer clic. Ahora `seleccionarVehiculo()` alterna la clase `.sel` con `classList
 > clases Tailwind tipo `border-blue-500`. Construir esas clases dinámicamente obliga al CDN a generarlas
 > sobre la marcha, que es justo el problema documentado con los colores personalizados. Con variables no
 > depende de Tailwind en absoluto.
+
+---
+
+## Permiso de cambio de vehículo (v24)
+
+**El primer registro de vehículo es libre. A partir de ahí el formulario queda bloqueado** y cualquier
+cambio —placa, agregar otro o cambiar el tipo— necesita autorización del Administrador.
+
+El recorrido:
+
+1. En su perfil el titular pulsa **«Pedir permiso de cambio de información de vehículo»** y se abre una
+   ventana flotante donde adjunta **tarjeta de propiedad + SOAT**. Las dos son obligatorias.
+2. Eso crea una fila en `permisos_vehiculo` y **una solicitud para el Admin**, con la categoría
+   «Autorización de cambio de información de vehículo» (sembrada con `activo = 0` para que no aparezca en
+   el selector del titular: `getCategorias()` filtra por `activo = 1`).
+3. En el detalle, esa solicitud **no muestra el ciclo de estados, ni medidas, ni documentos, ni notas**:
+   solo las dos fotos, un campo de respuesta y los botones **Aprobado** / **Denegado** (`esPermisoVeh` en
+   el JS del panel suprime el resto).
+4. Al aprobar se genera un **código de un solo uso**, que llega al titular por **dos vías**: como respuesta
+   en la solicitud (la ve en «Mis Solicitudes») y por correo (`vehiculo_permiso`).
+5. El titular pega el código en **«Código de aprobación»** de su perfil → `desbloquear()` lo valida y deja
+   el id del permiso en `$_SESSION['_veh_permiso']`, que habilita el formulario.
+6. Al guardar, el permiso se marca `usado = 1` y **el formulario vuelve a bloquearse**.
+
+> El bloqueo **se revalida en el servidor** al guardar, no solo con el `<fieldset disabled>` de la vista:
+> un POST directo se saltaría el HTML. Sin permiso aprobado y sin usar, `perfil.php` rechaza el guardado.
+
+### La solicitud se cierra sin archivar, y se archiva sola a las 24 h
+
+Al resolver, `VehiculoController::resolver()` llama a **`TicketModel::cerrarSinArchivar()`**, no a
+`cambiarEstado()`. El motivo es concreto: `cambiarEstado()` con `tramitado` pone `status_archivado = 1`, y
+`getByUsuario()` filtra `status_archivado = 0` — la solicitud **desaparecía de «Mis Solicitudes» del titular
+justo cuando le llegaba el código**, que es donde tiene que leerlo.
+
+`TicketModel::archivarPermisosVehiculoVencidos()` la archiva **24 h después de `cerrado_en`**, no de la
+creación: contar desde la creación escondería una solicitud que el admin todavía no revisó. Una pendiente
+(sin `cerrado_en`) nunca se archiva por antigüedad. Corre en `cron/diario.php` y también al abrir las vistas
+de solicitudes del admin y del titular, que es solo un `UPDATE`.
+
+- **Las fotos son documentos personales**, así que van a `uploads/documentos/` (carpeta que el `.htaccess`
+  bloquea) y solo se sirven por `routes/vehiculos.php?action=ver_foto`, que deja pasar al admin y al propio
+  titular dueño del permiso.
+- Solo puede haber **una solicitud pendiente** por titular a la vez.
+- Código: `VehiculoController` + `PermisoVehiculoModel` + `routes/vehiculos.php`
+  (`pedir_permiso` · `desbloquear` · `resolver` · `ver_foto`).
 
 ---
 
@@ -498,8 +550,60 @@ contenido en `max-w-3xl`. La tabla quedó a todo el ancho.
 
 ---
 
+### Notas internas (v22)
+
+Sección de comentarios **privada del staff** en el detalle de la solicitud, visible y escribible solo por
+**administrador y convivencia** (más `ingeniero`, que opera como administrador).
+
+- Reutiliza `comentarios_ticket` con la bandera **`interno`**. Ojo: esa tabla **ya se usaba** para la
+  conversación con quien radicó la solicitud — ahí es donde escribe `responder()` y por eso cada mensaje le
+  manda correo. Las notas internas son lo contrario: no notifican a nadie.
+- `getComentariosPorTickets($ids, $incluirInternos = false)` **excluye las internas por defecto**. Es
+  deliberado: si una vista nueva olvida el parámetro, el fallo es no mostrarlas, nunca filtrarlas a quien no
+  debe. Solo `administrador/tickets.php` y `convivencia/tickets.php` pasan `true`.
+- Las escribe `routes/tickets.php?action=comentario_interno` → `TicketController::comentarioInterno()`,
+  que exige `['administrador','convivencia']` y además reusa `puedeVerDocumentos()`: si la solicitud no le
+  aparece en su listado, tampoco puede anotarla.
+- La línea de tiempo del panel se llamaba «Historial / Notas internas» aunque mostraba la conversación
+  pública; se renombró a **«Historial de la solicitud»** para que el nombre no choque con la sección nueva.
+
+### Medidas aplicadas (v23)
+
+Checklist en el detalle de la solicitud, **solo en la vista del Administrador**. Opciones actuales:
+Llamado de atención formal · Restricción de Zonas Comunes · Multa económica · Retiro de Parqueadero ·
+Proceso Legal / Autoridades / Policía / Juzgado.
+
+- El catálogo vive en **`habbit_medidas_solicitud()`** (`config/helpers.php`). **Agregar una opción es
+  editar ese arreglo y nada más**: `medidas_ticket.medida` es `VARCHAR`, no `ENUM`, justamente para que
+  ampliarlo no exija migración.
+- Una **fila por medida marcada**, con `marcado_por` y `creado_en`. `guardarMedidas()` solo inserta lo
+  nuevo y borra lo desmarcado, así que una medida que ya estaba **conserva su fecha y su autor** en vez de
+  recrearse en cada guardado: son sanciones y el rastro importa.
+- `TicketController::actualizarMedidas()` exige `Auth::requerir('administrador')` e **intersecta lo recibido
+  con el catálogo**, así que un valor inventado en el POST no entra. `medidas[]` es un arreglo, así que se
+  lee de `$_POST` (`filter_input` no maneja arreglos).
+- El `json_encode` del catálogo lleva `JSON_UNESCAPED_SLASHES`: sin eso, «Proceso Legal / Autoridades…»
+  salía con las barras escapadas como `\/` en el HTML.
+
+---
+
+### Filtro por torre y apartamento
+
+Las tres vistas de solicitudes filtran por la **unidad de quien radicó** la solicitud (lo que muestra la
+columna «Residente / Apto»), **no** por el «posible implicado».
+
+- `getPorDestino()` añade un `LEFT JOIN` a la unidad vigente del creador con alias `hpc` / `apc` / `torc`
+  (los alias `ap` / `tor` ya estaban tomados por el implicado) y expone `creador_torre` / `creador_apto`.
+- `aplicarFiltros()` acepta `torre_id` (sobre `apc.torre_id`) y `apartamento_id` (sobre `hpc.apartamento_id`).
+- El `<select>` de apartamentos se **reconstruye por JS** al cambiar de torre (`filtrarAptosSolicitudes()`),
+  igual que en llamados y en «posible implicado».
+- De paso, la columna «Residente / Apto» ahora **sí muestra el apartamento**: el encabezado lo prometía pero
+  la celda solo pintaba el nombre.
+
+---
+
 ### Acciones en `routes/tickets.php`
-`crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder` · `subir_documento` · `descargar_documento` · `eliminar_documento`
+`crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder` · `comentario_interno` · `actualizar_medidas` · `subir_documento` · `descargar_documento` · `eliminar_documento`
 
 ---
 
@@ -647,6 +751,7 @@ $mailer->enviar('destino@email.com', 'Asunto', $html);
 | Reserva cancelada a mano | Titular | `reserva_cancelacion` |
 | Reserva cancelada por no pagar en 24 h (cron) | Titular | `reserva_cancelacion` + la variable opcional `motivo` |
 | Llamado de atención emitido | Titular | `llamado_atencion` |
+| Cambio de vehículo aprobado o denegado | Titular | `vehiculo_permiso` (el aprobado lleva el código) |
 | Noticia publicada | Titulares con `notif_noticias = 1` | `noticia_circular` |
 | Recuperación de contraseña | Usuario solicitante | `recuperar_contrasena` |
 | Inicio de sesión de administrador / ingeniero (2FA) | El propio usuario | `codigo_2fa` |
@@ -661,7 +766,7 @@ Script standalone que se ejecuta vía cPanel cron o Windows Task Scheduler:
 ```
 Tareas: (1) `actualizarMora()` + `habbit_notif_mora()`, (2) `habbit_recordatorio_pago()` con días leídos de
 `parametros.dias_recordatorio_pago` (default 5), (3) `ReservaModel::cancelarVencidas()` y el aviso de las
-reservas que canceló (ver «Plazo de 24 h para pagar»).
+reservas que canceló (ver «Plazo de 24 h para pagar»), (4) `archivarPermisosVehiculoVencidos()`.
 
 Los recordatorios usan `notif_recordatorio_enviada = 1` para no reenviar el mismo día.
 
@@ -931,7 +1036,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v21**)
+- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v24**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - El celador **reutiliza** `administrador/parqueaderos.php` y `administrador/llamados.php` en modo reducido.
   En parqueaderos, `ParqueaderoController` ya exigía `administrador` en **todas** las escrituras, así que al
@@ -950,6 +1055,9 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - La sesión solo guarda: `usuario_id`, `usuario_rol`, `usuario_nombre`. Para el email hay que consultar la BD.
 - `include_once` solo se usa la **primera vez** que se incluye un partial. Si el mismo partial se incluye más de una vez en la misma ejecución, usar `include`.
 - `Auth::requerir()` acepta string o array: `Auth::requerir(['contador', 'administrador'])`
+- `Auth::requerir()` responde **403** (no redirige) cuando el rol no está en la lista. Si una pantalla
+  enlazada desde el sidebar da 403, casi siempre es que a esa lista le falta un rol: pasó con
+  `views/perfil.php`, que no incluía `convivencia` aunque el enlace le aparecía a todos.
 - **Nunca guardar un `.php` con BOM de UTF-8.** El BOM se emite como salida antes del `<!DOCTYPE`: el navegador se come solo el primero (el del archivo que entra primero), así que si la vista *y* `head.php` lo traen, el segundo queda como carácter real antes del doctype → el documento cae en **quirks mode** y el parser empuja el `<head>` entero dentro del `<body>`, con lo que el `<link rel="icon">` deja de contar y las medidas del layout cambian. Pasó con 27 archivos (vistas + `head.php` + `sidebar.php` + `index.php`): solo las páginas cuyo archivo no tenía BOM (llamados, chatbot, convivencia/tickets) mostraban el favicon y el menú con el tamaño correcto. Guardar siempre en «UTF-8 sin BOM»
 - `helpers.php` se incluye automáticamente desde `config.php`; no re-incluir manualmente
 - `actualizarMora()` sí puede ir en una vista nueva (es recalculo en BD). **`habbit_notif_mora($fm)` no**:
@@ -967,7 +1075,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 El proyecto de trabajo sigue siendo `C:\xampp\htdocs\Kabash Retail_1` (con git y credenciales locales).
 Aparte existe **`C:\xampp\htdocs\habbit`**, una copia lista para subir al hosting: los mismos archivos
 pero **sin** `.git/`, `.gitignore`, `.gitattributes` ni `chatbot/node_modules/` (esos 65 MB de Node legacy
-no se usan), y con las credenciales de producción ya puestas. Hoy son 2025 archivos y pesa 19 MB.
+no se usan), y con las credenciales de producción ya puestas. Hoy son 2030 archivos y pesa 19 MB.
 
 > Al tocar código en el proyecto principal, la copia **no** se actualiza sola. Hay que volver a copiarla
 > (excluyendo lo de arriba) y reaplicar el bloque de configuración de producción, o copiar solo los
@@ -1072,6 +1180,26 @@ falta sacar el cobro masivo de la petición web, configurar el cron y elegir pro
 - El panel de inicio del titular muestra también su **puesto de parqueadero** (`ParqueaderoModel::getAsignacionesPorUsuario()`): zona + número, con icono de carro o moto según `zonas_parqueadero.tipo`. Devuelve **lista** porque un titular con `tipo_vehiculo = 'ambos'` puede tener dos puestos. Solo cuentan las asignaciones vigentes (`asignaciones_parqueadero.fecha_fin IS NULL`), igual que `historial_propiedad`. Si tiene vehículo registrado pero ningún puesto, ve un aviso ámbar; si no tiene ni vehículo ni puesto, no se renderiza nada
 - Copia de despliegue en `C:\xampp\htdocs\habbit` con las credenciales de webdeluxe.co (ver «Configuración para Producción»)
 - Reservas de espacios comunes con cobro (v14): sin espacios por defecto, cada espacio tiene valor por hora, la reserva genera una factura y **solo se confirma al registrarse el pago**, con código de confirmación que el celador verifica en portería desde `views/celador/reservas.php`
+- **Permiso de cambio de información de vehículo (v24)**: el primer registro es libre; después el formulario
+  queda bloqueado y el titular debe pedir autorización adjuntando tarjeta de propiedad + SOAT. Le llega al
+  admin como solicitud con solo respuesta y los botones Aprobado/Denegado; al aprobar se emite un código de
+  un solo uso que el titular recibe por correo y en «Mis Solicitudes», lo pega en su perfil y desbloquea el
+  formulario. Ver «Permiso de cambio de vehículo»
+- **Dos estados en paralelo en casos escalados (v21)**: el Admin usa siempre su ciclo (En Revisión → En
+  Trámite → Tramitado) sobre `estado_admin`, y Convivencia conserva el suyo congelado en `estado`, además de
+  una columna «Estado designado por admin» que solo ella ve
+- **Notas internas en las solicitudes (v22)**: comentarios privados de administrador y convivencia, separados
+  de la conversación con quien radicó. La lectura excluye las internas **por defecto**
+- **Checklist de medidas (v23)**: llamado formal, restricción de zonas comunes, multa, retiro de parqueadero
+  y proceso legal. Solo en la vista del admin, con catálogo ampliable sin migración
+- **«Posible implicado» en los reportes del celador**: torre + apartamento opcionales, visibles en el panel
+  de detalle de administrador, contador y convivencia
+- **Filtro por torre y apartamento** en las tres vistas de solicitudes, por la unidad de quien radica; la
+  columna «Residente / Apto» ahora sí muestra el apartamento
+- **El detalle de la solicitud abre como ventana flotante** centrada (antes era un panel lateral de 440 px):
+  la tabla va a todo el ancho y se cierra con la X, Esc o clic fuera
+- **Vehículos múltiples del titular (v20)**: declara cuántos carros y motos tiene y registra una placa por
+  vehículo; la selección de tipo ya se marca al cambiar de opción
 - Plazo de pago de reservas (v19): una reserva sin pagar se cancela sola a las 24 h (o al llegar su hora de
   inicio, lo que ocurra primero), se elimina su factura para que el titular no quede debiéndola y el horario
   vuelve a quedar libre. El aviso al titular sale por el cron. Ver «Plazo de 24 h para pagar»
@@ -1090,12 +1218,12 @@ falta sacar el cobro masivo de la petición web, configurar el cron y elegir pro
 ### Pendientes
 - Pasarela de pagos en línea
 - **Proveedor de correo: decisión abierta entre Brevo y Mailgun** (ver «Proveedor de correo»)
-- **El cobro masivo todavía envía dentro del POST del administrador.** El bucle de
-  `FacturaController::generarFacturasMasivas()` (~líneas 470-528) manda un correo por residente dentro del
-  request, y hay un segundo bucle igual en el botón manual de «Notificar mora» (~líneas 566-574). Con 1000
-  apartamentos ese es el pico real y no termina antes del timeout. Es el mismo defecto que ya se corrigió en
-  `habbit_notif_mora()`, pero aquí no basta moverlo al cron: lo dispara el admin, así que necesita una cola
-  o el envío por lotes del proveedor que se elija
+- **El cobro masivo todavía envía dentro del POST del administrador.** Está en
+  **`FacturaController::crearCobro()`** (el `foreach ($residentes as $res)` de la línea ~499), que manda un
+  correo por residente dentro del request; hay un segundo bucle igual en **`notificarMora()`**
+  (`foreach ($usuarios as $u)`, línea ~595). Con 1000 apartamentos ese es el pico real y no termina antes
+  del timeout. Es el mismo defecto que ya se corrigió en `habbit_notif_mora()`, pero aquí no basta moverlo
+  al cron: lo dispara el admin, así que necesita una cola o el envío por lotes del proveedor que se elija
 - **Configurar el cron diario en cPanel.** Desde que los avisos de mora salieron de las vistas, `cron/diario.php`
   es el **único** camino por el que se envían mora y recordatorios: si no queda programado, no sale ninguno.
   Es el paso 5 del checklist de despliegue y sigue sin hacerse

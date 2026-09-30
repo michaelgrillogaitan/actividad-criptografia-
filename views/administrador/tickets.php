@@ -17,15 +17,23 @@ $filtros = [
     'estado'       => filter_input(INPUT_GET, 'estado',       FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'prioridad'    => filter_input(INPUT_GET, 'prioridad',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'categoria_id' => filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
+    'torre_id'       => filter_input(INPUT_GET, 'torre_id', FILTER_SANITIZE_NUMBER_INT)       ?? '',
+    'apartamento_id' => filter_input(INPUT_GET, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT) ?? '',
     'rol_creador'  => $tabActual,
     'archivados'   => $verArchivadas ? 1 : 0,
 ];
 
 $categorias          = $tm->getCategorias($tabActual);
+// Selectores del filtro por unidad de quien radica la solicitud
+$torresFiltro = $tm->getTorres();
+$aptosFiltro  = $tm->getApartamentosConTorre();
 $categoriasResidente = $tm->getCategorias('titular');
 $categoriasCelador   = $tm->getCategorias('celador');
 
 // Stats — unfiltered (only by role)
+// Las autorizaciones de vehículo resueltas hace más de 24 h se archivan solas.
+$tm->archivarPermisosVehiculoVencidos();
+
 $statsBase = $tm->getParaAdministrador(['rol_creador' => $tabActual]);
 
 // Filtered tickets + date filter in PHP
@@ -35,8 +43,15 @@ $tickets = array_values(array_filter(
     fn($t) => substr($t['creado_en'], 0, 10) >= $fechaDesde
            && substr($t['creado_en'], 0, 10) <= $fechaHasta
 ));
-$comentariosMap  = $tm->getComentariosPorTickets(array_column($tickets, 'id'));
+// Solo administrador y convivencia piden las notas internas (segundo parámetro).
+$comentariosMap  = $tm->getComentariosPorTickets(array_column($tickets, 'id'), true);
 $documentosMap   = $tm->getDocumentosPorTickets(array_column($tickets, 'id'));
+$medidasMap      = $tm->getMedidasPorTickets(array_column($tickets, 'id'));
+// Las autorizaciones de cambio de vehículo se resuelven con Aprobado/Denegado,
+// no con el ciclo de estados normal (ver «Permiso de cambio de vehículo»).
+require_once __DIR__ . '/../../models/PermisoVehiculoModel.php';
+$permisoVehModel = new PermisoVehiculoModel();
+$catPermisoVeh   = $tm->getIdCategoriaPermisoVehiculo();
 
 $csrfToken = Auth::generarCsrf();
 
@@ -162,6 +177,26 @@ $pageTitle = 'Solicitudes – Habbit';
                     <?php endforeach; ?>
                 </select>
             </div>
+            <!-- Torre / Apartamento de quien radicó la solicitud -->
+            <div>
+                <label for="tktTorre" class="block text-xs text-slate-500 mb-1">Torre</label>
+                <select id="tktTorre" name="torre_id" onchange="filtrarAptosSolicitudes()"
+                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <option value="">Todas</option>
+                    <?php foreach ($torresFiltro as $tf): ?>
+                    <option value="<?= (int) $tf['id'] ?>" <?= (int) $filtros['torre_id'] === (int) $tf['id'] ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($tf['nombre']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label for="tktApto" class="block text-xs text-slate-500 mb-1">Apartamento</label>
+                <select id="tktApto" name="apartamento_id"
+                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <option value="">Todos</option>
+                </select>
+            </div>
             <!-- Archivadas -->
             <div>
                 <span class="block text-xs text-slate-500 mb-1">Archivo</span>
@@ -253,11 +288,20 @@ $pageTitle = 'Solicitudes – Habbit';
                                     $t['destino_rol'] === 'contador'    => 'Contaduría',
                                     default => ($t['asignado_nombre'] ?? '') ?: 'Administración',
                                 };
+                                $comsTicket = $comentariosMap[$t['id']] ?? [];
+                                // La línea de tiempo solo lleva la conversación con el solicitante;
+                                // las notas internas se muestran aparte y nunca salen del staff.
                                 $coms = array_map(fn($c) => [
                                     'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
                                     'comentario' => $c['comentario'],
                                     'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
-                                ], $comentariosMap[$t['id']] ?? []);
+                                ], array_values(array_filter($comsTicket, fn($c) => (int) $c['interno'] === 0)));
+                                $notas = array_map(fn($c) => [
+                                    'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
+                                    'rol'        => ucfirst($c['autor_rol']),
+                                    'comentario' => $c['comentario'],
+                                    'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
+                                ], array_values(array_filter($comsTicket, fn($c) => (int) $c['interno'] === 1)));
                                 // Comprobantes del proceso: el admin ve y gestiona los de todas sus solicitudes
                                 $docs = array_map(fn($d) => [
                                     'id'     => (int) $d['id'],
@@ -288,6 +332,12 @@ $pageTitle = 'Solicitudes – Habbit';
                                     'soloLectura' => $soloLectura,
                                     'destinoRol'  => $t['destino_rol'],
                                     'comentarios' => $coms,
+                                    'notas'         => $notas,
+                                    'medidas'     => $medidasMap[$t['id']] ?? [],
+                                    // Datos del permiso de vehículo, solo si la solicitud es de ese tipo.
+                                    'permisoVeh'  => ((int) $t['categoria_id'] === (int) $catPermisoVeh)
+                                                   ? ($permisoVehModel->getPorTicket((int) $t['id']) ?: ['estado' => 'pendiente'])
+                                                   : null,
                                     'documentos'  => $docs,
                                     'archivada'   => !empty($t['status_archivado']),
                                 ];
@@ -311,6 +361,11 @@ $pageTitle = 'Solicitudes – Habbit';
                                 </td>
                                 <td class="px-4 py-3 text-slate-600 text-sm">
                                     <?= htmlspecialchars($t['creador_nombre'] . ' ' . $t['creador_apellido']) ?>
+                                    <?php if (!empty($t['creador_apto'])): ?>
+                                    <span class="block text-[11px] text-slate-400">
+                                        <?= htmlspecialchars(($t['creador_torre'] ?? '') . ' · Apto ' . $t['creador_apto']) ?>
+                                    </span>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     <span class="<?= $prioBadge ?> text-xs font-semibold px-2.5 py-1 rounded-full">
@@ -528,6 +583,7 @@ function abrirDetalle(t, rowEl) {
         array_map(fn($v) => habbit_catalogo_estados_ticket()[$v]['label'], habbit_estados_administrador())
     ), JSON_UNESCAPED_UNICODE) ?>;
     // Etiqueta de cualquier estado, incluidos los antiguos (Abierto / En proceso / Cerrado)
+    const MEDIDAS = <?= json_encode(habbit_medidas_solicitud(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
     const ESTADOS_CATALOGO     = <?= json_encode(array_map(
         fn($i) => $i['label'], habbit_catalogo_estados_ticket()
     ), JSON_UNESCAPED_UNICODE) ?>;
@@ -612,6 +668,130 @@ function abrirDetalle(t, rowEl) {
             ${docsLista}
             ${docsForm}
         </div>`;
+
+    // ── Notas internas: conversación privada entre Administración y Convivencia.
+    // No se le notifican a quien radicó la solicitud (a diferencia de las respuestas).
+    const notasLista = t.notas.length
+        ? t.notas.map(n => `
+            <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 mb-2">
+                <p class="text-[11px] text-slate-500">
+                    ${n.fecha}
+                    <span class="font-semibold text-slate-600 ml-0.5">${n.nombre}</span>
+                    <span class="text-[10px] text-slate-400 ml-1">· ${n.rol}</span>
+                </p>
+                <p class="text-xs text-slate-700 mt-0.5 whitespace-pre-line">${n.comentario}</p>
+            </div>`).join('')
+        : '<p class="text-xs text-slate-400 italic mb-2">Aún no hay notas internas.</p>';
+
+    const notasHtml = `
+        <div class="border-t border-slate-100 pt-4">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                Notas internas
+            </p>
+            <p class="text-[10px] text-slate-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-user-lock text-[9px]"></i>
+                Solo las ven Administración y Convivencia. No se le avisa a quien radicó la solicitud.
+            </p>
+            ${notasLista}
+            <form method="POST" action="${BASE_URL}routes/tickets.php" class="mt-2">
+                <input type="hidden" name="action"    value="comentario_interno">
+                <input type="hidden" name="ticket_id" value="${t.id}">
+                <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+                <textarea name="comentario" rows="2" required placeholder="Escribe una nota interna sobre el caso…"
+                          class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40"></textarea>
+                <button type="submit"
+                        class="mt-1.5 w-full py-2 rounded-xl bg-slate-700 hover:bg-dark text-white text-xs font-semibold transition">
+                    <i class="fa-solid fa-user-lock mr-1"></i> Guardar nota interna
+                </button>
+            </form>
+        </div>`;
+
+    // ── Medidas aplicadas: checklist exclusivo del Administrador.
+    // Se envía la lista completa de lo marcado; lo que no viaje queda desmarcado.
+    const medidasHtml = `
+        <div class="border-t border-slate-100 pt-4">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                Medidas aplicadas
+            </p>
+            <p class="text-[10px] text-slate-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-gavel text-[9px]"></i>
+                Marca las que se hayan tomado sobre esta solicitud.
+            </p>
+            <form method="POST" action="${BASE_URL}routes/tickets.php">
+                <input type="hidden" name="action"    value="actualizar_medidas">
+                <input type="hidden" name="ticket_id" value="${t.id}">
+                <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+                <div class="space-y-1.5">
+                    ${Object.keys(MEDIDAS).map(k => `
+                    <label class="flex items-start gap-2 px-3 py-2 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+                        <input type="checkbox" name="medidas[]" value="${k}"
+                               ${t.medidas.includes(k) ? 'checked' : ''}
+                               class="mt-0.5 accent-primary">
+                        <span class="text-xs text-slate-700 leading-snug">${MEDIDAS[k]}</span>
+                    </label>`).join('')}
+                </div>
+                <button type="submit"
+                        class="mt-2 w-full py-2 rounded-xl bg-primary hover:bg-blue-500 text-white text-xs font-semibold transition">
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar medidas
+                </button>
+            </form>
+        </div>`;
+
+    const esPermisoVeh = !!t.permisoVeh;
+    // ── Autorización de cambio de vehículo: esta solicitud no usa el ciclo de
+    // estados ni las medidas. Solo respuesta y los botones Aprobado / Denegado.
+    const permisoVehHtml = !t.permisoVeh ? '' : (
+        t.permisoVeh.estado !== 'pendiente' ? `
+        <div class="border-t border-slate-100 pt-4">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                Autorización de cambio de vehículo
+            </p>
+            <div class="rounded-xl px-3 py-2 ${t.permisoVeh.estado === 'aprobado' ? 'bg-emerald-50 border border-emerald-200' : 'bg-red-50 border border-red-200'}">
+                <p class="text-xs font-semibold ${t.permisoVeh.estado === 'aprobado' ? 'text-emerald-800' : 'text-red-800'}">
+                    ${t.permisoVeh.estado === 'aprobado' ? 'Aprobada' : 'Denegada'}
+                </p>
+                ${t.permisoVeh.respuesta ? `<p class="text-xs text-slate-600 mt-1 whitespace-pre-line">${t.permisoVeh.respuesta}</p>` : ''}
+                ${t.permisoVeh.estado === 'aprobado' && t.permisoVeh.codigo
+                    ? `<p class="text-[11px] text-slate-500 mt-1">Código emitido: <span class="font-mono font-bold tracking-widest">${t.permisoVeh.codigo}</span>${Number(t.permisoVeh.usado) ? ' · ya utilizado' : ' · sin usar'}</p>`
+                    : ''}
+            </div>
+        </div>` : `
+        <div class="border-t border-slate-100 pt-4">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                Autorización de cambio de vehículo
+            </p>
+            <div class="flex gap-2 mb-3">
+                <a href="${BASE_URL}routes/vehiculos.php?action=ver_foto&permiso_id=${t.permisoVeh.id}&foto=tarjeta"
+                   target="_blank"
+                   class="flex-1 text-center text-xs border border-slate-200 rounded-xl px-3 py-2 hover:bg-slate-50 transition">
+                    <i class="fa-solid fa-id-card mr-1"></i> Tarjeta de propiedad
+                </a>
+                <a href="${BASE_URL}routes/vehiculos.php?action=ver_foto&permiso_id=${t.permisoVeh.id}&foto=soat"
+                   target="_blank"
+                   class="flex-1 text-center text-xs border border-slate-200 rounded-xl px-3 py-2 hover:bg-slate-50 transition">
+                    <i class="fa-solid fa-file-shield mr-1"></i> SOAT
+                </a>
+            </div>
+            <form method="POST" action="${BASE_URL}routes/vehiculos.php">
+                <input type="hidden" name="action"    value="resolver">
+                <input type="hidden" name="ticket_id" value="${t.id}">
+                <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+                <textarea name="respuesta" rows="3" placeholder="Respuesta para el titular…"
+                          class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40"></textarea>
+                <div class="flex gap-2 mt-2">
+                    <button type="submit" name="decision" value="aprobado"
+                            onclick="return confirm('¿Aprobar el cambio? Se generará un código y se le enviará al titular.')"
+                            class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition">
+                        <i class="fa-solid fa-check mr-1"></i> Aprobado
+                    </button>
+                    <button type="submit" name="decision" value="denegado"
+                            onclick="return confirm('¿Denegar el cambio?')"
+                            class="flex-1 py-2 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition">
+                        <i class="fa-solid fa-xmark mr-1"></i> Denegado
+                    </button>
+                </div>
+            </form>
+        </div>`);
 
     const histItems = [
         ...t.comentarios.map(c => `
@@ -704,7 +884,10 @@ function abrirDetalle(t, rowEl) {
             ${evidHtml}
         </div>
 
-        ${docsHtml}
+        ${permisoVehHtml}
+        ${esPermisoVeh ? '' : docsHtml}
+        ${esPermisoVeh ? '' : notasHtml}
+        ${esPermisoVeh ? '' : medidasHtml}
 
         <!-- Respuesta -->
         <div>
@@ -722,7 +905,7 @@ function abrirDetalle(t, rowEl) {
                 </button>
             </form>
 
-            ${t.soloLectura ? `
+            ${esPermisoVeh ? '' : (t.soloLectura ? `
             <p class="mt-2 flex items-center gap-2 text-xs text-slate-400 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">
                 <i class="fa-solid fa-eye text-xs"></i>
                 Caso de Convivencia — solo puedes leer y comentar. El estado lo gestiona Convivencia.
@@ -745,12 +928,12 @@ function abrirDetalle(t, rowEl) {
                 Estado actual: <span class="font-semibold text-slate-500">${ESTADOS_CATALOGO[estadoActual] ?? estadoActual}</span>
                 ${esEscalado ? ` · Convivencia lo dejó en <span class="font-semibold text-slate-500">${ESTADOS_CATALOGO[t.estado] ?? t.estado}</span>` : ''}
                 ${t.archivada ? ' · la solicitud está archivada' : ''}
-            </p>`}
+            </p>`)}
         </div>
 
         <!-- Historial -->
         <div class="border-t border-slate-100 pt-4">
-            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-3">Historial / Notas internas</p>
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-3">Historial de la solicitud</p>
             <div class="space-y-3">${histItems}</div>
         </div>
     </div>`;
@@ -761,6 +944,37 @@ document.addEventListener('DOMContentLoaded', () => {
     allRows = Array.from(document.querySelectorAll('.ticket-row'));
     renderPage(1);
 });
+// ── Filtro de unidad: el selector de apartamentos se reconstruye según la torre.
+// Se reconstruye en vez de ocultar <option> con CSS, que varios navegadores ignoran.
+const APTOS_FILTRO   = <?= json_encode($aptosFiltro, JSON_UNESCAPED_UNICODE) ?>;
+const APTO_FILTRO_SEL = '<?= (int) $filtros['apartamento_id'] ?: '' ?>';
+
+function filtrarAptosSolicitudes() {
+    const selTorre = document.getElementById('tktTorre');
+    const selApto  = document.getElementById('tktApto');
+    if (!selTorre || !selApto) return;
+
+    const torreId = selTorre.value;
+    const previo  = selApto.value || APTO_FILTRO_SEL;
+
+    selApto.innerHTML = '';
+    const todos = document.createElement('option');
+    todos.value = '';
+    todos.textContent = 'Todos';
+    selApto.appendChild(todos);
+
+    APTOS_FILTRO
+        .filter(a => !torreId || String(a.torre_id) === torreId)
+        .forEach(a => {
+            const o = document.createElement('option');
+            o.value = a.id;
+            o.textContent = a.torre + ' - ' + a.numero;
+            selApto.appendChild(o);
+        });
+
+    if (previo && selApto.querySelector('option[value="' + previo + '"]')) selApto.value = previo;
+}
+document.addEventListener('DOMContentLoaded', filtrarAptosSolicitudes);
 </script>
 
 </div></body></html>

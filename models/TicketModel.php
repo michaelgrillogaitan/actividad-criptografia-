@@ -49,6 +49,16 @@ class TicketModel extends BaseModel {
         return (int) $this->db->lastInsertId();
     }
 
+    // Categoría sembrada por la migración v24. Va con activo = 0 para no salir en
+    // el selector del titular, así que se busca por nombre y sin filtrar por activo.
+    public function getIdCategoriaPermisoVehiculo(): int
+    {
+        return (int) $this->query(
+            "SELECT id FROM categorias_ticket
+             WHERE nombre = 'Autorización de cambio de información de vehículo' LIMIT 1"
+        )->fetchColumn();
+    }
+
     public function getCategoriaPorId(int $id): array|false {
         return $this->query(
             "SELECT * FROM categorias_ticket WHERE id = ? AND activo = 1",
@@ -96,6 +106,16 @@ class TicketModel extends BaseModel {
             $where[]  = "t.categoria_id = ?";
             $params[] = (int) $filtros['categoria_id'];
         }
+        // Torre / apartamento DE QUIEN RADICA la solicitud (no del «posible implicado»),
+        // que es lo que muestra la columna «Residente / Apto» del listado.
+        if (!empty($filtros['torre_id'])) {
+            $where[]  = "apc.torre_id = ?";
+            $params[] = (int) $filtros['torre_id'];
+        }
+        if (!empty($filtros['apartamento_id'])) {
+            $where[]  = "hpc.apartamento_id = ?";
+            $params[] = (int) $filtros['apartamento_id'];
+        }
     }
 
     private function getPorDestino(string $destinoWhere, array $filtros = []): array {
@@ -111,7 +131,8 @@ class TicketModel extends BaseModel {
         $sql = "SELECT t.*, ct.nombre AS categoria, r.nombre AS creador_rol,
                        u.nombre AS creador_nombre, u.apellido AS creador_apellido,
                        a2.nombre AS asignado_nombre,
-                       ap.numero AS implicado_apto, tor.nombre AS implicado_torre
+                       ap.numero AS implicado_apto, tor.nombre AS implicado_torre,
+                       apc.numero AS creador_apto, torc.nombre AS creador_torre, apc.torre_id AS creador_torre_id
                 FROM tickets t
                 JOIN categorias_ticket ct ON ct.id = t.categoria_id
                 JOIN usuarios u  ON u.id  = t.creado_por
@@ -119,6 +140,10 @@ class TicketModel extends BaseModel {
                 LEFT JOIN usuarios a2 ON a2.id = t.asignado_a
                 LEFT JOIN apartamentos ap ON ap.id = t.apartamento_id
                 LEFT JOIN torres tor      ON tor.id = ap.torre_id
+                -- Unidad vigente de quien radicó la solicitud (para la columna y el filtro)
+                LEFT JOIN historial_propiedad hpc ON hpc.usuario_id = t.creado_por AND hpc.fecha_fin IS NULL
+                LEFT JOIN apartamentos apc ON apc.id = hpc.apartamento_id
+                LEFT JOIN torres torc      ON torc.id = apc.torre_id
                 WHERE " . implode(' AND ', $where) . "
                 ORDER BY t.prioridad DESC, t.creado_en DESC";
         return $this->query($sql, $params)->fetchAll();
@@ -154,6 +179,43 @@ class TicketModel extends BaseModel {
      * Escribe `estado_admin`, NO `estado`: Convivencia conserva el suyo.
      * 'tramitado' cierra y archiva la solicitud igual que en el flujo normal.
      */
+    /**
+     * Archiva las autorizaciones de cambio de vehículo resueltas hace más de 24 h.
+     *
+     * Se cuentan desde `cerrado_en` (cuando el admin decidió), no desde la creación:
+     * archivar una que sigue pendiente la escondería antes de que el admin la revise.
+     * Esas 24 h son la ventana que tiene el titular para leer la respuesta y el código.
+     */
+    public function archivarPermisosVehiculoVencidos(): int {
+        $cat = $this->getIdCategoriaPermisoVehiculo();
+        if (!$cat) return 0;
+        $stmt = $this->query(
+            "UPDATE tickets
+             SET status_archivado = 1
+             WHERE categoria_id = ?
+               AND status_archivado = 0
+               AND cerrado_en IS NOT NULL
+               AND cerrado_en < NOW() - INTERVAL 24 HOUR",
+            [$cat]
+        );
+        return $stmt->rowCount();
+    }
+
+    /**
+     * Cierra una solicitud **dejándola visible** en los listados.
+     *
+     * `cambiarEstado()` con 'tramitado' además la archiva, y `getByUsuario()` filtra
+     * `status_archivado = 0`: la solicitud desaparecería de «Mis Solicitudes» del
+     * titular justo cuando tiene que leer ahí la respuesta del admin. Aquí se fija el
+     * estado y `cerrado_en` sin tocar la bandera de archivado.
+     */
+    public function cerrarSinArchivar(int $ticketId, string $estado, int $adminId): void {
+        $this->query(
+            "UPDATE tickets SET estado = ?, asignado_a = ?, cerrado_en = NOW() WHERE id = ?",
+            [$estado, $adminId, $ticketId]
+        );
+    }
+
     public function cambiarEstadoAdmin(int $ticketId, string $estado, int $adminId): void {
         $cerradoEn = habbit_estado_ticket_es_final($estado) ? 'NOW()' : 'NULL';
         $archivado = habbit_estado_ticket_archiva($estado) ? 1 : 0;
@@ -245,21 +307,83 @@ class TicketModel extends BaseModel {
         return $this->query("SELECT * FROM categorias_ticket WHERE activo = 1 ORDER BY nombre")->fetchAll();
     }
 
-    public function agregarComentario(int $ticketId, int $usuarioId, string $comentario): void {
+    // Medidas marcadas por solicitud, como mapa ticket_id => [claves de medida].
+    public function getMedidasPorTickets(array $ticketIds): array {
+        if (empty($ticketIds) || !$this->tablaExiste('medidas_ticket')) return [];
+        $ph   = implode(',', array_fill(0, count($ticketIds), '?'));
+        $rows = $this->query(
+            "SELECT ticket_id, medida FROM medidas_ticket WHERE ticket_id IN ($ph)",
+            $ticketIds
+        )->fetchAll();
+        $map = [];
+        foreach ($rows as $r) { $map[$r['ticket_id']][] = $r['medida']; }
+        return $map;
+    }
+
+    /**
+     * Reemplaza las medidas marcadas de una solicitud por la lista recibida.
+     * Solo inserta/borra lo que cambió, para no perder `creado_en` ni `marcado_por`
+     * de las que ya estaban: son sanciones y el rastro importa.
+     */
+    public function guardarMedidas(int $ticketId, array $medidas, int $usuarioId): void {
+        if (!$this->tablaExiste('medidas_ticket')) return;
+
+        $actuales = array_column(
+            $this->query("SELECT medida FROM medidas_ticket WHERE ticket_id = ?", [$ticketId])->fetchAll(),
+            'medida'
+        );
+        $agregar = array_diff($medidas, $actuales);
+        $quitar  = array_diff($actuales, $medidas);
+
+        $propia = !$this->db->inTransaction();
+        if ($propia) $this->db->beginTransaction();
+        try {
+            foreach ($agregar as $m) {
+                $this->query(
+                    "INSERT INTO medidas_ticket (ticket_id, medida, marcado_por) VALUES (?, ?, ?)",
+                    [$ticketId, $m, $usuarioId]
+                );
+            }
+            if ($quitar) {
+                $ph = implode(',', array_fill(0, count($quitar), '?'));
+                $this->query(
+                    "DELETE FROM medidas_ticket WHERE ticket_id = ? AND medida IN ($ph)",
+                    array_merge([$ticketId], array_values($quitar))
+                );
+            }
+            if ($propia) $this->db->commit();
+        } catch (\Throwable $e) {
+            if ($propia) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    // $interno = true → nota que solo ven administrador y convivencia (no avisa al titular).
+    public function agregarComentario(int $ticketId, int $usuarioId, string $comentario, bool $interno = false): void {
         $this->query(
-            "INSERT INTO comentarios_ticket (ticket_id, usuario_id, comentario) VALUES (?, ?, ?)",
-            [$ticketId, $usuarioId, trim($comentario)]
+            "INSERT INTO comentarios_ticket (ticket_id, usuario_id, comentario, interno) VALUES (?, ?, ?, ?)",
+            [$ticketId, $usuarioId, trim($comentario), $interno ? 1 : 0]
         );
     }
 
-    public function getComentariosPorTickets(array $ticketIds): array {
+    /**
+     * Comentarios de una lista de solicitudes.
+     *
+     * Por defecto **excluye las notas internas**: así, si alguna vista nueva olvida
+     * filtrarlas, el fallo es no mostrarlas, nunca filtrarlas a quien no debe.
+     * Solo administrador y convivencia deben pasar $incluirInternos = true.
+     */
+    public function getComentariosPorTickets(array $ticketIds, bool $incluirInternos = false): array {
         if (empty($ticketIds)) return [];
         $placeholders = implode(',', array_fill(0, count($ticketIds), '?'));
+        $filtro = $incluirInternos ? '' : ' AND c.interno = 0';
         $rows = $this->query(
-            "SELECT c.ticket_id, c.comentario, c.creado_en, u.nombre, u.apellido
+            "SELECT c.ticket_id, c.comentario, c.creado_en, c.interno,
+                    u.nombre, u.apellido, r.nombre AS autor_rol
              FROM comentarios_ticket c
              JOIN usuarios u ON u.id = c.usuario_id
-             WHERE c.ticket_id IN ($placeholders)
+             JOIN roles r    ON r.id = u.rol_id
+             WHERE c.ticket_id IN ($placeholders)$filtro
              ORDER BY c.creado_en ASC",
             $ticketIds
         )->fetchAll();

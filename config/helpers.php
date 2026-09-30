@@ -82,6 +82,22 @@ function habbit_estado_ticket_archiva(string $estado): bool
 }
 
 /**
+ * Catálogo de medidas que el Administrador puede marcar sobre una solicitud.
+ * Agregar una opción aquí es suficiente: `medidas_ticket.medida` es VARCHAR y la
+ * validación del controlador se hace contra las claves de este arreglo.
+ */
+function habbit_medidas_solicitud(): array
+{
+    return [
+        'llamado_atencion_formal'   => 'Llamado de atención formal',
+        'restriccion_zonas_comunes' => 'Restricción de Zonas Comunes',
+        'multa_economica'           => 'Multa económica',
+        'retiro_parqueadero'        => 'Retiro de Parqueadero',
+        'proceso_legal'             => 'Proceso Legal / Autoridades / Policía / Juzgado',
+    ];
+}
+
+/**
  * Nombre del conjunto. Lo edita el administrador y se guarda en
  * parametros.valor_texto bajo la clave 'nombre_conjunto' (migración v18).
  *

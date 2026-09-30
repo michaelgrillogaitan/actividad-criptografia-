@@ -85,3 +85,10 @@ try {
     error_log('[Reserva vencida] ' . $e->getMessage());
 }
 echo '[' . date('Y-m-d H:i:s') . "] Avisos de reserva vencida enviados: {$avisos}.\n";
+
+// ── 4. Autorizaciones de cambio de vehículo ───────────────────────────────────
+// Se archivan 24 h después de que el admin las resolvió; también corre al abrir
+// las vistas de solicitudes, aquí por si nadie las abrió.
+require_once $root . '/models/TicketModel.php';
+$archivadasVeh = (new TicketModel())->archivarPermisosVehiculoVencidos();
+echo '[' . date('Y-m-d H:i:s') . "] Autorizaciones de vehículo archivadas: {$archivadasVeh}.\n";

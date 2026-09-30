@@ -16,10 +16,15 @@ $filtros = [
     'estado'       => filter_input(INPUT_GET, 'estado',       FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'prioridad'    => filter_input(INPUT_GET, 'prioridad',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'categoria_id' => filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
+    'torre_id'       => filter_input(INPUT_GET, 'torre_id', FILTER_SANITIZE_NUMBER_INT)       ?? '',
+    'apartamento_id' => filter_input(INPUT_GET, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT) ?? '',
     'archivados'   => $verArchivadas ? 1 : 0,
 ];
 
 $categorias = $tm->getCategorias();
+// Selectores del filtro por unidad de quien radica la solicitud
+$torresFiltro = $tm->getTorres();
+$aptosFiltro  = $tm->getApartamentosConTorre();
 
 // Stats — sin filtro de fecha
 $statsBase = $tm->getParaConvivencia([]);
@@ -31,7 +36,8 @@ $tickets = array_values(array_filter(
     fn($t) => substr($t['creado_en'], 0, 10) >= $fechaDesde
            && substr($t['creado_en'], 0, 10) <= $fechaHasta
 ));
-$comentariosMap = $tm->getComentariosPorTickets(array_column($tickets, 'id'));
+// Solo administrador y convivencia piden las notas internas (segundo parámetro).
+$comentariosMap = $tm->getComentariosPorTickets(array_column($tickets, 'id'), true);
 $documentosMap  = $tm->getDocumentosPorTickets(array_column($tickets, 'id'));
 
 $csrfToken = Auth::generarCsrf();
@@ -144,6 +150,26 @@ $pageTitle = 'Solicitudes – Convivencia';
                     <?php endforeach; ?>
                 </select>
             </div>
+            <!-- Torre / Apartamento de quien radicó la solicitud -->
+            <div>
+                <label for="cvkTorre" class="block text-xs text-slate-500 mb-1">Torre</label>
+                <select id="cvkTorre" name="torre_id" onchange="filtrarAptosSolicitudes()"
+                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <option value="">Todas</option>
+                    <?php foreach ($torresFiltro as $tf): ?>
+                    <option value="<?= (int) $tf['id'] ?>" <?= (int) $filtros['torre_id'] === (int) $tf['id'] ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($tf['nombre']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label for="cvkApto" class="block text-xs text-slate-500 mb-1">Apartamento</label>
+                <select id="cvkApto" name="apartamento_id"
+                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <option value="">Todos</option>
+                </select>
+            </div>
             <!-- Archivadas -->
             <div>
                 <span class="block text-xs text-slate-500 mb-1">Archivo</span>
@@ -223,11 +249,20 @@ $pageTitle = 'Solicitudes – Convivencia';
                                 $estadoInfo  = habbit_catalogo_estados_ticket()[$t['estado']] ?? ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'label' => ucfirst($t['estado'])];
                                 $estadoBadge = $estadoInfo['bg'] . ' ' . $estadoInfo['text'];
                                 $estadoLabel = $estadoInfo['label'];
+                                $comsTicket = $comentariosMap[$t['id']] ?? [];
+                                // La línea de tiempo solo lleva la conversación con el solicitante;
+                                // las notas internas se muestran aparte y nunca salen del staff.
                                 $coms = array_map(fn($c) => [
                                     'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
                                     'comentario' => $c['comentario'],
                                     'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
-                                ], $comentariosMap[$t['id']] ?? []);
+                                ], array_values(array_filter($comsTicket, fn($c) => (int) $c['interno'] === 0)));
+                                $notas = array_map(fn($c) => [
+                                    'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
+                                    'rol'        => ucfirst($c['autor_rol']),
+                                    'comentario' => $c['comentario'],
+                                    'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
+                                ], array_values(array_filter($comsTicket, fn($c) => (int) $c['interno'] === 1)));
                                 // Un caso ya escalado queda en solo lectura: ni adjuntar ni eliminar
                                 $puedeAdjuntar = empty($t['escalado_admin']);
                                 $docs = array_map(fn($d) => [
@@ -254,6 +289,7 @@ $pageTitle = 'Solicitudes – Convivencia';
                                     'creado_en'     => $t['creado_en'],
                                     'escaladoAdmin' => !empty($t['escalado_admin']),
                                     'comentarios'   => $coms,
+                                    'notas'           => $notas,
                                     'documentos'    => $docs,
                                     'puedeAdjuntar' => $puedeAdjuntar,
                                 ];
@@ -277,6 +313,11 @@ $pageTitle = 'Solicitudes – Convivencia';
                                 </td>
                                 <td class="px-4 py-3 text-slate-600 text-sm">
                                     <?= htmlspecialchars($t['creador_nombre'] . ' ' . $t['creador_apellido']) ?>
+                                    <?php if (!empty($t['creador_apto'])): ?>
+                                    <span class="block text-[11px] text-slate-400">
+                                        <?= htmlspecialchars(($t['creador_torre'] ?? '') . ' · Apto ' . $t['creador_apto']) ?>
+                                    </span>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     <span class="<?= $prioBadge ?> text-xs font-semibold px-2.5 py-1 rounded-full">
@@ -507,6 +548,43 @@ function abrirDetalle(t, rowEl) {
             ${docsForm}
         </div>`;
 
+    // ── Notas internas: conversación privada entre Administración y Convivencia.
+    // No se le notifican a quien radicó la solicitud (a diferencia de las respuestas).
+    const notasLista = t.notas.length
+        ? t.notas.map(n => `
+            <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 mb-2">
+                <p class="text-[11px] text-slate-500">
+                    ${n.fecha}
+                    <span class="font-semibold text-slate-600 ml-0.5">${n.nombre}</span>
+                    <span class="text-[10px] text-slate-400 ml-1">· ${n.rol}</span>
+                </p>
+                <p class="text-xs text-slate-700 mt-0.5 whitespace-pre-line">${n.comentario}</p>
+            </div>`).join('')
+        : '<p class="text-xs text-slate-400 italic mb-2">Aún no hay notas internas.</p>';
+
+    const notasHtml = `
+        <div class="border-t border-slate-100 pt-4">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                Notas internas
+            </p>
+            <p class="text-[10px] text-slate-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-user-lock text-[9px]"></i>
+                Solo las ven Administración y Convivencia. No se le avisa a quien radicó la solicitud.
+            </p>
+            ${notasLista}
+            <form method="POST" action="${BASE_URL}routes/tickets.php" class="mt-2">
+                <input type="hidden" name="action"    value="comentario_interno">
+                <input type="hidden" name="ticket_id" value="${t.id}">
+                <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+                <textarea name="comentario" rows="2" required placeholder="Escribe una nota interna sobre el caso…"
+                          class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40"></textarea>
+                <button type="submit"
+                        class="mt-1.5 w-full py-2 rounded-xl bg-slate-700 hover:bg-dark text-white text-xs font-semibold transition">
+                    <i class="fa-solid fa-user-lock mr-1"></i> Guardar nota interna
+                </button>
+            </form>
+        </div>`;
+
     const histItems = [
         ...t.comentarios.map(c => `
             <div class="flex gap-2.5">
@@ -599,6 +677,7 @@ function abrirDetalle(t, rowEl) {
         </div>
 
         ${docsHtml}
+        ${notasHtml}
 
         <!-- Respuesta -->
         <div>
@@ -651,7 +730,7 @@ function abrirDetalle(t, rowEl) {
 
         <!-- Historial -->
         <div class="border-t border-slate-100 pt-4">
-            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-3">Historial / Notas internas</p>
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-3">Historial de la solicitud</p>
             <div class="space-y-3">${histItems}</div>
         </div>
     </div>`;
@@ -662,6 +741,37 @@ document.addEventListener('DOMContentLoaded', () => {
     allRows = Array.from(document.querySelectorAll('.ticket-row'));
     renderPage(1);
 });
+// ── Filtro de unidad: el selector de apartamentos se reconstruye según la torre.
+// Se reconstruye en vez de ocultar <option> con CSS, que varios navegadores ignoran.
+const APTOS_FILTRO   = <?= json_encode($aptosFiltro, JSON_UNESCAPED_UNICODE) ?>;
+const APTO_FILTRO_SEL = '<?= (int) $filtros['apartamento_id'] ?: '' ?>';
+
+function filtrarAptosSolicitudes() {
+    const selTorre = document.getElementById('cvkTorre');
+    const selApto  = document.getElementById('cvkApto');
+    if (!selTorre || !selApto) return;
+
+    const torreId = selTorre.value;
+    const previo  = selApto.value || APTO_FILTRO_SEL;
+
+    selApto.innerHTML = '';
+    const todos = document.createElement('option');
+    todos.value = '';
+    todos.textContent = 'Todos';
+    selApto.appendChild(todos);
+
+    APTOS_FILTRO
+        .filter(a => !torreId || String(a.torre_id) === torreId)
+        .forEach(a => {
+            const o = document.createElement('option');
+            o.value = a.id;
+            o.textContent = a.torre + ' - ' + a.numero;
+            selApto.appendChild(o);
+        });
+
+    if (previo && selApto.querySelector('option[value="' + previo + '"]')) selApto.value = previo;
+}
+document.addEventListener('DOMContentLoaded', filtrarAptosSolicitudes);
 </script>
 
 </div></body></html>

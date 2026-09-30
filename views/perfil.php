@@ -4,9 +4,12 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../models/UsuarioModel.php';
 require_once __DIR__ . '/../models/ParqueaderoModel.php';
+require_once __DIR__ . '/../models/PermisoVehiculoModel.php';
 require_once __DIR__ . '/../services/EmailService.php';
 
-Auth::requerir(['titular', 'administrador', 'contador', 'celador']);
+// Todos los roles humanos tienen perfil. Faltaba 'convivencia' y por eso le salía 403
+// al entrar desde su propio menú. ('ingeniero' entra por la herencia de administrador.)
+Auth::requerir(['titular', 'administrador', 'contador', 'celador', 'convivencia']);
 
 $um      = new UsuarioModel();
 $userId  = (int) $_SESSION['usuario_id'];
@@ -57,10 +60,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // guardarVehiculos() reemplaza la lista completa y deja sincronizada la
-        // columna antigua usuarios.placa_vehiculo con la primera placa.
-        (new ParqueaderoModel())->guardarVehiculos($userId, $tipo, $placas);
-        $_SESSION['success'] = 'Información de vehículo actualizada.';
+        // Tras el primer registro hace falta un permiso aprobado y sin usar. Se
+        // revalida aquí y no solo en la vista: el formulario deshabilitado del HTML
+        // no es una defensa, un POST directo lo saltaría.
+        $pmVeh   = new ParqueaderoModel();
+        $permMod = new PermisoVehiculoModel();
+        $yaTiene = !empty($pmVeh->getVehiculos($userId))
+                || ($usuario['tipo_vehiculo'] ?? 'ninguno') !== 'ninguno';
+
+        $permiso = null;
+        if (!empty($_SESSION['_veh_permiso'])) {
+            $cand = $permMod->getPorId((int) $_SESSION['_veh_permiso']);
+            if ($cand && (int) $cand['usuario_id'] === $userId
+                && $cand['estado'] === 'aprobado' && (int) $cand['usado'] === 0) {
+                $permiso = $cand;
+            }
+        }
+
+        if ($yaTiene && !$permiso) {
+            $_SESSION['error'] = 'Necesitas un permiso aprobado para cambiar la información de tu vehículo.';
+        } else {
+            // guardarVehiculos() reemplaza la lista completa y deja sincronizada la
+            // columna antigua usuarios.placa_vehiculo con la primera placa.
+            $pmVeh->guardarVehiculos($userId, $tipo, $placas);
+            if ($permiso) {
+                // El código es de un solo uso: se consume y el formulario se bloquea.
+                $permMod->marcarUsado((int) $permiso['id']);
+                unset($_SESSION['_veh_permiso']);
+            }
+            $_SESSION['success'] = 'Información de vehículo actualizada.';
+        }
         header('Location: ' . BASE_URL . 'views/perfil.php');
         exit;
 
@@ -411,6 +440,23 @@ $pageTitle = 'Mi Perfil – Habbit';
         $placasPorTipo[$tipoVehiculo === 'moto' ? 'moto' : 'carro'][] = $usuario['placa_vehiculo'];
     }
     $maxVeh = ParqueaderoModel::MAX_VEHICULOS_POR_TIPO;
+
+    // ¿Ya hizo el primer registro? A partir de ahí el formulario queda bloqueado
+    // y cualquier cambio necesita autorización de la administración.
+    $permisoModel  = new PermisoVehiculoModel();
+    $yaRegistro    = !empty($vehiculos) || $tipoVehiculo !== 'ninguno';
+    $permisoActivo = null;
+    if (!empty($_SESSION['_veh_permiso'])) {
+        $cand = $permisoModel->getPorId((int) $_SESSION['_veh_permiso']);
+        if ($cand && (int) $cand['usuario_id'] === $userId
+            && $cand['estado'] === 'aprobado' && (int) $cand['usado'] === 0) {
+            $permisoActivo = $cand;
+        } else {
+            unset($_SESSION['_veh_permiso']);
+        }
+    }
+    $puedeEditarVeh   = !$yaRegistro || $permisoActivo !== null;
+    $permisoPendiente = $permisoModel->getPendiente($userId);
     ?>
     <style>
         /* La selección se pinta por JS con classList (las variantes peer-checked de
@@ -435,9 +481,74 @@ $pageTitle = 'Mi Perfil – Habbit';
                 <p class="text-xs text-slate-400">Declara si tienes carro, moto o ambos. Esto determina tu participación en el sorteo de parqueaderos.</p>
             </div>
         </div>
-        <form method="POST" class="space-y-4">
+            <?php if (!$puedeEditarVeh): ?>
+            <!-- Bloqueado: ya hubo un primer registro y no hay permiso vigente -->
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+                <div class="flex items-start gap-2.5">
+                    <i class="fa-solid fa-lock text-amber-500 mt-0.5"></i>
+                    <div>
+                        <p class="text-sm font-semibold text-amber-800">Información bloqueada</p>
+                        <p class="text-xs text-amber-700 mt-0.5">
+                            Ya registraste tu vehículo. Para cambiar una placa o agregar otro necesitas
+                            autorización de la administración.
+                        </p>
+                    </div>
+                </div>
+
+                <?php if ($permisoPendiente): ?>
+                <p class="text-xs text-amber-700 bg-white border border-amber-200 rounded-xl px-3 py-2">
+                    <i class="fa-solid fa-clock mr-1"></i>
+                    Tu solicitud está en revisión desde el
+                    <?= date('d/m/Y H:i', strtotime($permisoPendiente['creado_en'])) ?>.
+                </p>
+                <?php else: ?>
+                <button type="button" onclick="abrirModalPermisoVeh()"
+                        class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm transition">
+                    <i class="fa-solid fa-file-shield mr-1.5"></i>
+                    Pedir permiso de cambio de información de vehículo
+                </button>
+                <?php endif; ?>
+            </div>
+
+            <!-- Código de aprobación -->
+            <div class="rounded-xl border border-slate-200 p-4">
+                <label for="codigoAprobacionVeh" class="block text-sm font-semibold text-dark mb-1">
+                    Código de aprobación
+                </label>
+                <p class="text-xs text-slate-500 mb-2">
+                    Cuando la administración apruebe tu solicitud recibirás un código por correo y en
+                    «Mis Solicitudes». Pégalo aquí para habilitar el formulario.
+                </p>
+                <div class="flex gap-2">
+                    <input type="text" id="codigoAprobacionVeh" name="codigo" form="formCodigoVeh"
+                           maxlength="12" placeholder="Ej: A1B2C3" style="text-transform:uppercase"
+                           class="flex-1 px-4 py-2.5 border border-slate-200 rounded-xl text-sm uppercase tracking-widest focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <button type="submit" form="formCodigoVeh"
+                            class="px-4 py-2.5 rounded-xl bg-primary hover:bg-blue-500 text-white font-semibold text-sm transition whitespace-nowrap">
+                        Desbloquear
+                    </button>
+                </div>
+            </div>
+            <?php elseif ($yaRegistro && $permisoActivo): ?>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex items-start gap-2.5">
+                <i class="fa-solid fa-lock-open text-emerald-500 mt-0.5"></i>
+                <p class="text-xs text-emerald-800">
+                    <strong>Permiso activo.</strong> Puedes editar tu vehículo. Al guardar, el código se
+                    consume y la información vuelve a quedar bloqueada.
+                </p>
+            </div>
+            <?php endif; ?>
+
+        <!-- Formulario aparte para el código: no puede anidarse dentro del de vehículo -->
+        <form method="POST" action="<?= BASE_URL ?>routes/vehiculos.php" id="formCodigoVeh">
+            <input type="hidden" name="action" value="desbloquear">
+            <?= Auth::campoCsrf() ?>
+        </form>
+
+        <form method="POST" class="space-y-4 <?= $puedeEditarVeh ? '' : 'opacity-60 pointer-events-none select-none' ?>">
             <input type="hidden" name="action" value="vehiculo">
             <?= Auth::campoCsrf() ?>
+            <?php if (!$puedeEditarVeh): ?><fieldset disabled><?php endif; ?>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="tipoVehiculoGrid">
                 <?php
                 $opciones = [
@@ -480,12 +591,68 @@ $pageTitle = 'Mi Perfil – Habbit';
             <!-- Placas: se generan según la cantidad elegida -->
             <div id="placasWrap" class="space-y-3"></div>
 
-            <button type="submit"
-                    class="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-semibold text-sm transition">
+            <?php if (!$puedeEditarVeh): ?></fieldset><?php endif; ?>
+            <button type="submit" <?= $puedeEditarVeh ? '' : 'disabled' ?>
+                    class="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-semibold text-sm transition disabled:bg-slate-300">
                 <i class="fa-solid fa-floppy-disk mr-2"></i>Guardar vehículo
             </button>
         </form>
     </div>
+    <?php if ($yaRegistro && !$puedeEditarVeh && !$permisoPendiente): ?>
+    <!-- Modal flotante: solicitud de permiso de cambio de vehículo -->
+    <div id="modalPermisoVeh"
+         class="hidden fixed inset-0 z-50 bg-slate-900/50 items-start justify-center p-4 sm:p-6 overflow-y-auto"
+         onclick="if (event.target === this) cerrarModalPermisoVeh()">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg my-auto p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-dark text-lg">Permiso de cambio de vehículo</h3>
+                <button type="button" onclick="cerrarModalPermisoVeh()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-500 mb-4">
+                Adjunta las dos fotos. Son obligatorias y las revisa la administración antes de autorizar
+                el cambio. Formatos: JPG, PNG, WEBP o PDF, máximo 8 MB cada una.
+            </p>
+
+            <form method="POST" action="<?= BASE_URL ?>routes/vehiculos.php"
+                  enctype="multipart/form-data" class="space-y-4" id="formPermisoVeh">
+                <input type="hidden" name="action" value="pedir_permiso">
+                <?= Auth::campoCsrf() ?>
+
+                <div>
+                    <label for="fotoTarjeta" class="block text-sm font-medium text-slate-700 mb-1.5">
+                        Tarjeta de propiedad <span class="text-red-500">*</span>
+                    </label>
+                    <input type="file" id="fotoTarjeta" name="tarjeta_propiedad" required
+                           accept="image/jpeg,image/png,image/webp,application/pdf"
+                           class="w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-medium file:bg-primary/10 file:text-primary hover:file:bg-primary/20 transition">
+                </div>
+
+                <div>
+                    <label for="fotoSoat" class="block text-sm font-medium text-slate-700 mb-1.5">
+                        SOAT <span class="text-red-500">*</span>
+                    </label>
+                    <input type="file" id="fotoSoat" name="soat" required
+                           accept="image/jpeg,image/png,image/webp,application/pdf"
+                           class="w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-medium file:bg-primary/10 file:text-primary hover:file:bg-primary/20 transition">
+                </div>
+
+                <div class="flex gap-3 pt-1">
+                    <button type="button" onclick="cerrarModalPermisoVeh()"
+                            class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btnEnviarPermisoVeh"
+                            class="flex-1 py-2.5 rounded-xl bg-primary hover:bg-blue-500 text-white font-semibold text-sm transition">
+                        Enviar solicitud
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <?php endif; ?>
     <?php endif; ?>
 
 </main>
@@ -594,6 +761,23 @@ function repintarPlacas() {
         }
     });
 }
+
+function abrirModalPermisoVeh() {
+    document.getElementById('modalPermisoVeh')?.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+}
+function cerrarModalPermisoVeh() {
+    document.getElementById('modalPermisoVeh')?.classList.add('hidden');
+    document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModalPermisoVeh(); });
+
+// Las dos fotos son obligatorias; el required del input ya lo exige, pero además se
+// bloquea el botón al enviar para que un doble clic no genere dos solicitudes.
+document.getElementById('formPermisoVeh')?.addEventListener('submit', function () {
+    const b = document.getElementById('btnEnviarPermisoVeh');
+    if (b) { b.disabled = true; b.textContent = 'Enviando…'; }
+});
 
 document.addEventListener('DOMContentLoaded', function () {
     // Arranca con la cantidad igual a las placas ya guardadas de cada tipo.

@@ -15,6 +15,8 @@ match ($action) {
     'escalar_admin'            => $ctrl->escalarAdmin(),
     'lista_convivencia'        => $ctrl->listaConvivencia(),
     'responder'                => $ctrl->responder(),
+    'comentario_interno' => $ctrl->comentarioInterno(),
+    'actualizar_medidas' => $ctrl->actualizarMedidas(),
     'subir_documento'          => $ctrl->subirDocumento(),
     'descargar_documento'      => $ctrl->descargarDocumento(),
     'eliminar_documento'       => $ctrl->eliminarDocumento(),

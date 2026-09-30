@@ -11,6 +11,9 @@ $filtros = [
     'categoria_id'=> filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
 ];
 $categorias  = $tm->getCategorias('titular');
+// Igual que en la vista del admin: archiva las autorizaciones de vehículo
+// resueltas hace más de 24 h antes de listar.
+$tm->archivarPermisosVehiculoVencidos();
 $tickets     = $tm->getByUsuario($_SESSION['usuario_id'], $filtros);
 $ticketIds   = array_column($tickets, 'id');
 $comentarios = $tm->getComentariosPorTickets($ticketIds);

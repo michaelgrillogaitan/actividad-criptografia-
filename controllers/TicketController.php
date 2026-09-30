@@ -328,6 +328,72 @@ class TicketController {
         exit;
     }
 
+    /**
+     * Medidas aplicadas a una solicitud (checklist). **Solo el Administrador.**
+     * Llega la lista completa de lo marcado; lo que no venga se desmarca.
+     */
+    public function actualizarMedidas(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
+        Auth::verificarCsrf();
+
+        $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
+
+        // medidas[] es un arreglo: filter_input no lo maneja bien, se toma de $_POST
+        // y se filtra contra el catálogo, así que un valor inventado no entra.
+        $validas   = array_keys(habbit_medidas_solicitud());
+        $recibidas = is_array($_POST['medidas'] ?? null) ? $_POST['medidas'] : [];
+        $medidas   = array_values(array_intersect(array_map('strval', $recibidas), $validas));
+
+        $ticket = $this->tickets->getConPropietario($ticketId);
+        if (!$ticket || !$this->puedeVerDocumentos($ticket, $this->rolStaff())) {
+            $_SESSION['error'] = 'No tienes permiso para modificar las medidas de esta solicitud.';
+        } else {
+            $this->tickets->guardarMedidas($ticketId, $medidas, $_SESSION['usuario_id']);
+            $_SESSION['success'] = 'Medidas actualizadas.';
+        }
+
+        header('Location: ' . BASE_URL . 'views/administrador/tickets.php');
+        exit;
+    }
+
+    /**
+     * Nota interna sobre una solicitud. Solo administrador y convivencia
+     * (más ingeniero, que opera como administrador) pueden escribirlas y leerlas.
+     *
+     * A diferencia de responder(), NO envía correo a quien radicó la solicitud:
+     * es una conversación privada del staff sobre el caso.
+     */
+    public function comentarioInterno(): void {
+        Auth::requerir(['administrador', 'convivencia']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
+        Auth::verificarCsrf();
+
+        $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
+        $nota     = trim(filter_input(INPUT_POST, 'comentario', FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
+        $rol      = $this->rolStaff();
+
+        $destino = $rol === 'convivencia'
+            ? BASE_URL . 'views/convivencia/tickets.php'
+            : BASE_URL . 'views/administrador/tickets.php';
+
+        $ticket = $this->tickets->getConPropietario($ticketId);
+
+        // Mismo criterio con el que la solicitud le aparece en su listado: si no la
+        // ve, tampoco puede anotarla. Es el gate que ya usan los documentos de proceso.
+        if (!$ticket || !$this->puedeVerDocumentos($ticket, $rol)) {
+            $_SESSION['error'] = 'No tienes permiso para anotar esta solicitud.';
+        } elseif ($nota === '') {
+            $_SESSION['error'] = 'La nota interna no puede estar vacía.';
+        } else {
+            $this->tickets->agregarComentario($ticketId, $_SESSION['usuario_id'], $nota, true);
+            $_SESSION['success'] = 'Nota interna guardada.';
+        }
+
+        header('Location: ' . $destino);
+        exit;
+    }
+
     public function responder(): void {
         Auth::requerir(['administrador', 'convivencia', 'contador', 'titular', 'celador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
