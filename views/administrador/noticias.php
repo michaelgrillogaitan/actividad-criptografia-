@@ -48,22 +48,21 @@ function _noticias_enviar_email(NoticiaAdminModel $nm, string $titulo, string $c
         require_once __DIR__ . '/../../services/EmailService.php';
         $titulares = $nm->getEmailsTitulares();
         if (empty($titulares)) return 0;
-        $mailer    = new EmailService();
-        $enviados  = 0;
+        // El HTML es el mismo para todos, así que se arma una sola vez; enviarLote() lo
+        // manda una vez por tanda junto con la lista de destinatarios.
+        $html = EmailService::renderPlantilla('noticia_circular', [
+            'titulo'            => $titulo,
+            'contenido_noticia' => $contenidoPlano,
+            'fecha_publicacion' => date('Y-m-d'),
+            'autor_nombre'      => $_SESSION['usuario_nombre'],
+            'etiqueta'          => 'Comunicado',
+            'base_url'          => BASE_URL,
+        ]);
+        $correos = [];
         foreach ($titulares as $t) {
-            $html = EmailService::renderPlantilla('noticia_circular', [
-                'titulo'            => $titulo,
-                'contenido_noticia' => $contenidoPlano,
-                'fecha_publicacion' => date('Y-m-d'),
-                'autor_nombre'      => $_SESSION['usuario_nombre'],
-                'etiqueta'          => 'Comunicado',
-                'base_url'          => BASE_URL,
-            ]);
-            if ($mailer->enviar($t['email'], $titulo . ' – Habbit', $html)) {
-                $enviados++;
-            }
+            $correos[] = ['email' => $t['email'], 'asunto' => $titulo . ' – Habbit', 'html' => $html];
         }
-        return $enviados;
+        return (new EmailService())->enviarLote($correos);
     } catch (\Throwable $e) {
         error_log('[Noticias email] ' . $e->getMessage());
         return -1;

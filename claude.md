@@ -737,6 +737,9 @@ $mailer->enviar('destino@email.com', 'Asunto', $html);
 
 > `renderPlantilla` usa `include` (no `include_once`) para poder renderizar la misma plantilla varias veces en un mismo request (ej: loop de mora masiva). Las plantillas usan `require_once` para el layout, que tiene guards `if (!function_exists(...))`.
 
+> Para un envío a muchos destinatarios usar **`enviarLote()`**, nunca un bucle de `enviar()`: ver
+> «Proveedor de correo: Brevo».
+
 ### Notificaciones implementadas
 
 | Evento | Destinatario | Plantilla |
@@ -813,28 +816,49 @@ define('CONJUNTO_NOMBRE','Conjunto Residencial Habbit');
 lugar de rehacer TCP + TLS + AUTH por cada correo. Lo cierra el `__destruct()` de la clase. Sin eso,
 un lote de 1000 correos tardaba entre 8 y 30 minutos.
 
-### Proveedor de correo (DECISIÓN ABIERTA — Brevo vs Mailgun)
+### Proveedor de correo: Brevo (decidido el 30/09/2026)
 
-Hoy se usa el SMTP del propio dominio (`mail.webdeluxe.co`, cPanel), que sirve para pruebas pero no
-para producción real. **La decisión entre Brevo y Mailgun está pendiente**; no elegir por cuenta
-propia ni cambiar la configuración sin que Michael lo confirme.
+Michael eligió **Brevo** frente a Mailgun. `EmailService` tiene ahora **dos transportes** y elige solo:
 
-**Contexto de volumen**: un conjunto real tiene entre **600 y 1000 apartamentos**. Eso da unos
-4.500–6.000 correos/mes (facturas, recordatorios, circulares de noticias, mora, tickets, reservas,
-2FA), con un **pico de ~1000 en un solo día** el de la facturación masiva. Ese pico descarta el plan
-gratuito de Brevo (300/día), así que **se va a pagar en cualquiera de los dos**.
-
-| | Brevo | Mailgun |
+| `BREVO_API_KEY` | Transporte | Dónde |
 |---|---|---|
-| Envío por lotes | `messageVersions` en `POST /v3/smtp/email`, hasta 1000 versiones por llamada | recipient variables, hasta 1000 destinatarios por llamada |
-| Precio | más barato en el rango 5k–20k/mes | arranca más caro |
-| Enfoque | plataforma de marketing que además hace transaccional | infraestructura de correo pura: mejores logs, retención y webhooks de rebote |
+| con valor | **API HTTP de Brevo** (`POST /v3/smtp/email`, vía `curl`) | copia de despliegue / producción |
+| vacía | SMTP con PHPMailer, como antes | proyecto local |
 
-Los dos resuelven lo mismo. El cambio a SMTP es solo tocar `SMTP_*` en `config/config.php`; usar la
-**API por lotes sí es código nuevo** en `EmailService` (vía `curl`, como `ChatbotService` con Gemini),
-y es lo único que convierte el día de facturación de 1000 conexiones en una sola petición.
+- **`enviarLote($mensajes, $alEnviar)`** es el camino de todo envío masivo. Con Brevo agrupa los correos en
+  `messageVersions`: una petición por tanda de hasta **1000 correos o ~2 MB** (`BREVO_MAX_VERSIONES` /
+  `BREVO_MAX_BYTES`). El asunto y el HTML globales son los del primero, y cada versión solo los repite si
+  difieren: una **circular** (mismo HTML para todos) de 2500 destinatarios son 3 peticiones de menos de
+  50 KB; un **cobro masivo** (HTML distinto por factura, ~15 KB) se parte en tandas de ~130.
+- `$alEnviar` recibe la **clave** de cada mensaje en `$mensajes` en cuanto su tanda sale. Así el cron marca
+  mora y recordatorios **registro por registro** (las claves son el id de usuario / de factura), como exige
+  «Notificación automática de mora».
+- **Una sola dirección inválida hace que Brevo devuelva 400 y rechace la tanda entera**: solo en ese caso se
+  reintenta uno por uno. Ante 0 (red) o 5xx no se reintenta, para no disparar cientos de peticiones que
+  fallarían igual.
+- Lo usan `FacturaController::crearCobro()` y `notificarMora()`, `habbit_notif_mora()` y
+  `habbit_recordatorio_pago()` (cron), la circular de noticias (`views/administrador/noticias.php`) y la del
+  sorteo (`ParqueaderoController`). Las dos circulares arman el HTML **una sola vez**. `crearCobro()` además
+  creaba un `EmailService` —y con él una conexión SMTP— **por residente**; ahora acumula y envía al final.
+- El remitente es siempre **`SMTP_FROM` / `SMTP_FROM_NAME`**, también con Brevo, y **tiene que estar
+  verificado en Brevo** o cada envío se rechaza.
+- `BREVO_API_URL` (opcional) redirige las peticiones. Sirve **solo para probar** contra un Brevo falso local
+  (`php -S`), sin mandar correos reales ni gastar cuota. Así se probó `enviarLote()`.
 
-Sea cual sea el elegido, hay que verificar el dominio con **SPF + DKIM + DMARC**.
+> **La clave de API y la contraseña SMTP de Brevo nunca van en el repositorio.** `config/config.php` del
+> proyecto local está en GitHub (`michaelgrillogaitan/kabahs`), y Brevo **desactiva sola** una clave que
+> detecte publicada. Viven solo en `C:\xampp\htdocs\habbit\config\config.php`, que no tiene git. En local la
+> constante queda vacía (o se pasa por la variable de entorno `BREVO_API_KEY`). Por eso tampoco se copian
+> en este archivo.
+
+**Estado de la cuenta al 30/09/2026** (consultado con `GET /v3/account` y `GET /v3/senders`):
+- **Plan gratuito: 300 correos al día.** Basta para la **fase de pruebas actual**. No alcanza para el pico de
+  ~1000 de la facturación masiva de un conjunto real: hay que pasar a un plan pago **antes del lanzamiento**.
+- **Remitente `habbit@webdeluxe.co` verificado y dominio `webdeluxe.co` autenticado** (DKIM + DMARC, IP
+  compartida), comprobado por la API el 30/09/2026. El Gmail de Michael también figura como remitente, pero no
+  se usa.
+- En este equipo el `curl` de Git Bash falla (`error 43`); para consultar la API desde la terminal hay que
+  usar el `curl` de PHP.
 
 ---
 
@@ -1104,7 +1128,8 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
   envía correos a todos los morosos y debe quedarse solo en `cron/diario.php` (ver «Notificación automática de mora»).
 - Ningún envío masivo de correo debe correr dentro de una petición web: va al cron. Y se marca como
   enviado **dentro del bucle**, registro por registro, nunca al final — si el lote se corta, lo ya
-  enviado tiene que quedar registrado o se reenvía.
+  enviado tiene que quedar registrado o se reenvía. Todo envío masivo pasa por
+  **`EmailService::enviarLote()`**, y ese marcado va en su callback `$alEnviar`, que llega por cada correo.
 
 ---
 
@@ -1115,7 +1140,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 El proyecto de trabajo sigue siendo `C:\xampp\htdocs\Kabash Retail_1` (con git y credenciales locales).
 Aparte existe **`C:\xampp\htdocs\habbit`**, una copia lista para subir al hosting: los mismos archivos
 pero **sin** `.git/`, `.gitignore`, `.gitattributes` ni `chatbot/node_modules/` (esos 65 MB de Node legacy
-no se usan), y con las credenciales de producción ya puestas. Hoy son 2030 archivos y pesa 21 MB.
+no se usan), y con las credenciales de producción ya puestas. Al 30/09/2026 son 2032 archivos y pesa 16 MB.
 
 > Al tocar código en el proyecto principal, la copia **no** se actualiza sola. Hay que volver a copiarla
 > (excluyendo lo de arriba) y reaplicar el bloque de configuración de producción, o copiar solo los
@@ -1152,13 +1177,16 @@ define('DB_PASS', 'CpD15S-7Q]');
 // La barra final es obligatoria: todo se arma como BASE_URL . 'views/...'
 define('BASE_URL', 'https://webdeluxe.co/habbit/');
 
-// SMTP propio del dominio (no Gmail)
-define('SMTP_HOST',   getenv('SMTP_HOST')       ?: 'mail.webdeluxe.co');
-define('SMTP_PORT',   (int)(getenv('SMTP_PORT') ?: 465));
-define('SMTP_SECURE', getenv('SMTP_SECURE')     ?: 'ssl');
-define('SMTP_USER',   getenv('SMTP_USER')       ?: 'habbit@webdeluxe.co');
-define('SMTP_PASS',   getenv('SMTP_PASS')       ?: 'pruebas_habbit_sorpresa');
+// SMTP de Brevo: solo se usa si BREVO_API_KEY quedara vacía
+define('SMTP_HOST',   getenv('SMTP_HOST')       ?: 'smtp-relay.brevo.com');
+define('SMTP_PORT',   (int)(getenv('SMTP_PORT') ?: 587));
+define('SMTP_SECURE', getenv('SMTP_SECURE')     ?: 'tls');
+define('SMTP_USER',   getenv('SMTP_USER')       ?: 'bbea1b001@smtp-brevo.com');
+define('SMTP_PASS',   getenv('SMTP_PASS')       ?: '…');   // solo en la copia: no se versiona
 define('SMTP_FROM',   getenv('SMTP_FROM')       ?: 'habbit@webdeluxe.co');
+
+// API de Brevo: con valor, todos los correos salen por ella (ver «Proveedor de correo: Brevo»)
+define('BREVO_API_KEY', getenv('BREVO_API_KEY') ?: 'xkeysib-…');   // solo en la copia: no se versiona
 ```
 
 Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcarpeta del dominio:
@@ -1195,8 +1223,9 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 
 ## Estado del Proyecto
 
-**Fase**: Funcionalidades core completas. **Aún no apto para un conjunto real de 600–1000 apartamentos**:
-falta sacar el cobro masivo de la petición web, configurar el cron y elegir proveedor de correo (ver Pendientes).
+**Fase**: **Modo prueba** (desde el 30/09/2026): funcionalidades core completas y desplegadas en webdeluxe.co
+solo para pruebas, todavía sin lanzamiento a un conjunto real. **Antes del lanzamiento a 600–1000 apartamentos**
+falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
 
 ### Completados
 - Autenticación y 5 roles (titular, administrador, contador, celador, convivencia)
@@ -1231,6 +1260,9 @@ falta sacar el cobro masivo de la petición web, configurar el cron y elegir pro
   los dos POST de `FacturaController`, y vive solo en `cron/diario.php`. `EmailService` reutiliza la conexión
   SMTP (`SMTPKeepAlive`) y tanto la mora como los recordatorios marcan cada registro **al enviarlo**, no al
   final del lote, para que un corte no provoque reenvíos
+- **Correo por Brevo (30/09/2026)**: `EmailService` envía por la API de Brevo cuando hay `BREVO_API_KEY` y por
+  SMTP cuando no. Los seis envíos masivos van por `enviarLote()`, en tandas de hasta 1000 con
+  `messageVersions`. Ver «Proveedor de correo: Brevo»
 - El panel de inicio del titular muestra también su **puesto de parqueadero** (`ParqueaderoModel::getAsignacionesPorUsuario()`): zona + número, con icono de carro o moto según `zonas_parqueadero.tipo`. Devuelve **lista** porque un titular con `tipo_vehiculo = 'ambos'` puede tener dos puestos. Solo cuentan las asignaciones vigentes (`asignaciones_parqueadero.fecha_fin IS NULL`), igual que `historial_propiedad`. Si tiene vehículo registrado pero ningún puesto, ve un aviso ámbar; si no tiene ni vehículo ni puesto, no se renderiza nada
 - **Filtros por torre y apartamento al asignar un parqueadero**: en el panel del puesto libre el admin
   filtra por unidad en vez de buscar al titular por nombre en una lista única. Ver «Asignar un puesto:
@@ -1278,13 +1310,12 @@ falta sacar el cobro masivo de la petición web, configurar el cron y elegir pro
 - **Revisar producción (webdeluxe)**: el defecto de la v13 corría igual allí. Comprobar su `sql_mode` y si hay tickets
   con `estado = ''` (`SELECT id, destino_rol, cerrado_en FROM tickets WHERE estado = '';`) antes de repararlos
 - Pasarela de pagos en línea
-- **Proveedor de correo: decisión abierta entre Brevo y Mailgun** (ver «Proveedor de correo»)
-- **El cobro masivo todavía envía dentro del POST del administrador.** Está en
-  **`FacturaController::crearCobro()`** (el `foreach ($residentes as $res)` de la línea ~499), que manda un
-  correo por residente dentro del request; hay un segundo bucle igual en **`notificarMora()`**
-  (`foreach ($usuarios as $u)`, línea ~595). Con 1000 apartamentos ese es el pico real y no termina antes
-  del timeout. Es el mismo defecto que ya se corrigió en `habbit_notif_mora()`, pero aquí no basta moverlo
-  al cron: lo dispara el admin, así que necesita una cola o el envío por lotes del proveedor que se elija
+- **Pasar Brevo a un plan pago antes del lanzamiento real.** En modo prueba el gratuito (300 correos al día)
+  basta; la facturación masiva de un conjunto real necesita ~1000 en un solo día
+- El cobro masivo (`crearCobro()`) y el aviso manual de mora (`notificarMora()`) **siguen corriendo dentro del
+  POST del admin**, pero ya no mandan correo por correo: acumulan y salen con `enviarLote()`, unas pocas
+  peticiones a Brevo para todo el conjunto. Si con 1000 apartamentos aún se acercara al timeout (crear 1000
+  facturas y renderizar 1000 plantillas), el paso siguiente sería una cola que procese el cron
 - **Configurar el cron diario en cPanel.** Desde que los avisos de mora salieron de las vistas, `cron/diario.php`
   es el **único** camino por el que se envían mora y recordatorios: si no queda programado, no sale ninguno.
   Es el paso 5 del checklist de despliegue y sigue sin hacerse

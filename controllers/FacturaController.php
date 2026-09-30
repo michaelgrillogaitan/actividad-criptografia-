@@ -495,7 +495,8 @@ class FacturaController {
         $conceptoTipo   = $conceptoRow['tipo']   ?? '';
         $cargoGestion   = $this->facturas->getParametro('cargo_gestion_sistema');
 
-        $count = 0;
+        $count   = 0;
+        $correos = [];   // salen todos juntos al terminar el bucle (ver enviarLote)
         foreach ($residentes as $res) {
             try {
                 $nId = $this->facturas->crear([
@@ -523,7 +524,6 @@ class FacturaController {
                     $stmt->execute([$res['apartamento_id'], $res['usuario_id']]);
                     $info = $stmt->fetch(PDO::FETCH_ASSOC);
                     if ($info && !empty($info['email'])) {
-                        $mailer = new EmailService();
                         if ($conceptoTipo === 'multa') {
                             $html   = EmailService::renderPlantilla('factura_multa', [
                                 'residente_nombre'    => $info['nombre'],
@@ -554,10 +554,24 @@ class FacturaController {
                             ]);
                             $asunto = 'Nueva factura: ' . $conceptoNombre . ' – Habbit';
                         }
-                        $mailer->enviar($info['email'], $asunto, $html);
+                        $correos[] = ['email' => $info['email'], 'asunto' => $asunto, 'html' => $html];
                     }
                 } catch (\Throwable) {}
             } catch (PDOException) {}
+        }
+
+        // Antes se creaba un EmailService (y una conexión SMTP) por residente dentro del
+        // bucle. Ahora todos los correos salen al final en un solo lote: con Brevo son
+        // unas pocas peticiones HTTP para todo el conjunto, no una por apartamento.
+        if ($correos) {
+            try {
+                $enviados = (new EmailService())->enviarLote($correos);
+                if ($enviados < count($correos)) {
+                    error_log('[Cobro masivo] Se enviaron ' . $enviados . ' de ' . count($correos) . ' correos');
+                }
+            } catch (\Throwable $e) {
+                error_log('[Cobro masivo] ' . $e->getMessage());
+            }
         }
 
         if ($count > 0) {
@@ -591,7 +605,7 @@ class FacturaController {
 
         if ($total > 0) {
             try {
-                $mailer = new EmailService();
+                $correos = [];
                 foreach ($usuarios as $u) {
                     if (empty($u['email'])) continue;
                     $html = EmailService::renderPlantilla('mora_notificacion', [
@@ -600,11 +614,12 @@ class FacturaController {
                         'total_mora'       => (float) $u['total_mora'],
                         'base_url'         => BASE_URL,
                     ]);
-                    if ($mailer->enviar($u['email'], 'Aviso de cartera en mora – Habbit', $html)) {
-                        $enviados++;
-                    } else {
-                        error_log('[Mora] Fallo al enviar a: ' . $u['email']);
-                    }
+                    $correos[] = ['email' => $u['email'], 'asunto' => 'Aviso de cartera en mora – Habbit', 'html' => $html];
+                }
+                // Un solo lote en vez de un envío por moroso dentro del POST del admin
+                $enviados = (new EmailService())->enviarLote($correos);
+                if ($enviados < count($correos)) {
+                    error_log('[Mora] Se enviaron ' . $enviados . ' de ' . count($correos) . ' avisos');
                 }
             } catch (\Throwable $e) {
                 error_log('[Mora] Error inesperado: ' . $e->getMessage());

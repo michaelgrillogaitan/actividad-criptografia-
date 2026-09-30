@@ -215,18 +215,20 @@ class ParqueaderoController {
             $titulares = $nm->getEmailsTitulares();
             if (!empty($titulares)) {
                 ignore_user_abort(true);
-                $mailer = new EmailService();
+                // Mismo HTML para todos: se arma una vez y sale en lote
+                $html = EmailService::renderPlantilla('noticia_circular', [
+                    'titulo'            => $titulo,
+                    'contenido_noticia' => $contenido,
+                    'fecha_publicacion' => date('Y-m-d'),
+                    'autor_nombre'      => $_SESSION['usuario_nombre'],
+                    'etiqueta'          => 'Parqueaderos',
+                    'base_url'          => BASE_URL,
+                ]);
+                $correos = [];
                 foreach ($titulares as $t) {
-                    $html = EmailService::renderPlantilla('noticia_circular', [
-                        'titulo'            => $titulo,
-                        'contenido_noticia' => $contenido,
-                        'fecha_publicacion' => date('Y-m-d'),
-                        'autor_nombre'      => $_SESSION['usuario_nombre'],
-                        'etiqueta'          => 'Parqueaderos',
-                        'base_url'          => BASE_URL,
-                    ]);
-                    $mailer->enviar($t['email'], $titulo . ' – Habbit', $html);
+                    $correos[] = ['email' => $t['email'], 'asunto' => $titulo . ' – Habbit', 'html' => $html];
                 }
+                (new EmailService())->enviarLote($correos);
             }
         } catch (\Throwable $e) {
             error_log('[Sorteo email] ' . $e->getMessage());

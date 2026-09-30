@@ -1,6 +1,12 @@
 <?php
 /**
- * EmailService – Servicio centralizado de correo SMTP para Habbit.
+ * EmailService – Servicio centralizado de correo para Habbit.
+ *
+ * ── Transporte ───────────────────────────────────────────────────────────────
+ *   Se elige solo, según la configuración:
+ *     · Brevo (API HTTP) → si BREVO_API_KEY tiene valor. Es el de producción.
+ *     · SMTP (PHPMailer) → si está vacía. Queda para el desarrollo local.
+ *   Quien llama no se entera: enviar() y enviarLote() funcionan igual con los dos.
  *
  * ── Instalación de PHPMailer ──────────────────────────────────────────────────
  *   composer require phpmailer/phpmailer
@@ -8,11 +14,17 @@
  * ── Constantes requeridas (config/config.php) ────────────────────────────────
  *   SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, SMTP_FROM,
  *   SMTP_FROM_NAME, ROOT_DIR
+ *   BREVO_API_KEY (vacía = SMTP). Con Brevo, SMTP_FROM / SMTP_FROM_NAME siguen
+ *   siendo el remitente, y ese remitente tiene que estar verificado en Brevo.
  *
  * ── Uso básico ───────────────────────────────────────────────────────────────
  *   $email   = new EmailService();
  *   $html    = EmailService::renderPlantilla('ticket_confirmacion', $datos);
  *   $enviado = $email->enviar($destinatario, $asunto, $html);
+ *
+ * ── Envío masivo ─────────────────────────────────────────────────────────────
+ *   $mensajes = [['email' => ..., 'asunto' => ..., 'html' => ...], ...];
+ *   $enviados = $email->enviarLote($mensajes, fn($i) => marcarEnviado($i));
  */
 
 use PHPMailer\PHPMailer\PHPMailer;
@@ -20,10 +32,31 @@ use PHPMailer\PHPMailer\Exception as PHPMailerException;
 
 class EmailService
 {
-    private PHPMailer $mailer;
+    // Endpoint de correo transaccional de Brevo (API v3). Se puede redirigir definiendo
+    // BREVO_API_URL, que solo sirve para probar contra un servidor falso local.
+    private const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+
+    // Topes de cada petición de enviarLote() con Brevo. La API admite hasta 1000
+    // versiones por llamada; el tope en bytes es propio y conservador, para que un
+    // lote con un HTML distinto por destinatario (facturas) no arme un cuerpo enorme.
+    private const BREVO_MAX_VERSIONES = 1000;
+    private const BREVO_MAX_BYTES     = 2000000;
+
+    // Solo existe en modo SMTP: con Brevo no se abre ninguna conexión SMTP
+    private ?PHPMailer $mailer = null;
+    private bool $usarBrevo;
 
     public function __construct()
     {
+        $this->usarBrevo = defined('BREVO_API_KEY') && BREVO_API_KEY !== '';
+
+        if ($this->usarBrevo) {
+            if (!function_exists('curl_init')) {
+                throw new \RuntimeException('Brevo necesita la extensión curl de PHP.');
+            }
+            return;
+        }
+
         $autoload = ROOT_DIR . '/vendor/autoload.php';
         if (!file_exists($autoload)) {
             throw new \RuntimeException(
@@ -75,6 +108,19 @@ class EmailService
         string $htmlBody,
         array  $adjuntos = []
     ): bool {
+        if ($this->usarBrevo) {
+            $payload = [
+                'to'          => [['email' => $destinatario]],
+                'subject'     => $asunto,
+                'htmlContent' => $htmlBody,
+            ];
+            $adjBrevo = $this->adjuntosBrevo($adjuntos);
+            if ($adjBrevo) {
+                $payload['attachment'] = $adjBrevo;
+            }
+            return self::esExito($this->enviarBrevo($payload, $destinatario));
+        }
+
         try {
             set_time_limit(30);
             $this->mailer->clearAllRecipients();
@@ -107,6 +153,205 @@ class EmailService
             error_log('[EmailService] Error inesperado → ' . $destinatario . ': ' . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Envía muchos correos de una vez (cobro masivo, mora, recordatorios, circulares).
+     *
+     * Con Brevo los agrupa en `messageVersions`: una sola petición HTTP por tanda de
+     * hasta BREVO_MAX_VERSIONES correos, en vez de una conexión por correo. Con SMTP
+     * recorre la lista sobre la misma conexión (SMTPKeepAlive).
+     *
+     * $alEnviar se llama con el índice (la clave en $mensajes) de cada correo en cuanto
+     * su tanda sale, para marcarlo como enviado registro por registro y no al final:
+     * si el proceso se corta a mitad, lo ya despachado queda registrado.
+     *
+     * Nunca lanza excepción: igual que enviar(), un fallo se registra en el log.
+     *
+     * @param array[]       $mensajes  [['email' => ..., 'asunto' => ..., 'html' => ...], ...]
+     * @param callable|null $alEnviar  fn(int|string $indice): void
+     * @return int          Cantidad de correos despachados
+     */
+    public function enviarLote(array $mensajes, ?callable $alEnviar = null): int
+    {
+        // Se conservan las claves: son las que recibe $alEnviar
+        $mensajes = array_filter($mensajes, fn($m) => !empty($m['email']));
+        if (!$mensajes) {
+            return 0;
+        }
+
+        $enviados = 0;
+        try {
+            if (!$this->usarBrevo) {
+                foreach ($mensajes as $i => $m) {
+                    if ($this->enviar($m['email'], $m['asunto'], $m['html'])) {
+                        $enviados++;
+                        if ($alEnviar) $alEnviar($i);
+                    }
+                }
+                return $enviados;
+            }
+
+            foreach ($this->tandasBrevo($mensajes) as $tanda) {
+                $enviados += $this->enviarTandaBrevo($tanda, $alEnviar);
+            }
+        } catch (\Throwable $e) {
+            error_log('[EmailService] Error en el envío por lote: ' . $e->getMessage());
+        }
+        return $enviados;
+    }
+
+    /**
+     * Parte la lista en tandas que respetan los dos topes de Brevo.
+     * El HTML solo suma bytes cuando difiere del primero de la tanda, porque es lo
+     * único que de verdad viaja repetido (ver enviarTandaBrevo).
+     */
+    private function tandasBrevo(array $mensajes): array
+    {
+        $tandas = [];
+        $actual = [];
+        $bytes  = 0;
+        $base   = null;
+
+        foreach ($mensajes as $i => $m) {
+            $fijo = strlen($m['email']) + strlen($m['asunto']) + 64;
+            $peso = $fijo + ($base !== null && $m['html'] !== $base ? strlen($m['html']) : 0);
+
+            if ($actual && (count($actual) >= self::BREVO_MAX_VERSIONES
+                            || $bytes + $peso > self::BREVO_MAX_BYTES)) {
+                $tandas[] = $actual;
+                $actual   = [];
+                $bytes    = 0;
+                $base     = null;
+            }
+
+            // El primero de cada tanda lleva el HTML global: siempre cuenta entero
+            if ($base === null) {
+                $base = $m['html'];
+                $peso = $fijo + strlen($m['html']);
+            }
+            $actual[$i] = $m;
+            $bytes     += $peso;
+        }
+        if ($actual) {
+            $tandas[] = $actual;
+        }
+        return $tandas;
+    }
+
+    /**
+     * Despacha una tanda como una sola petición con messageVersions.
+     *
+     * El asunto y el HTML globales son los del primer correo; cada versión solo los
+     * repite si difieren. En una circular todos llevan el mismo, así que la petición
+     * viaja con un HTML y una lista de destinatarios, no con N copias del HTML.
+     */
+    private function enviarTandaBrevo(array $tanda, ?callable $alEnviar): int
+    {
+        $primero   = reset($tanda);
+        $versiones = [];
+        foreach ($tanda as $m) {
+            $v = ['to' => [['email' => $m['email']]]];
+            if ($m['asunto'] !== $primero['asunto']) $v['subject']     = $m['asunto'];
+            if ($m['html']   !== $primero['html'])   $v['htmlContent'] = $m['html'];
+            $versiones[] = $v;
+        }
+
+        $codigo = $this->enviarBrevo([
+            'subject'         => $primero['asunto'],
+            'htmlContent'     => $primero['html'],
+            'messageVersions' => $versiones,
+        ], 'lote de ' . count($tanda));
+
+        if (self::esExito($codigo)) {
+            if ($alEnviar) {
+                foreach (array_keys($tanda) as $i) $alEnviar($i);
+            }
+            return count($tanda);
+        }
+
+        // Brevo valida la petición entera: una sola dirección mal escrita devuelve 400
+        // y rechaza la tanda completa. Solo en ese caso se reintenta uno por uno, para
+        // que esa dirección no deje sin correo al resto. Ante un fallo de red o de
+        // Brevo (0 o 5xx) no se reintenta: serían cientos de peticiones fallando igual.
+        if ($codigo !== 400 || count($tanda) === 1) {
+            return 0;
+        }
+        $enviados = 0;
+        foreach ($tanda as $i => $m) {
+            if ($this->enviar($m['email'], $m['asunto'], $m['html'])) {
+                $enviados++;
+                if ($alEnviar) $alEnviar($i);
+            }
+        }
+        return $enviados;
+    }
+
+    /**
+     * Hace la llamada HTTP a Brevo y devuelve el código de respuesta (0 si no hubo
+     * respuesta). El remitente se añade aquí, así que ningún payload lo trae.
+     */
+    private function enviarBrevo(array $payload, string $contexto): int
+    {
+        $payload['sender'] = ['email' => SMTP_FROM, 'name' => SMTP_FROM_NAME];
+
+        try {
+            set_time_limit(60);
+            $cuerpo = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            if ($cuerpo === false) {
+                error_log('[EmailService] Brevo → ' . $contexto . ': no se pudo codificar el JSON');
+                return 0;
+            }
+
+            $ch = curl_init(defined('BREVO_API_URL') ? BREVO_API_URL : self::BREVO_URL);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => $cuerpo,
+                CURLOPT_HTTPHEADER     => [
+                    'accept: application/json',
+                    'content-type: application/json',
+                    'api-key: ' . BREVO_API_KEY,
+                ],
+                CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_TIMEOUT        => 30,
+                CURLOPT_SSL_VERIFYPEER => true,
+            ]);
+            $respuesta = curl_exec($ch);
+            $codigo    = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $error     = curl_error($ch);
+            curl_close($ch);
+
+            if (!self::esExito($codigo)) {
+                error_log('[EmailService] Brevo HTTP ' . $codigo . ' → ' . $contexto . ': '
+                    . ($error !== '' ? $error : substr((string) $respuesta, 0, 500)));
+            }
+            return $codigo;
+
+        } catch (\Throwable $e) {
+            error_log('[EmailService] Error inesperado (Brevo) → ' . $contexto . ': ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    // Adjuntos en el formato de Brevo: contenido en base64 + nombre
+    private function adjuntosBrevo(array $adjuntos): array
+    {
+        $salida = [];
+        foreach ($adjuntos as $adj) {
+            if (!empty($adj['ruta']) && is_readable($adj['ruta'])) {
+                $salida[] = [
+                    'content' => base64_encode((string) file_get_contents($adj['ruta'])),
+                    'name'    => $adj['nombre'] ?? basename($adj['ruta']),
+                ];
+            }
+        }
+        return $salida;
+    }
+
+    private static function esExito(int $codigo): bool
+    {
+        return $codigo >= 200 && $codigo < 300;
     }
 
     /**
@@ -144,7 +389,7 @@ class EmailService
     public function __destruct()
     {
         try {
-            if (isset($this->mailer)) {
+            if ($this->mailer !== null) {
                 $this->mailer->smtpClose();
             }
         } catch (\Throwable $e) {

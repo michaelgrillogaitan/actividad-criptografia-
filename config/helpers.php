@@ -162,7 +162,7 @@ function habbit_notif_mora(FacturaModel $fm): void
     require_once ROOT_DIR . '/services/EmailService.php';
 
     try {
-        $mailer = new EmailService();
+        $correos = [];
         foreach ($usuarios as $u) {
             if (empty($u['email'])) continue;
             $html = EmailService::renderPlantilla('mora_notificacion', [
@@ -171,13 +171,18 @@ function habbit_notif_mora(FacturaModel $fm): void
                 'total_mora'       => (float) $u['total_mora'],
                 'base_url'         => BASE_URL,
             ]);
-            // Se marca a cada usuario en cuanto su correo sale, no al final del
-            // lote: si el proceso muere a mitad, quien ya fue avisado no se reenvía.
-            if ($mailer->enviar($u['email'], 'Aviso de cartera en mora – Habbit', $html)) {
-                $fm->marcarMoraNotificadaUsuario((int) $u['id']);
-            } else {
-                error_log('[Mora auto] Fallo al enviar a: ' . $u['email']);
-            }
+            // La clave es el id del usuario: es lo que recibe el callback de abajo
+            $correos[(int) $u['id']] = ['email' => $u['email'], 'asunto' => 'Aviso de cartera en mora – Habbit', 'html' => $html];
+        }
+        // Se marca a cada usuario en cuanto su correo sale, no al final del
+        // lote: si el proceso muere a mitad, quien ya fue avisado no se reenvía.
+        // enviarLote() llama al callback por cada correo apenas sale su tanda.
+        $enviados = (new EmailService())->enviarLote(
+            $correos,
+            fn($usuarioId) => $fm->marcarMoraNotificadaUsuario((int) $usuarioId)
+        );
+        if ($enviados < count($correos)) {
+            error_log('[Mora auto] Se enviaron ' . $enviados . ' de ' . count($correos) . ' avisos');
         }
     } catch (\Throwable $e) {
         error_log('[Mora auto] ' . $e->getMessage());
@@ -197,7 +202,7 @@ function habbit_recordatorio_pago(FacturaModel $fm, int $dias = 5): void
     require_once ROOT_DIR . '/services/EmailService.php';
 
     try {
-        $mailer = new EmailService();
+        $correos = [];
         foreach ($facturas as $f) {
             if (empty($f['email'])) continue;
             $html = EmailService::renderPlantilla('recordatorio_pago', [
@@ -209,13 +214,21 @@ function habbit_recordatorio_pago(FacturaModel $fm, int $dias = 5): void
                 'dias_restantes'   => $dias,
                 'base_url'         => BASE_URL,
             ]);
-            // Igual que en la mora: se marca factura por factura al enviarla,
-            // para que un corte del cron no provoque recordatorios duplicados.
-            if ($mailer->enviar($f['email'], "Recordatorio: tu pago vence en {$dias} días – Habbit", $html)) {
-                $fm->marcarRecordatorioEnviado([$f['id']]);
-            } else {
-                error_log('[Recordatorio] Fallo al enviar a: ' . $f['email']);
-            }
+            // La clave es el id de la factura: es lo que recibe el callback de abajo
+            $correos[(int) $f['id']] = [
+                'email'  => $f['email'],
+                'asunto' => "Recordatorio: tu pago vence en {$dias} días – Habbit",
+                'html'   => $html,
+            ];
+        }
+        // Igual que en la mora: se marca factura por factura al enviarla,
+        // para que un corte del cron no provoque recordatorios duplicados.
+        $enviados = (new EmailService())->enviarLote(
+            $correos,
+            fn($facturaId) => $fm->marcarRecordatorioEnviado([(int) $facturaId])
+        );
+        if ($enviados < count($correos)) {
+            error_log('[Recordatorio] Se enviaron ' . $enviados . ' de ' . count($correos) . ' recordatorios');
         }
     } catch (\Throwable $e) {
         error_log('[Recordatorio] Error: ' . $e->getMessage());

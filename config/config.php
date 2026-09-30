@@ -180,6 +180,14 @@ define('SMTP_USER',       getenv('SMTP_USER')       ?: 'pruebas.sistemas.131@gma
 define('SMTP_PASS',       getenv('SMTP_PASS')       ?: 'yjbd gryd qqwo aphs');
 define('SMTP_FROM',       getenv('SMTP_FROM')       ?: 'pruebas.sistemas.131@gmail.com');
 define('SMTP_FROM_NAME',  getenv('SMTP_FROM_NAME')  ?: 'Habbit – Gestión Residencial');
+
+// ─── Brevo (API de correo transaccional) ───────────────────────────────────────
+// Con clave, TODOS los correos salen por la API HTTP de Brevo, y los masivos en
+// lotes (EmailService::enviarLote). Vacía, se usa el SMTP de arriba.
+// NO escribir aquí la clave real: este archivo está en el repositorio de GitHub, y
+// Brevo desactiva sola una clave que aparezca publicada. Vive solo en la copia de
+// despliegue (C:\xampp\htdocs\habbit), o en local como variable de entorno.
+define('BREVO_API_KEY',   getenv('BREVO_API_KEY')   ?: '');
 // Nombre del conjunto (aparece en cabeceras y pies de todos los correos)
 define('CONJUNTO_NOMBRE', getenv('CONJUNTO_NOMBRE') ?: 'Conjunto Residencial Habbit');
 // Clave API de Google Gemini para el chatbot PHP
