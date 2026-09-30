@@ -94,8 +94,15 @@ if (empty($_SESSION['_migrated_v3'])) {
         $__pdo->exec("UPDATE roles SET nombre='titular' WHERE nombre='residente'");
         $__pdo->exec("UPDATE categorias_ticket SET rol='titular' WHERE rol='residente'");
 
-        $__pdo->exec("ALTER TABLE conceptos_cobro MODIFY COLUMN tipo
-            ENUM('administracion','arriendo','multa','cuota_extraordinaria','parqueadero') NOT NULL");
+        // Solo si al ENUM aún le falta 'parqueadero'. Sin esta guarda corría en CADA sesión
+        // y, como su lista no trae 'reserva' (v14), el sql_mode no estricto de XAMPP vaciaba
+        // en silencio esa fila; la v14 la reparaba justo después.
+        $__tipoCc = $__pdo->query("SHOW COLUMNS FROM conceptos_cobro LIKE 'tipo'")->fetch(PDO::FETCH_ASSOC);
+        if ($__tipoCc && strpos($__tipoCc['Type'], "'parqueadero'") === false) {
+            $__pdo->exec("ALTER TABLE conceptos_cobro MODIFY COLUMN tipo
+                ENUM('administracion','arriendo','multa','cuota_extraordinaria','parqueadero') NOT NULL");
+        }
+        unset($__tipoCc);
 
         $__pdo->exec("INSERT IGNORE INTO conceptos_cobro (nombre,tipo,aplica_mora,activo) VALUES
             ('Parqueadero Carro','parqueadero',0,1),
@@ -499,12 +506,20 @@ if (empty($_SESSION['_migrated_v13'])) {
         // Ciclo de vida de casos de Convivencia: se agregan como valores adicionales del
         // mismo ENUM (no se quitan abierto/en_proceso/cerrado, así los tickets históricos
         // de administrador/contador y los ya existentes de convivencia no se ven afectados).
-        $__pdo->exec("ALTER TABLE tickets MODIFY estado ENUM(
-            'abierto','en_proceso','cerrado',
-            'en_revision_convivencia','llamado_atencion_pedagogico','citacion_conciliacion',
-            'reincidente_requiere_atencion','acuerdo_compromisos','asignado_administracion',
-            'cierre_preventivo','archivado'
-        ) NOT NULL DEFAULT 'abierto'");
+        // Solo si al ENUM aún le faltan los estados de Convivencia. Sin esta guarda corría en
+        // CADA sesión y su lista no trae los de la v16 (en_revision / en_tramite / tramitado):
+        // con el sql_mode no estricto de XAMPP, MariaDB vaciaba en silencio el estado de esos
+        // tickets (pasó con los #9 y #16) y la v16 ampliaba el ENUM después, sin recuperarlos.
+        $__estadoV13 = $__pdo->query("SHOW COLUMNS FROM tickets LIKE 'estado'")->fetch(PDO::FETCH_ASSOC);
+        if ($__estadoV13 && strpos($__estadoV13['Type'], "'en_revision_convivencia'") === false) {
+            $__pdo->exec("ALTER TABLE tickets MODIFY estado ENUM(
+                'abierto','en_proceso','cerrado',
+                'en_revision_convivencia','llamado_atencion_pedagogico','citacion_conciliacion',
+                'reincidente_requiere_atencion','acuerdo_compromisos','asignado_administracion',
+                'cierre_preventivo','archivado'
+            ) NOT NULL DEFAULT 'abierto'");
+        }
+        unset($__estadoV13);
 
         unset($__pdo);
     } catch (Throwable $e) {

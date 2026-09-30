@@ -131,6 +131,10 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │                         head.php y en /auth). LOGO.png (icono + wordmark) existe pero hoy NO se usa
 │                         en ninguna vista. Son el logo de Habbit, no el del conjunto: ese lo sube el
 │                         admin y vive en uploads/ (ver «Logo del conjunto»)
+│                         logo_chat_boot.jpeg (colibrí, fondo gris pegado) es el ORIGINAL; el widget del
+│                         chatbot usa logo_chat_boot.png, recortado a 256 px con fondo transparente para
+│                         que el fondo lo ponga el contenedor (bg-white → dark.css) y siga al tema.
+│                         Si cambia el JPEG hay que regenerar el PNG: el PHP de XAMPP no tiene GD
 ├── /routes          → admin.php, auth.php, chatbot.php, chatbot_admin.php,
 │                       encuestas.php, facturas.php, import.php, llamados.php,
 │                       logout.php, parqueaderos.php, recuperar.php, reservas.php,
@@ -897,6 +901,9 @@ define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') ?: 'AIzaSy...');
 Obtener clave gratuita en: https://aistudio.google.com/app/apikey
 
 ### System Prompts por rol
+El asistente se llama **Flynn**: los tres prompts empiezan con «Eres Flynn, …» y el widget lo usa en la
+cabecera y en el saludo (que está dos veces: en el HTML y en `msgInicial` del JS, que lo repone al cerrar).
+
 - **administrador**: Formal y técnico. Respuesta completa con artículos y procedimientos.
 - **celador**: Directo y práctico. Pasos numerados, orientado a acción inmediata.
 - **convivencia**: Diplomático y mediador. Cita el reglamento como autoridad.
@@ -959,9 +966,34 @@ El nombre del conjunto **lo edita el administrador** y se guarda en la BD: fila 
 
 ---
 
-## Parqueaderos: sorteo total y reporte
+## Parqueaderos: asignación, sorteo total y reporte
 
 Dos botones en el encabezado de `views/administrador/parqueaderos.php` (solo administrador).
+
+### Asignar un puesto: filtros por torre y apartamento
+
+En el panel de un puesto **libre** el administrador ya no busca al titular por nombre en una lista única:
+elige **torre** y **apartamento**, y el `<select>` de titulares se reduce a esa unidad.
+
+- `ParqueaderoModel::getTitularesParaAsignar()` trae ahora la **unidad vigente** de cada candidato
+  (`torre_id`, `torre`, `apartamento_id`, `apartamento`) con el mismo `LEFT JOIN historial_propiedad …
+  fecha_fin IS NULL` que usa `LlamadoAtencionModel::getTitulares()`. Se añadió en las **dos** ramas del
+  método, también en la de respaldo que corre si no existe `usuarios.tipo_vehiculo`.
+- El `<select>` de torres se arma **solo con las torres que tienen candidatos para ese tipo de zona**
+  (carro o moto), derivándolas del propio arreglo `titularesPorTipo` — no hace falta una consulta aparte.
+- El filtro de apartamento va por **`apartamento_id`, nunca por el número**: los números se repiten entre
+  torres (el 504 existe en Torre 1 y en Torre 2), así que filtrar por el texto mezclaría unidades. Por lo
+  mismo, mientras no haya torre elegida las opciones se rotulan «Torre 2 104».
+- `filtrarTitularesSpot()` **reconstruye los `<option>`** de apartamento y de titular en vez de ocultarlos
+  con CSS, por el mismo motivo ya documentado en llamados y en solicitudes. Al cambiar de torre, un
+  apartamento seleccionado que ya no pertenezca a ella deja el filtro en «todos».
+- Sobre el `<select>` de titulares hay un contador «N de M» y cada opción muestra la ubicación junto al
+  nombre.
+
+> El panel lo arma el JS dentro de `seleccionarSpot()`, así que **los filtros se reinician cada vez que se
+> elige otro puesto**: no hay estado que arrastrar entre puestos. Es también la razón de que
+> `filtrarTitularesSpot()` se llame justo después de escribir el `innerHTML` — el `<select>` de titulares
+> nace vacío y lo llena esa primera llamada.
 
 ### Sorteo total
 
@@ -1038,6 +1070,14 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
 - Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v24**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
+- **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
+  (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión
+  nueva**, y el `sql_mode` de XAMPP **no es estricto**: redefinir un ENUM con una lista vieja no da error, sino
+  que **vacía en silencio** las filas con valores que ya no están. Pasó con la v13, que en cada inicio de sesión
+  redefinía `tickets.estado` sin `en_revision`/`en_tramite`/`tramitado` (v16) y dejó en `''` los tickets #9 y #16;
+  y con la v3 sobre `conceptos_cobro.tipo` sin `'reserva'`, que la v14 reparaba justo después. Las dos ya tienen guarda.
+  Ojo también al **probar vistas desde la terminal**: cada ejecución de PHP CLI es una sesión vacía y corre todas las
+  migraciones sobre la BD real
 - El celador **reutiliza** `administrador/parqueaderos.php` y `administrador/llamados.php` en modo reducido.
   En parqueaderos, `ParqueaderoController` ya exigía `administrador` en **todas** las escrituras, así que al
   celador solo se le ocultan los controles que de todas formas fallaban: «Nueva zona», su modal, «Crear la
@@ -1075,11 +1115,23 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 El proyecto de trabajo sigue siendo `C:\xampp\htdocs\Kabash Retail_1` (con git y credenciales locales).
 Aparte existe **`C:\xampp\htdocs\habbit`**, una copia lista para subir al hosting: los mismos archivos
 pero **sin** `.git/`, `.gitignore`, `.gitattributes` ni `chatbot/node_modules/` (esos 65 MB de Node legacy
-no se usan), y con las credenciales de producción ya puestas. Hoy son 2030 archivos y pesa 19 MB.
+no se usan), y con las credenciales de producción ya puestas. Hoy son 2030 archivos y pesa 21 MB.
 
 > Al tocar código en el proyecto principal, la copia **no** se actualiza sola. Hay que volver a copiarla
 > (excluyendo lo de arriba) y reaplicar el bloque de configuración de producción, o copiar solo los
 > archivos modificados.
+
+> Para resincronizarla de golpe conviene `robocopy` con exclusiones, que evita el problema de raíz:
+> `/E` para subcarpetas, `/XD` excluyendo `.git`, `chatbot\node_modules` y `uploads`, y `/XF` excluyendo
+> `.gitignore`, `.gitattributes` y **`config\config.php`** — esa última exclusión es la que impide pisar
+> las credenciales de producción. Ojo: **robocopy devuelve 1 cuando copió archivos correctamente**
+> (0–7 son códigos de éxito), así que un `exit 1` ahí no es un error.
+
+> **`uploads/` se excluye a propósito.** Es contenido subido, no código: en local acumula documentos de
+> prueba —tarjetas de propiedad y SOAT de los permisos de vehículo— que son **datos personales reales** y
+> no deben viajar al hosting. Lo único que sí conviene llevar es `uploads/logo_conjunto.<ext>`, copiándolo
+> a mano y **borrando la extensión anterior** si cambió: `habbit_logo_conjunto()` prueba png → jpg → jpeg →
+> webp → svg y se queda con la primera que encuentre, así que dejar dos a la vez da un resultado ambiguo.
 
 > ⚠️ **Nunca copiar `config/config.php` del proyecto principal a la copia sin más**: le borra las
 > credenciales de producción y la deja apuntando a la BD local `habbit` y a `localhost/Kabash%20Retail_1/`.
@@ -1092,9 +1144,9 @@ no se usan), y con las credenciales de producción ya puestas. Hoy son 2030 arch
 // Base de datos (cPanel de webdeluxe.co)
 define('DB_HOST', 'localhost');
 define('DB_PORT', '3306');
-define('DB_NAME', 'webdeluxe_wp570');
-define('DB_USER', 'webdeluxe_wp570');
-define('DB_PASS', '-[7i5l5p8S');
+define('DB_NAME', 'webdeluxe_wp516');
+define('DB_USER', 'webdeluxe_wp516');
+define('DB_PASS', 'CpD15S-7Q]');
 
 // La app vive en la subcarpeta /habbit del dominio.
 // La barra final es obligatoria: todo se arma como BASE_URL . 'views/...'
@@ -1118,14 +1170,16 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 
 ### Checklist de despliegue
 1. Subir el contenido de `C:\xampp\htdocs\habbit` por FTP a la carpeta `habbit/` del dominio (incluir `vendor/`)
-2. phpMyAdmin → seleccionar la BD `webdeluxe_wp570` → importar **`database/kabash_retail - copia.sql`**
+2. phpMyAdmin → seleccionar la BD `webdeluxe_wp516` → importar **`database/kabash_retail - copia.sql`**
    (⚠ **no** `kabash_retail.sql`: ese trae `CREATE DATABASE habbit` + `USE habbit` y apuntaría a la BD equivocada)
 3. Dar permisos de escritura a `uploads/`, `uploads/documentos/` y `chatbot/data/` (chmod 755)
 4. Verificar PHP >= 8.1 en cPanel → MultiPHP
 5. Configurar el cron diario (ver «Cron diario»), ajustando el usuario de cPanel en la ruta
 6. Iniciar sesión como admin → Chatbot → Subir el PDF del manual
 
-> La BD `webdeluxe_wp570` parece ser la de un WordPress existente. El script de instalación solo hace
+> La BD `webdeluxe_wp516` (antes `webdeluxe_wp570`, cambiada el 30/09/2026) es la de un WordPress: sus
+> credenciales salieron de un `wp-config.php`. Ahí la contraseña se llama `DB_PASSWORD`, pero Habbit lee
+> **`DB_PASS`**, y `DB_CHARSET`/`DB_COLLATE` no aplican (la conexión fija `utf8mb4`). El script de instalación solo hace
 > `DROP TABLE` de las 24 tablas propias de Habbit, así que no toca las `wp_*` — pero conviene confirmarlo
 > antes de importar.
 
@@ -1178,6 +1232,9 @@ falta sacar el cobro masivo de la petición web, configurar el cron y elegir pro
   SMTP (`SMTPKeepAlive`) y tanto la mora como los recordatorios marcan cada registro **al enviarlo**, no al
   final del lote, para que un corte no provoque reenvíos
 - El panel de inicio del titular muestra también su **puesto de parqueadero** (`ParqueaderoModel::getAsignacionesPorUsuario()`): zona + número, con icono de carro o moto según `zonas_parqueadero.tipo`. Devuelve **lista** porque un titular con `tipo_vehiculo = 'ambos'` puede tener dos puestos. Solo cuentan las asignaciones vigentes (`asignaciones_parqueadero.fecha_fin IS NULL`), igual que `historial_propiedad`. Si tiene vehículo registrado pero ningún puesto, ve un aviso ámbar; si no tiene ni vehículo ni puesto, no se renderiza nada
+- **Filtros por torre y apartamento al asignar un parqueadero**: en el panel del puesto libre el admin
+  filtra por unidad en vez de buscar al titular por nombre en una lista única. Ver «Asignar un puesto:
+  filtros por torre y apartamento»
 - Copia de despliegue en `C:\xampp\htdocs\habbit` con las credenciales de webdeluxe.co (ver «Configuración para Producción»)
 - Reservas de espacios comunes con cobro (v14): sin espacios por defecto, cada espacio tiene valor por hora, la reserva genera una factura y **solo se confirma al registrarse el pago**, con código de confirmación que el celador verifica en portería desde `views/celador/reservas.php`
 - **Permiso de cambio de información de vehículo (v24)**: el primer registro es libre; después el formulario
@@ -1216,6 +1273,10 @@ falta sacar el cobro masivo de la petición web, configurar el cron y elegir pro
 - Rol interno `ingeniero` (v12): invisible en toda la UI, todos los poderes de administrador (heredados centralizadamente en `Auth::requerir()`), solo creable con un `UPDATE`/`INSERT` directo en la BD, recibe 2FA igual que administrador, y es el único que puede editar `parametros.cargo_gestion_sistema` (el cargo de $1.000 por factura, antes hardcodeado). Ver «Rol Interno: Ingeniero».
 
 ### Pendientes
+- **Reparar los tickets #9 y #16** (permisos de vehículo) que dejó vacíos la v13: su valor era `tramitado`, que es
+  el único que pone `VehiculoController::resolver()`. SQL: `UPDATE tickets SET estado = 'tramitado' WHERE id IN (9, 16) AND estado = '';`
+- **Revisar producción (webdeluxe)**: el defecto de la v13 corría igual allí. Comprobar su `sql_mode` y si hay tickets
+  con `estado = ''` (`SELECT id, destino_rol, cerrado_en FROM tickets WHERE estado = '';`) antes de repararlos
 - Pasarela de pagos en línea
 - **Proveedor de correo: decisión abierta entre Brevo y Mailgun** (ver «Proveedor de correo»)
 - **El cobro masivo todavía envía dentro del POST del administrador.** Está en

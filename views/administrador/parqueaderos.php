@@ -648,27 +648,109 @@ function seleccionarSpot(spot, el) {
         if (esCelador) {
             contenido.innerHTML = '<p class="text-sm text-slate-400 text-center py-2">Parqueadero disponible</p>';
         } else {
-            const tipo = zonasData[zonaActual].tipo;
-            const titulares = titularesPorTipo[tipo] ?? [];
-            const opts = titulares.length
-                ? titulares.map(t => `<option value="${t.id}">${escHtml(t.nombre + ' ' + t.apellido)}</option>`).join('')
-                : '<option value="">Sin titulares con vehículo de este tipo</option>';
+            const titulares = titularesPorTipo[zonasData[zonaActual].tipo] ?? [];
+            // Solo las torres que tienen candidatos para este tipo de zona
+            const torres = [...new Map(
+                titulares.filter(t => t.torre_id).map(t => [String(t.torre_id), t.torre])
+            )].sort((a, b) => a[1].localeCompare(b[1], 'es', { numeric: true }));
+            const optsTorre = torres
+                .map(([id, nombre]) => `<option value="${id}">${escHtml(nombre)}</option>`).join('');
             contenido.innerHTML = `
-                <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="flex gap-2">
+                <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="space-y-2">
                     <input type="hidden" name="action"         value="asignar">
                     <input type="hidden" name="parqueadero_id" value="${spot.id}">
                     <input type="hidden" name="_csrf"          value="${document.querySelector('meta[name=csrf-token]').content}">
-                    <select name="usuario_id" required class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                        <option value="">— Selecciona titular —</option>
-                        ${opts}
-                    </select>
-                    <button type="submit"
-                            class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
-                        <i class="fa-solid fa-user-plus mr-1"></i> Asignar
-                    </button>
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="filtroTorreSpot" onchange="filtrarTitularesSpot()" aria-label="Filtrar por torre"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/40">
+                            <option value="">Todas las torres</option>
+                            ${optsTorre}
+                        </select>
+                        <select id="filtroAptoSpot" onchange="filtrarTitularesSpot()" aria-label="Filtrar por apartamento"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/40">
+                            <option value="">Todos los apartamentos</option>
+                        </select>
+                    </div>
+                    <div class="flex items-baseline justify-between">
+                        <label for="titularSpot" class="text-xs font-medium text-slate-500">Titular</label>
+                        <span id="contadorTitularesSpot" class="text-xs text-slate-400"></span>
+                    </div>
+                    <div class="flex gap-2">
+                        <select name="usuario_id" id="titularSpot" required
+                                class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        </select>
+                        <button type="submit"
+                                class="px-4 py-2 bg-primary hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition whitespace-nowrap">
+                            <i class="fa-solid fa-user-plus mr-1"></i> Asignar
+                        </button>
+                    </div>
                 </form>`;
+            filtrarTitularesSpot();
         }
     }
+}
+
+// Ubicación del titular ("Torre 1 301"); vacía si todavía no tiene unidad vigente
+function ubicacionTitular(t) {
+    return [t.torre, t.apartamento].filter(Boolean).join(' ');
+}
+
+// Rehace los <select> de apartamento y de titular del panel de asignación según
+// los filtros de torre y apartamento. Se reconstruyen por JS en vez de ocultar
+// <option> con CSS, que varios navegadores ignoran.
+function filtrarTitularesSpot() {
+    const selTitular = document.getElementById('titularSpot');
+    if (!selTitular || zonaActual === null) return;
+
+    const titulares = titularesPorTipo[zonasData[zonaActual].tipo] ?? [];
+    const selTorre  = document.getElementById('filtroTorreSpot');
+    const selApto   = document.getElementById('filtroAptoSpot');
+    const torre     = selTorre ? selTorre.value : '';
+
+    // Apartamentos: solo los de la torre elegida. Si el apto que estaba
+    // seleccionado ya no pertenece a esa torre, el filtro queda en "todos".
+    if (selApto) {
+        const aptoPrevio = selApto.value;
+        const aptos = [...new Map(
+            titulares
+                .filter(t => t.apartamento_id && (torre === '' || String(t.torre_id) === torre))
+                .map(t => [String(t.apartamento_id), t])
+        )].sort((a, b) => ubicacionTitular(a[1]).localeCompare(ubicacionTitular(b[1]), 'es', { numeric: true }));
+
+        selApto.innerHTML = '<option value="">Todos los apartamentos</option>';
+        aptos.forEach(([id, t]) => {
+            const opt       = document.createElement('option');
+            opt.value       = id;
+            opt.textContent = torre === '' ? ubicacionTitular(t) : t.apartamento;
+            if (id === aptoPrevio) opt.selected = true;
+            selApto.appendChild(opt);
+        });
+    }
+
+    const apto         = selApto ? selApto.value : '';
+    const seleccionado = selTitular.value;
+    const filtrados    = titulares.filter(t =>
+        (torre === '' || String(t.torre_id)       === torre) &&
+        (apto  === '' || String(t.apartamento_id) === apto)
+    );
+
+    selTitular.innerHTML = '';
+    if (!titulares.length) {
+        selTitular.innerHTML = '<option value="">Sin titulares con vehículo de este tipo</option>';
+    } else if (!filtrados.length) {
+        selTitular.innerHTML = '<option value="">Ningún titular en esa unidad</option>';
+    } else {
+        selTitular.appendChild(new Option('— Selecciona titular —', ''));
+        filtrados.forEach(t => {
+            const opt       = document.createElement('option');
+            opt.value       = t.id;
+            const ubicacion = ubicacionTitular(t);
+            opt.textContent = t.nombre + ' ' + t.apellido + (ubicacion ? ` — ${ubicacion}` : '');
+            if (String(t.id) === seleccionado) opt.selected = true;
+            selTitular.appendChild(opt);
+        });
+    }
+    setTxt('contadorTitularesSpot', `${filtrados.length} de ${titulares.length}`);
 }
 
 function abrirEditarZona(id, nombre, tipo, total, ocupados) {

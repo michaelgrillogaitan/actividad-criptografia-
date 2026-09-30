@@ -198,11 +198,21 @@ class ParqueaderoModel extends BaseModel {
         return $stats;
     }
 
+    // Titulares candidatos a un puesto. Trae también su unidad vigente (torre y
+    // apartamento) porque el panel de asignación filtra por ellas.
     public function getTitularesParaAsignar(string $tipoZona): array {
+        $cols = "u.id, u.nombre, u.apellido,
+                    a.id AS apartamento_id, a.numero AS apartamento,
+                    t.id AS torre_id, t.nombre AS torre";
+        $unidad = "LEFT JOIN historial_propiedad hp ON hp.usuario_id = u.id AND hp.fecha_fin IS NULL
+             LEFT JOIN apartamentos a ON a.id = hp.apartamento_id
+             LEFT JOIN torres t ON t.id = a.torre_id";
+
         if (!$this->columnaExiste('usuarios', 'tipo_vehiculo')) {
             return $this->query(
-                "SELECT u.id, u.nombre, u.apellido FROM usuarios u
+                "SELECT {$cols} FROM usuarios u
                  JOIN roles r ON r.id = u.rol_id AND r.nombre IN ('titular','residente')
+                 {$unidad}
                  WHERE u.activo = 1 ORDER BY u.nombre, u.apellido"
             )->fetchAll();
         }
@@ -210,8 +220,9 @@ class ParqueaderoModel extends BaseModel {
             ? "u.tipo_vehiculo IN ('carro','ambos')"
             : "u.tipo_vehiculo IN ('moto','ambos')";
         return $this->query(
-            "SELECT u.id, u.nombre, u.apellido FROM usuarios u
+            "SELECT {$cols} FROM usuarios u
              JOIN roles r ON r.id = u.rol_id AND r.nombre IN ('titular','residente')
+             {$unidad}
              WHERE u.activo = 1 AND {$cond}
              ORDER BY u.nombre, u.apellido"
         )->fetchAll();
