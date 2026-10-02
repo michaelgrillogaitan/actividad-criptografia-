@@ -23,6 +23,7 @@ SET NAMES utf8mb4;
 --  LIMPIEZA (orden inverso de FK)
 -- -------------------------------------------------------------
 DROP TABLE IF EXISTS vehiculos_usuario;
+DROP TABLE IF EXISTS documentos_llamado;
 DROP TABLE IF EXISTS llamados_atencion;
 DROP TABLE IF EXISTS reservas;
 DROP TABLE IF EXISTS espacios_reserva;
@@ -36,6 +37,7 @@ DROP TABLE IF EXISTS medidas_ticket;
 DROP TABLE IF EXISTS comentarios_ticket;
 DROP TABLE IF EXISTS tickets;
 DROP TABLE IF EXISTS categorias_ticket;
+DROP TABLE IF EXISTS adjuntos_noticia;
 DROP TABLE IF EXISTS noticias;
 DROP TABLE IF EXISTS pagos;
 DROP TABLE IF EXISTS facturas;
@@ -275,6 +277,7 @@ CREATE TABLE facturas (
     total            DECIMAL(12,2) AS (monto_base + cargo_gestion + mora_acumulada) STORED,
     fecha_limite     DATE          NOT NULL,
     estado                    ENUM('pagado','pendiente','mora') NOT NULL DEFAULT 'pendiente',
+    fecha_pago                TIMESTAMP     NULL DEFAULT NULL,
     status_archivado          TINYINT(1)    NOT NULL DEFAULT 0,
     notif_mora_enviada        TINYINT(1)    NOT NULL DEFAULT 0,
     notif_recordatorio_enviada TINYINT(1)   NOT NULL DEFAULT 0,
@@ -507,6 +510,20 @@ CREATE TABLE noticias (
     FOREIGN KEY (autor_id) REFERENCES usuarios(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Fotos y documentos adjuntos a una noticia (varios por noticia)
+CREATE TABLE adjuntos_noticia (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    noticia_id      INT UNSIGNED NOT NULL,
+    tipo            ENUM('imagen','documento') NOT NULL,
+    nombre_original VARCHAR(255) NOT NULL,
+    archivo         VARCHAR(255) NOT NULL,
+    extension       VARCHAR(10)  NOT NULL,
+    tamano          INT UNSIGNED NOT NULL DEFAULT 0,
+    creado_en       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_an_noticia (noticia_id),
+    FOREIGN KEY (noticia_id) REFERENCES noticias(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- =============================================================
 --  8. AUDITORÍA
 -- =============================================================
@@ -540,6 +557,22 @@ CREATE TABLE llamados_atencion (
     FOREIGN KEY (usuario_id)   REFERENCES usuarios(id) ON DELETE CASCADE,
     FOREIGN KEY (creado_por)   REFERENCES usuarios(id),
     FOREIGN KEY (retirado_por) REFERENCES usuarios(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Soportes adjuntos a un llamado de atención (PDF, Word o fotos). Los ven el staff
+-- del módulo y el titular al que va dirigido.
+CREATE TABLE documentos_llamado (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    llamado_id      INT UNSIGNED NOT NULL,
+    subido_por      INT UNSIGNED NOT NULL,
+    nombre_original VARCHAR(255) NOT NULL,
+    archivo         VARCHAR(255) NOT NULL,
+    extension       VARCHAR(10)  NOT NULL,
+    tamano          INT UNSIGNED NOT NULL DEFAULT 0,
+    creado_en       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_dl_llamado (llamado_id),
+    FOREIGN KEY (llamado_id) REFERENCES llamados_atencion(id) ON DELETE CASCADE,
+    FOREIGN KEY (subido_por) REFERENCES usuarios(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =============================================================

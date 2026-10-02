@@ -40,9 +40,9 @@ $menus = [
     ],
     'celador' => [
         ['icon' => 'fa-house',          'label' => 'Inicio',           'href' => $base . 'celador/dashboard.php'],
-        ['icon' => 'fa-circle-plus',    'label' => 'Nueva Solicitud',  'href' => $base . 'celador/crear_ticket.php'],
-        ['icon' => 'fa-list-check',     'label' => 'Mis Solicitudes',  'href' => $base . 'celador/mis_tickets.php'],
-        ['icon' => 'fa-calendar-check', 'label' => 'Reservas',         'href' => $base . 'celador/reservas.php'],
+        ['icon' => 'fa-circle-plus',    'label' => 'Nuevo Reporte',    'href' => $base . 'celador/crear_ticket.php'],
+        ['icon' => 'fa-list-check',     'label' => 'Mis Reportes',     'href' => $base . 'celador/mis_tickets.php'],
+        ['icon' => 'fa-calendar-check', 'label' => 'Reservas y Autorizaciones', 'href' => $base . 'celador/reservas.php'],
         // Reutiliza la vista del titular: ahí las encuestas ya están limitadas a
         // usuario_rol === 'titular', así que el celador solo ve los comunicados.
         ['icon' => 'fa-newspaper',      'label' => 'Noticias',         'href' => $base . 'titular/noticias.php'],

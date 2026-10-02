@@ -16,6 +16,7 @@ $titulares = $model->getTitulares();
 $todos     = $model->getTodos(false);
 
 $conteos   = $model->getConteoPorTitular();
+$documentos = $model->getDocumentosPorLlamados(array_column($todos, 'id'));
 
 $activos   = array_values(array_filter($todos, fn($l) => (int) $l['activo'] === 1));
 $retirados = array_values(array_filter($todos, fn($l) => (int) $l['activo'] === 0));
@@ -134,6 +135,7 @@ $pageTitle = 'Llamados de Atención – Habbit';
                         · Emitido por <?= htmlspecialchars($l['emisor_nombre'] . ' ' . $l['emisor_apellido']) ?>
                         (<?= htmlspecialchars(ucfirst($l['emisor_rol'])) ?>)
                     </p>
+                    <?php $docsLlamado = $documentos[$l['id']] ?? []; include __DIR__ . '/../layouts/_documentos_llamado.php'; ?>
                 </div>
 
                 <form method="POST" action="<?= BASE_URL ?>routes/llamados.php" class="shrink-0"
@@ -182,6 +184,7 @@ $pageTitle = 'Llamados de Atención – Habbit';
                     por <?= htmlspecialchars($l['retirador_nombre'] . ' ' . $l['retirador_apellido']) ?>
                     <?php endif; ?>
                 </p>
+                <?php $docsLlamado = $documentos[$l['id']] ?? []; include __DIR__ . '/../layouts/_documentos_llamado.php'; ?>
             </div>
             <?php endforeach; ?>
         </div>
@@ -206,6 +209,7 @@ $pageTitle = 'Llamados de Atención – Habbit';
         <p class="text-sm text-slate-500">No hay titulares activos registrados.</p>
         <?php else: ?>
         <form method="POST" action="<?= BASE_URL ?>routes/llamados.php" class="space-y-4"
+              enctype="multipart/form-data"
               id="formLlamado" onsubmit="return revisarReincidencia(event)">
             <?= Auth::campoCsrf() ?>
             <input type="hidden" name="action" value="crear">
@@ -269,6 +273,16 @@ $pageTitle = 'Llamados de Atención – Habbit';
                 <textarea id="llamadoDesc" name="descripcion" required rows="4" maxlength="1000"
                           placeholder="Describe la situación: fecha, lugar, detalles relevantes…"
                           class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"></textarea>
+            </div>
+
+            <div>
+                <label for="llamadoDocs" class="block text-sm font-medium text-slate-700 mb-1.5">
+                    Documentos adjuntos <span class="font-normal text-slate-400">(opcional)</span>
+                </label>
+                <input type="file" id="llamadoDocs" name="documentos[]" multiple
+                       accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                       class="block w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-primary/10 file:text-primary file:font-medium hover:file:bg-primary/20 file:cursor-pointer">
+                <p class="text-[11px] text-slate-400 mt-1">PDF, Word, JPG o PNG · hasta 5 archivos de 10 MB. El titular podrá descargarlos.</p>
             </div>
 
             <p class="text-xs text-slate-400">

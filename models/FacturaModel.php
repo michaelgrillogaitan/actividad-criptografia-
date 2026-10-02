@@ -270,13 +270,16 @@ class FacturaModel extends BaseModel {
                  monto_base   = ?,
                  periodo      = ?,
                  fecha_limite = ?,
-                 estado       = ?
+                 estado       = ?,
+                 -- Pasarla a pagada a mano fija la fecha (si no tenía); sacarla de pagada la borra
+                 fecha_pago   = CASE WHEN ? = 'pagado' THEN COALESCE(fecha_pago, NOW()) ELSE NULL END
              WHERE id = ?",
             [
                 $data['concepto_id'],
                 $data['monto_base'],
                 $data['periodo'],
                 $data['fecha_limite'],
+                $data['estado'],
                 $data['estado'],
                 $id,
             ]
@@ -475,13 +478,19 @@ class FacturaModel extends BaseModel {
 
     public function marcarPagado(int $facturaId): void {
         $this->query(
-            "UPDATE facturas SET estado = 'pagado', mora_acumulada = 0 WHERE id = ?",
+            "UPDATE facturas SET estado = 'pagado', mora_acumulada = 0, fecha_pago = NOW() WHERE id = ?",
             [$facturaId]
         );
     }
 
     public function getEstadisticasCartera(): array {
-        $total = (int)$this->query("SELECT COUNT(*) FROM apartamentos WHERE activo = 1")->fetchColumn();
+        // El JOIN a torres deja fuera apartamentos huérfanos (de torres ya eliminadas),
+        // que inflaban el total y por lo tanto «Apartamentos al día»
+        $total = (int)$this->query(
+            "SELECT COUNT(*) FROM apartamentos a
+             JOIN torres t ON t.id = a.torre_id
+             WHERE a.activo = 1"
+        )->fetchColumn();
 
         // Apartamentos con al menos una factura en mora real
         $enMora = (int)$this->query(
@@ -684,7 +693,7 @@ class FacturaModel extends BaseModel {
     }
 
     public function getFacturasDetallePeriodo(string $desde, string $hasta, string $estado = ''): array {
-        $sql = "SELECT f.id, f.periodo, f.fecha_limite, f.estado,
+        $sql = "SELECT f.id, f.periodo, f.fecha_limite, f.estado, f.fecha_pago,
                        f.monto_base, f.cargo_gestion, f.mora_acumulada, f.total,
                        cc.nombre AS concepto, cc.tipo,
                        u.nombre, u.apellido,

@@ -13,6 +13,7 @@ $titular_id = (int) $_SESSION['usuario_id'];
 $todos      = $lam->getPorUsuario($titular_id, false);
 $vigentes   = array_values(array_filter($todos, fn($l) => (int) $l['activo'] === 1));
 $retirados  = array_values(array_filter($todos, fn($l) => (int) $l['activo'] === 0));
+$documentos = $lam->getDocumentosPorLlamados(array_column($todos, 'id'));
 
 $pageTitle = 'Mis Llamados de Atención – Habbit';
 ?>
@@ -71,6 +72,7 @@ $pageTitle = 'Mis Llamados de Atención – Habbit';
                 · Emitido por <?= htmlspecialchars($l['emisor_nombre'] . ' ' . $l['emisor_apellido']) ?>
                 (<?= htmlspecialchars(ucfirst($l['emisor_rol'])) ?>)
             </p>
+            <?php $docsLlamado = $documentos[$l['id']] ?? []; include __DIR__ . '/../layouts/_documentos_llamado.php'; ?>
         </div>
         <?php endforeach; ?>
     </div>
@@ -103,6 +105,7 @@ $pageTitle = 'Mis Llamados de Atención – Habbit';
                         <?php endif; ?>
                     <?php endif; ?>
                 </p>
+                <?php $docsLlamado = $documentos[$l['id']] ?? []; include __DIR__ . '/../layouts/_documentos_llamado.php'; ?>
             </div>
             <?php endforeach; ?>
         </div>

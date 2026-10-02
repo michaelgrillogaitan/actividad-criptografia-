@@ -94,6 +94,7 @@ $totalDeuda = array_sum(array_map(
                         <th class="px-5 py-3 text-left font-medium">Concepto</th>
                         <th class="px-5 py-3 text-left font-medium">Período</th>
                         <th class="px-5 py-3 text-left font-medium">Vencimiento</th>
+                        <th class="px-5 py-3 text-left font-medium">Fecha de pago</th>
                         <th class="px-5 py-3 text-right font-medium">Base</th>
                         <th class="px-5 py-3 text-right font-medium">Mora</th>
                         <th class="px-5 py-3 text-right font-medium">Total</th>
@@ -104,7 +105,7 @@ $totalDeuda = array_sum(array_map(
                 <tbody class="divide-y divide-slate-50">
                     <?php if (empty($facturasFiltradas)): ?>
                     <tr>
-                        <td colspan="8" class="px-5 py-12 text-center text-slate-400">
+                        <td colspan="10" class="px-5 py-12 text-center text-slate-400">
                             <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>
                             No hay facturas para este filtro.
                         </td>
@@ -144,6 +145,7 @@ $totalDeuda = array_sum(array_map(
                         <td class="px-5 py-4 font-medium text-dark"><?= htmlspecialchars($f['concepto']) ?></td>
                         <td class="px-5 py-4 text-slate-500"><?= date('M Y', strtotime($f['periodo'])) ?></td>
                         <td class="px-5 py-4 text-slate-500"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
+                        <td class="px-5 py-4 <?= !empty($f['fecha_pago']) ? 'text-green-600 font-medium' : 'text-slate-300' ?>"><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
                         <td class="px-5 py-4 text-right">$<?= number_format($f['monto_base'], 0, ',', '.') ?></td>
                         <td class="px-5 py-4 text-right <?= $f['mora_acumulada'] > 0 ? 'text-red-600 font-medium' : 'text-slate-400' ?>">
                             $<?= number_format($f['mora_acumulada'], 0, ',', '.') ?>

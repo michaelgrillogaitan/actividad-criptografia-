@@ -9,6 +9,7 @@ $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS)
 
 match ($action) {
     'crear'   => $ctrl->crear(),
-    'retirar' => $ctrl->retirar(),
+    'retirar'   => $ctrl->retirar(),
+    'descargar' => $ctrl->descargar(),
     default   => header('Location: ' . BASE_URL . 'views/administrador/llamados.php'),
 };

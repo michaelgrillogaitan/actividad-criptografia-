@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
 require_once __DIR__ . '/../../models/ReservaModel.php';
 require_once __DIR__ . '/../../models/EncuestaModel.php';
+require_once __DIR__ . '/../../models/NoticiaAdjuntoModel.php';
 
 Auth::requerir(['titular','administrador','contador','celador']);
 
@@ -26,6 +27,7 @@ class NoticiaModel extends BaseModel {
 
 $nm        = new NoticiaModel();
 $noticias  = $nm->getPublicadas();
+$adjuntos  = (new NoticiaAdjuntoModel())->getPorNoticias(array_column($noticias, 'id'));
 $rm        = new ReservaModel();
 $reservas  = $rm->getReservasActivasProximas();
 
@@ -124,6 +126,7 @@ function renderContenidoNoticia(string $texto): string {
                 <div class="px-6 pb-5 pt-1 space-y-1 border-t border-slate-100">
                     <?= renderContenidoNoticia($n['contenido']) ?>
                 </div>
+                <?php $adjNoticia = $adjuntos[$n['id']] ?? []; include __DIR__ . '/../layouts/_adjuntos_noticia.php'; ?>
             </div>
         </article>
         <?php endforeach; ?>

@@ -86,6 +86,7 @@ $pageTitle = 'Mis Solicitudes – Habbit';
                     <span class="w-1.5 h-1.5 rounded-full <?= $ec['dot'] ?>"></span>
                     <?= $ec['label'] ?>
                 </span>
+                <span class="text-primary text-sm font-semibold" title="Número de solicitud">#<?= (int)$t['id'] ?></span>
             </div>
 
             <!-- Contenido -->

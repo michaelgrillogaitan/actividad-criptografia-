@@ -118,6 +118,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── sidebar.php                → Menú por rol (+ topbar móvil)
 │   │   ├── chatbot_widget.php         → Widget flotante del chatbot
 │   │   ├── _alert.php                 → Render de $_SESSION['success'] / ['error']
+│   │   ├── _monitor_morosidad.php    → Modal «Monitor de morosidad» (admin y contador; espera $morosidad)
 │   │   ├── _ticket_kpis.php           → Fila de 7 KPIs de solicitudes (espera $statsBase)
 │   │   ├── _documentos_titular.php    → Documentos que el contador dirige al autor (espera $docsTicket)
 │   │   └── _logo_conjunto.php        → Logo del conjunto en el inicio de todos los roles (menos admin)
@@ -178,7 +179,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 }
 ```
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -204,6 +205,9 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `tickets` | `estado` amplía su `ENUM` con 3 valores para el ciclo propio del Administrador (`en_revision`, `en_tramite`, `tramitado`) | v16 |
 | *(tabla nueva)* `documentos_ticket` | Comprobantes PDF/Word del proceso, visibles solo para administrador y convivencia — ver «Documentos de proceso» | v16 |
 | `documentos_ticket` | `visibilidad ENUM('interno','titular') DEFAULT 'interno'` — a quién va dirigido el documento | v17 |
+| *(tabla nueva)* `adjuntos_noticia` | Fotos y documentos de una noticia (varios por noticia) — ver «Adjuntos de noticias» | v27 |
+| `facturas` | `fecha_pago TIMESTAMP NULL` — cuándo se pagó. La fija `FacturaModel::marcarPagado()` (los dos caminos de pago pasan por ahí) y `actualizar()` al editar a mano; las ya pagadas se rellenaron con su último `pagos.fecha_pago` (las marcadas a mano sin pago quedan en NULL) | v26 |
+| *(tabla nueva)* `documentos_llamado` | Soportes (PDF/Word/JPG/PNG) adjuntos a un llamado de atención — ver «Documentos adjuntos al llamado» | v25 |
 | *(tabla nueva)* `permisos_vehiculo` | Permiso para cambiar la información de vehículo: las dos fotos, el estado y el código de un solo uso. Siembra además la categoría de ticket «Autorización de cambio de información de vehículo» con `activo = 0` | v24 |
 | *(tabla nueva)* `medidas_ticket` | Medidas (sanciones) marcadas por el Admin sobre una solicitud, una fila por medida con quién y cuándo | v23 |
 | `comentarios_ticket` | `interno TINYINT(1) NOT NULL DEFAULT 0` — separa las notas internas del staff de la conversación con quien radicó la solicitud | v22 |
@@ -642,6 +646,20 @@ resetea al cambiar de titular. Los conteos vienen de `LlamadoAtencionModel::getC
 viajan embebidos en el arreglo `TITULARES`; además marcan la opción del `<select>` («⚠ N llamados») y
 un aviso en vivo bajo el selector. Todo es en cliente: el servidor no bloquea ni exige la confirmación.
 
+### Documentos adjuntos al llamado (v25)
+Al emitir un llamado se pueden adjuntar **hasta 5 archivos** (PDF, Word, JPG o PNG, máx. 10 MB c/u),
+opcionales, en el campo `documentos[]` del modal. Tabla `documentos_llamado`.
+
+- `LlamadoController::archivosRecibidos()` valida **todos** los archivos (extensión + `finfo`) **antes** de
+  crear el llamado: si uno no sirve se rechaza el envío completo, para no dejar un llamado a medias.
+- Se guardan en `uploads/documentos/` (bloqueada por `.htaccess`) con prefijo `lla_` y solo se sirven por
+  `routes/llamados.php?action=descargar`, que deja pasar a administrador/convivencia y al **titular al que va
+  dirigido** el llamado.
+- Se muestran con el partial `views/layouts/_documentos_llamado.php` (espera `$docsLlamado`, va con
+  `include` dentro del `foreach`) en la vista del staff y en `titular/mis_llamados.php`, también en el
+  historial de retirados.
+- No se pueden agregar ni quitar adjuntos después de emitido el llamado.
+
 ### Notificación
 Al emitirse se envía el correo `llamado_atencion` al titular (`views/emails/llamado_atencion.php`), dentro del `try/catch` habitual para que un fallo de SMTP nunca tumbe la creación del llamado.
 
@@ -701,6 +719,26 @@ pasaría a una fila de `parametros`.
 - Visible para el titular en `views/titular/reservas.php` desde el momento de la reserva, y en sus correos.
 - El celador (o el admin) lo valida con `action=confirmar_codigo`. Se rechaza si: no existe, la reserva está cancelada, **aún no está pagada**, no es del día de hoy, o el código ya fue verificado antes. Al validarlo se guardan `codigo_verificado_en` y `verificado_por`.
 - La vista del celador **no muestra el código** de las reservas del día a propósito: el residente debe presentarlo, no leerse de la pantalla.
+
+---
+
+## Adjuntos de noticias (v27)
+
+Al crear una noticia el admin adjunta **hasta 10 fotos** (JPG/PNG/GIF/WEBP, 8 MB c/u) y **hasta 5 documentos**
+(PDF/Word/Excel, 10 MB c/u). Tabla `adjuntos_noticia`, lógica en `models/NoticiaAdjuntoModel.php` (modelo propio
+porque las dos vistas de noticias declaran cada una su clase local).
+
+- **Fotos** → `uploads/noticias/`, servidas directo (se ven en línea). **Documentos** → `uploads/documentos/`
+  (bloqueada) y solo por `routes/noticias.php?action=descargar`, que exige sesión; un borrador solo lo baja el admin.
+- Todos los archivos se validan (extensión + `finfo`) **antes** de crear la noticia: si uno falla no se crea nada
+  ni sale la circular.
+- Antes, una foto de celular de más de 6 MB superaba `post_max_size`: PHP descartaba el formulario entero y el
+  admin solo veía «token de seguridad inválido». Ahora el `.htaccess` sube los límites (10M / 64M) y la vista
+  detecta el POST vacío con `CONTENT_LENGTH > 0` y da un mensaje claro. **En el hosting `php_value` del
+  `.htaccess` puede ignorarse** (PHP-FPM): ahí los límites se fijan en cPanel → MultiPHP INI Editor.
+- La preview del formulario usa `FileReader` (data:), no `blob:`: la CSP del `.htaccess` solo permite `img-src 'self' data:`.
+- `noticias.imagen_url` (la imagen única de antes) se conserva y se sigue mostrando en las noticias viejas.
+- Partial de visualización: `views/layouts/_adjuntos_noticia.php` (espera `$adjNoticia`, va con `include`).
 
 ---
 
@@ -867,7 +905,7 @@ Michael eligió **Brevo** frente a Mailgun. `EmailService` tiene ahora **dos tra
 Accesible para roles `contador` y `administrador`.
 
 ### Vistas
-- `views/contador/dashboard.php` — KPIs del período
+- `views/contador/dashboard.php` — KPIs del período + **Monitor de morosidad** (tarjeta en «Accesos rápidos» que abre el mismo modal del admin)
 - `views/contador/reporte.php` — 3 tabs: Por Concepto, Por Torre, Detalle Facturas
 - `views/contador/exportar.php` — genera PDF / Excel / CSV según `?format=`
 
@@ -1092,7 +1130,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v24**)
+- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v27**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
   (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión

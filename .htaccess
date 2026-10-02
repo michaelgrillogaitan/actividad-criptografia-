@@ -31,8 +31,10 @@ DirectoryIndex index.php
 
 # Limites PHP
 <IfModule php_module>
-    php_value upload_max_filesize 5M
-    php_value post_max_size       6M
+    # Noticias: hasta 10 fotos de 8 MB + 5 documentos de 10 MB en un mismo envío
+    php_value upload_max_filesize 10M
+    php_value post_max_size       64M
+    php_value max_file_uploads    20
     php_value max_execution_time  30
     php_flag  display_errors      Off
     php_flag  log_errors          On

@@ -78,8 +78,8 @@ if ($format === 'excel') {
 
     // Hoja 3: Facturas individuales
     $xlsx->addSheet('Detalle Facturas');
-    $xlsx->setColumnTypes(['string', 'string', 'string', 'string', 'string', 'string', 'currency', 'currency', 'string']);
-    $xlsx->addRow(['Residente', 'Torre', 'Apto', 'Concepto', 'Período', 'Vence', 'Total ($)', 'Mora ($)', 'Estado'], bold: true);
+    $xlsx->setColumnTypes(['string', 'string', 'string', 'string', 'string', 'string', 'string', 'currency', 'currency', 'string']);
+    $xlsx->addRow(['Residente', 'Torre', 'Apto', 'Concepto', 'Período', 'Vence', 'Pagada', 'Total ($)', 'Mora ($)', 'Estado'], bold: true);
 
     foreach ($detalle as $f) {
         $xlsx->addRow([
@@ -89,6 +89,7 @@ if ($format === 'excel') {
             $f['concepto'],
             date('m/Y', strtotime($f['periodo'])),
             date('d/m/Y', strtotime($f['fecha_limite'])),
+            !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '',
             (float) $f['total'],
             (float) $f['mora_acumulada'],
             ucfirst($f['estado']),
@@ -97,7 +98,7 @@ if ($format === 'excel') {
     if (!empty($detalle)) {
         $xlsx->addRow([
             'TOTAL (' . count($detalle) . ' registros)',
-            '', '', '', '', '',
+            '', '', '', '', '', '',
             (float) array_sum(array_column($detalle, 'total')),
             (float) array_sum(array_column($detalle, 'mora_acumulada')),
             '',
@@ -143,7 +144,7 @@ if ($format === 'csv') {
         fputcsv($out, ['TOTAL', '', '', number_format($totT,2,',','.'), number_format($totC,2,',','.'), number_format($totP,2,',','.'), number_format($totM,2,',','.'), ''], ';');
 
     } elseif ($tab === 'detalle') {
-        fputcsv($out, ['Residente', 'Torre', 'Apto', 'Concepto', 'Período', 'Vence', 'Total ($)', 'Mora ($)', 'Estado'], ';');
+        fputcsv($out, ['Residente', 'Torre', 'Apto', 'Concepto', 'Período', 'Vence', 'Pagada', 'Total ($)', 'Mora ($)', 'Estado'], ';');
         foreach ($detalle as $f) {
             fputcsv($out, [
                 $f['nombre'] . ' ' . $f['apellido'],
@@ -152,6 +153,7 @@ if ($format === 'csv') {
                 $f['concepto'],
                 date('m/Y', strtotime($f['periodo'])),
                 date('d/m/Y', strtotime($f['fecha_limite'])),
+                !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '',
                 number_format($f['total'],          2, ',', '.'),
                 number_format($f['mora_acumulada'], 2, ',', '.'),
                 $f['estado'],
@@ -159,7 +161,7 @@ if ($format === 'csv') {
         }
         if (!empty($detalle)) {
             fputcsv($out, [
-                'TOTAL (' . count($detalle) . ')', '', '', '', '', '',
+                'TOTAL (' . count($detalle) . ')', '', '', '', '', '', '',
                 number_format(array_sum(array_column($detalle, 'total')),          2, ',', '.'),
                 number_format(array_sum(array_column($detalle, 'mora_acumulada')), 2, ',', '.'),
                 '',

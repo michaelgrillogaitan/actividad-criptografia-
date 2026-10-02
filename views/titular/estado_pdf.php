@@ -101,6 +101,7 @@ if (!empty($facturas)) {
                 <th>Período</th>
                 <th>Concepto</th>
                 <th>Vencimiento</th>
+                <th>Fecha de pago</th>
                 <th style="text-align:right">Base</th>
                 <th style="text-align:right">Mora</th>
                 <th style="text-align:right">Total</th>
@@ -119,6 +120,7 @@ if (!empty($facturas)) {
                 <td><?= date('M Y', strtotime($f['periodo'])) ?></td>
                 <td><?= htmlspecialchars($f['concepto']) ?></td>
                 <td><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
+                <td><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
                 <td style="text-align:right">$<?= number_format($f['monto_base'],    0, ',', '.') ?></td>
                 <td style="text-align:right;<?= $f['mora_acumulada'] > 0 ? 'color:#ef4444' : 'color:#cbd5e1' ?>">
                     $<?= number_format($f['mora_acumulada'], 0, ',', '.') ?>
@@ -132,7 +134,7 @@ if (!empty($facturas)) {
         </tbody>
         <tfoot>
             <tr>
-                <td colspan="3">TOTAL</td>
+                <td colspan="4">TOTAL</td>
                 <td style="text-align:right">$<?= number_format(array_sum(array_column($facturas,'monto_base')),    0, ',', '.') ?></td>
                 <td style="text-align:right;color:#ef4444">$<?= number_format(array_sum(array_column($facturas,'mora_acumulada')), 0, ',', '.') ?></td>
                 <td style="text-align:right">$<?= number_format(array_sum(array_column($facturas,'total')),         0, ',', '.') ?></td>

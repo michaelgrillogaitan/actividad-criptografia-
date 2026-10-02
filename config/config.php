@@ -930,4 +930,96 @@ if (empty($_SESSION['_migrated_v24'])) {
     $_SESSION['_migrated_v24'] = true;
 }
 
+// ─── Migración v25: documentos adjuntos a los llamados de atención ──────────
+if (empty($_SESSION['_migrated_v25'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Soportes (PDF, Word o fotos) que adjunta quien emite el llamado. Los ve el
+        // staff del módulo y el titular al que va dirigido; el archivo vive en
+        // uploads/documentos/ (bloqueada por .htaccess) y solo sale por routes/llamados.php.
+        $__pdo->exec(
+            "CREATE TABLE IF NOT EXISTS documentos_llamado (
+                id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                llamado_id      INT UNSIGNED NOT NULL,
+                subido_por      INT UNSIGNED NOT NULL,
+                nombre_original VARCHAR(255) NOT NULL,
+                archivo         VARCHAR(255) NOT NULL,
+                extension       VARCHAR(10)  NOT NULL,
+                tamano          INT UNSIGNED NOT NULL DEFAULT 0,
+                creado_en       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_dl_llamado (llamado_id),
+                FOREIGN KEY (llamado_id) REFERENCES llamados_atencion(id) ON DELETE CASCADE,
+                FOREIGN KEY (subido_por) REFERENCES usuarios(id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        unset($__pdo);
+    } catch (Throwable $e) {
+        error_log('[Migración v25] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v25'] = true;
+}
+
+// ─── Migración v26: fecha en que se pagó cada factura ──────────────────────
+if (empty($_SESSION['_migrated_v26'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Va en la factura y no se deriva de pagos porque el botón «marcar como pagada»
+        // del admin (FacturaController::marcarPagado()) no crea fila en pagos. La fija
+        // FacturaModel::marcarPagado(), que es por donde pasan los dos caminos de pago.
+        $__hay = $__pdo->query("SHOW COLUMNS FROM facturas LIKE 'fecha_pago'")->fetch();
+        if (!$__hay) {
+            $__pdo->exec("ALTER TABLE facturas ADD COLUMN fecha_pago TIMESTAMP NULL DEFAULT NULL AFTER estado");
+            // Facturas ya pagadas: se toma la fecha de su último pago registrado. Las que
+            // se marcaron a mano no tienen pagos y quedan en NULL (fecha desconocida).
+            $__pdo->exec(
+                "UPDATE facturas f
+                 JOIN (SELECT factura_id, MAX(fecha_pago) AS fp FROM pagos GROUP BY factura_id) p
+                   ON p.factura_id = f.id
+                 SET f.fecha_pago = p.fp
+                 WHERE f.estado = 'pagado'"
+            );
+        }
+
+        unset($__pdo, $__hay);
+    } catch (Throwable $e) {
+        error_log('[Migración v26] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v26'] = true;
+}
+
+// ─── Migración v27: fotos y documentos adjuntos a las noticias ──────────────
+if (empty($_SESSION['_migrated_v27'])) {
+    try {
+        require_once __DIR__ . '/database.php';
+        $__pdo = Database::getConnection();
+
+        // Varias fotos y documentos por noticia (ver NoticiaAdjuntoModel). La columna
+        // noticias.imagen_url se conserva para las noticias que ya tenían su imagen única.
+        $__pdo->exec(
+            "CREATE TABLE IF NOT EXISTS adjuntos_noticia (
+                id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                noticia_id      INT UNSIGNED NOT NULL,
+                tipo            ENUM('imagen','documento') NOT NULL,
+                nombre_original VARCHAR(255) NOT NULL,
+                archivo         VARCHAR(255) NOT NULL,
+                extension       VARCHAR(10)  NOT NULL,
+                tamano          INT UNSIGNED NOT NULL DEFAULT 0,
+                creado_en       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_an_noticia (noticia_id),
+                FOREIGN KEY (noticia_id) REFERENCES noticias(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        unset($__pdo);
+    } catch (Throwable $e) {
+        error_log('[Migración v27] ' . $e->getMessage());
+    }
+    $_SESSION['_migrated_v27'] = true;
+}
+
 require_once __DIR__ . '/helpers.php';

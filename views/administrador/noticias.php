@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
 require_once __DIR__ . '/../../models/ReservaModel.php';
 require_once __DIR__ . '/../../models/EncuestaModel.php';
+require_once __DIR__ . '/../../models/NoticiaAdjuntoModel.php';
 
 Auth::requerir('administrador');
 
@@ -24,11 +25,12 @@ class NoticiaAdminModel extends BaseModel {
              ORDER BY n.creado_en DESC"
         )->fetchAll();
     }
-    public function crear(int $autorId, string $titulo, string $contenido, ?string $imagenUrl = null): void {
+    public function crear(int $autorId, string $titulo, string $contenido, ?string $imagenUrl = null): int {
         $this->query(
             "INSERT INTO noticias (autor_id, titulo, contenido, imagen_url) VALUES (?, ?, ?, ?)",
             [$autorId, $titulo, $contenido, $imagenUrl]
         );
+        return (int) $this->db->lastInsertId();
     }
     public function getById(int $id): array|false {
         return $this->query("SELECT * FROM noticias WHERE id = ?", [$id])->fetch();
@@ -41,7 +43,8 @@ class NoticiaAdminModel extends BaseModel {
     }
 }
 
-$nm = new NoticiaAdminModel();
+$nm  = new NoticiaAdminModel();
+$adm = new NoticiaAdjuntoModel();
 
 function _noticias_enviar_email(NoticiaAdminModel $nm, string $titulo, string $contenidoPlano): int {
     try {
@@ -88,6 +91,14 @@ function renderContenidoNoticia(string $texto): string {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Si los archivos superan post_max_size, PHP descarta el formulario completo ($_POST y
+    // $_FILES llegan vacíos) y lo único visible era «token de seguridad inválido».
+    if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        $_SESSION['error'] = 'Los archivos adjuntos superan el tamaño total permitido ('
+            . ini_get('post_max_size') . '). Reduce la cantidad o el peso de las fotos.';
+        header('Location: noticias.php');
+        exit;
+    }
     Auth::verificarCsrf();
     $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
 
@@ -99,29 +110,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $contenido = filter_input(INPUT_POST, 'contenido', FILTER_UNSAFE_RAW);
 
         if ($titulo && $contenido) {
-            $imagenUrl = null;
-
-            if (!empty($_FILES['imagen']['name'])) {
-                $ext        = strtolower(pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION));
-                $permitidos = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-                $maxBytes   = 5 * 1024 * 1024;
-
-                if (!in_array($ext, $permitidos) || $_FILES['imagen']['size'] > $maxBytes || $_FILES['imagen']['error'] !== UPLOAD_ERR_OK) {
-                    $_SESSION['error'] = 'Imagen inválida. Solo JPG, PNG, GIF o WEBP · máximo 5 MB.';
+            // Se validan todos los adjuntos antes de crear la noticia: si uno no sirve se
+            // rechaza el envío completo y no queda una noticia a medias (ni circular enviada).
+            $fotos = NoticiaAdjuntoModel::validar('fotos', 'imagen');
+            $docs  = is_string($fotos) ? [] : NoticiaAdjuntoModel::validar('documentos', 'documento');
+            foreach ([$fotos, $docs] as $res) {
+                if (is_string($res)) {
+                    $_SESSION['error'] = $res;
                     header('Location: noticias.php');
                     exit;
                 }
-
-                $nombre = 'noticia_' . bin2hex(random_bytes(8)) . '.' . $ext;
-                if (!move_uploaded_file($_FILES['imagen']['tmp_name'], UPLOAD_DIR . $nombre)) {
-                    $_SESSION['error'] = 'No se pudo guardar la imagen. Verifica permisos del directorio uploads/.';
-                    header('Location: noticias.php');
-                    exit;
-                }
-                $imagenUrl = $nombre;
             }
 
-            $nm->crear($_SESSION['usuario_id'], $titulo, strip_tags($contenido), $imagenUrl);
+            $noticiaId = $nm->crear($_SESSION['usuario_id'], $titulo, strip_tags($contenido));
+            $fallidos  = $adm->guardar($noticiaId, array_merge($fotos, $docs));
+            if ($fallidos) {
+                $_SESSION['error'] = "No se pudo guardar $fallidos de los archivos adjuntos. Verifica permisos del directorio uploads/.";
+            }
             $_SESSION['success']  = 'Comunicado publicado.';
             $emailTitulo          = $titulo;
             $emailContenido       = strip_tags($contenido);
@@ -143,6 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ruta = UPLOAD_DIR . $noticia['imagen_url'];
             if (file_exists($ruta)) unlink($ruta);
         }
+        if ($noticia) { $adm->borrarArchivos($id); }
         $nm->eliminar($id);
         $_SESSION['success'] = 'Comunicado eliminado.';
     }
@@ -165,6 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $noticias  = $nm->getTodas();
+$adjuntos  = $adm->getPorNoticias(array_column($noticias, 'id'));
 $rm        = new ReservaModel();
 $reservas  = $rm->getReservasActivasProximas();
 $em        = new EncuestaModel();
@@ -214,7 +221,15 @@ $pageTitle = 'Noticias – Habbit';
                             </span>
                             <span class="font-semibold text-dark text-sm truncate"><?= htmlspecialchars($n['titulo']) ?></span>
                         </div>
-                        <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars($n['autor']) ?> · <?= date('d/m/Y H:i', strtotime($n['creado_en'])) ?></p>
+                        <p class="text-xs text-slate-400 mt-0.5">
+                            <?= htmlspecialchars($n['autor']) ?> · <?= date('d/m/Y H:i', strtotime($n['creado_en'])) ?>
+                            <?php if (!empty($adjuntos[$n['id']]['imagen'])): ?>
+                            · <i class="fa-solid fa-image"></i> <?= count($adjuntos[$n['id']]['imagen']) ?>
+                            <?php endif; ?>
+                            <?php if (!empty($adjuntos[$n['id']]['documento'])): ?>
+                            · <i class="fa-solid fa-paperclip"></i> <?= count($adjuntos[$n['id']]['documento']) ?>
+                            <?php endif; ?>
+                        </p>
                     </div>
                 </button>
                 <!-- Acciones siempre visibles -->
@@ -247,6 +262,7 @@ $pageTitle = 'Noticias – Habbit';
                 <div class="px-6 py-4 space-y-1">
                     <?= renderContenidoNoticia($n['contenido']) ?>
                 </div>
+                <?php $adjNoticia = $adjuntos[$n['id']] ?? []; include __DIR__ . '/../layouts/_adjuntos_noticia.php'; ?>
             </div>
         </div>
         <?php endforeach; ?>
@@ -385,24 +401,41 @@ $pageTitle = 'Noticias – Habbit';
             </div>
 
             <div>
-                <label for="inputImagen" class="block text-sm font-medium text-slate-700 mb-1.5">
-                    Imagen <span class="text-slate-400 font-normal">(opcional · JPG, PNG, GIF, WEBP · máx 5 MB)</span>
+                <p class="block text-sm font-medium text-slate-700 mb-1.5">
+                    Fotos <span class="text-slate-400 font-normal">(opcional · JPG, PNG, GIF, WEBP · hasta 10 de 8 MB)</span>
+                </p>
+                <label for="inputFotos"
+                       class="flex flex-col items-center justify-center w-full py-5 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition text-slate-400 gap-1">
+                    <i class="fa-solid fa-images text-2xl"></i>
+                    <span class="text-xs">Haz clic para seleccionar una o varias fotos</span>
                 </label>
-                <label class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition" id="zonaImagen">
-                    <div id="previewContainer" class="w-full h-full relative hidden">
-                        <img id="previewImg" src="" alt="" class="w-full h-full object-cover rounded-xl">
-                        <button type="button" onclick="limpiarImagen(event)"
-                                class="absolute top-2 right-2 w-6 h-6 bg-black/50 rounded-full text-white flex items-center justify-center hover:bg-black/70">
-                            <i class="fa-solid fa-xmark text-xs"></i>
-                        </button>
-                    </div>
-                    <div id="placeholderImagen" class="flex flex-col items-center text-slate-400 gap-1">
-                        <i class="fa-solid fa-image text-2xl"></i>
-                        <span class="text-xs">Haz clic para seleccionar una imagen</span>
-                    </div>
-                    <input type="file" name="imagen" id="inputImagen" accept="image/jpeg,image/png,image/gif,image/webp"
-                           class="hidden" onchange="previsualizarImagen(this)">
+                <input type="file" name="fotos[]" id="inputFotos" multiple
+                       accept="image/jpeg,image/png,image/gif,image/webp"
+                       class="sr-only" onchange="previsualizarFotos(this)">
+                <div id="previewFotos" class="hidden mt-2">
+                    <div id="gridFotos" class="grid grid-cols-4 gap-2"></div>
+                    <button type="button" onclick="limpiarArchivos('inputFotos')"
+                            class="text-xs text-red-500 hover:underline mt-1.5">Quitar fotos</button>
+                </div>
+            </div>
+
+            <div>
+                <p class="block text-sm font-medium text-slate-700 mb-1.5">
+                    Documentos <span class="text-slate-400 font-normal">(opcional · PDF, Word, Excel · hasta 5 de 10 MB)</span>
+                </p>
+                <label for="inputDocs"
+                       class="flex items-center justify-center gap-2 w-full py-3 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition text-slate-400">
+                    <i class="fa-solid fa-paperclip"></i>
+                    <span class="text-xs">Adjuntar documentos</span>
                 </label>
+                <input type="file" name="documentos[]" id="inputDocs" multiple
+                       accept=".pdf,.doc,.docx,.xls,.xlsx"
+                       class="sr-only" onchange="listarDocumentos(this)">
+                <div id="previewDocs" class="hidden mt-2">
+                    <ul id="listaDocs" class="space-y-1"></ul>
+                    <button type="button" onclick="limpiarArchivos('inputDocs')"
+                            class="text-xs text-red-500 hover:underline mt-1.5">Quitar documentos</button>
+                </div>
             </div>
 
             <div class="flex gap-3 pt-1">
@@ -420,25 +453,43 @@ $pageTitle = 'Noticias – Habbit';
 </div>
 
 <script>
-function previsualizarImagen(input) {
-    if (!input.files || !input.files[0]) return;
-    const reader = new FileReader();
-    reader.onload = e => {
-        const img = document.getElementById('previewImg');
-        if (img) img.src = e.target.result;
-        document.getElementById('previewContainer')?.classList.remove('hidden');
-        document.getElementById('placeholderImagen')?.classList.add('hidden');
-    };
-    reader.readAsDataURL(input.files[0]);
+function previsualizarFotos(input) {
+    const grid = document.getElementById('gridFotos');
+    grid.innerHTML = '';
+    const fotos = Array.from(input.files || []);
+    fotos.forEach(file => {
+        const img = document.createElement('img');
+        img.className = 'w-full h-16 object-cover rounded-lg bg-slate-100';
+        img.alt = file.name;
+        // FileReader (data:) y no URL.createObjectURL (blob:): la CSP del .htaccess
+        // solo permite img-src 'self' data:
+        const reader = new FileReader();
+        reader.onload = e => { img.src = e.target.result; };
+        reader.readAsDataURL(file);
+        grid.appendChild(img);
+    });
+    document.getElementById('previewFotos').classList.toggle('hidden', fotos.length === 0);
 }
 
-function limpiarImagen(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    const input = document.getElementById('inputImagen');
-    if (input) input.value = '';
-    document.getElementById('previewContainer')?.classList.add('hidden');
-    document.getElementById('placeholderImagen')?.classList.remove('hidden');
+function listarDocumentos(input) {
+    const lista = document.getElementById('listaDocs');
+    lista.innerHTML = '';
+    const docs = Array.from(input.files || []);
+    docs.forEach(file => {
+        const li = document.createElement('li');
+        li.className = 'text-xs text-slate-600 flex items-center gap-2';
+        const mb = (file.size / 1024 / 1024).toFixed(1).replace('.', ',');
+        li.innerHTML = '<i class="fa-solid fa-file text-slate-400"></i>';
+        li.appendChild(document.createTextNode(file.name + ' · ' + mb + ' MB'));
+        lista.appendChild(li);
+    });
+    document.getElementById('previewDocs').classList.toggle('hidden', docs.length === 0);
+}
+
+function limpiarArchivos(id) {
+    const input = document.getElementById(id);
+    input.value = '';
+    input.dispatchEvent(new Event('change'));
 }
 </script>
 

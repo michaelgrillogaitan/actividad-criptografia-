@@ -130,6 +130,47 @@ class LlamadoAtencionModel extends BaseModel {
         return $conteos;
     }
 
+    /* ═══ Documentos adjuntos ═══════════════════════════════════════════ */
+
+    public function agregarDocumento(array $d): void {
+        $this->query(
+            "INSERT INTO documentos_llamado (llamado_id, subido_por, nombre_original, archivo, extension, tamano)
+             VALUES (?, ?, ?, ?, ?, ?)",
+            [$d['llamado_id'], $d['subido_por'], $d['nombre_original'], $d['archivo'], $d['extension'], $d['tamano']]
+        );
+    }
+
+    public function getDocumento(int $id): ?array {
+        $row = $this->query(
+            "SELECT d.*, l.usuario_id AS titular_id
+             FROM documentos_llamado d
+             JOIN llamados_atencion l ON l.id = d.llamado_id
+             WHERE d.id = ?",
+            [$id]
+        )->fetch();
+        return $row ?: null;
+    }
+
+    // Documentos agrupados por llamado: [llamado_id => [doc, doc, …]]
+    public function getDocumentosPorLlamados(array $ids): array {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if (!$ids) { return []; }
+        $marcas = implode(',', array_fill(0, count($ids), '?'));
+        $filas  = $this->query(
+            "SELECT id, llamado_id, nombre_original, extension, tamano
+             FROM documentos_llamado
+             WHERE llamado_id IN ($marcas)
+             ORDER BY creado_en",
+            $ids
+        )->fetchAll();
+
+        $agrupados = [];
+        foreach ($filas as $f) {
+            $agrupados[(int) $f['llamado_id']][] = $f;
+        }
+        return $agrupados;
+    }
+
     public function esTitular(int $usuarioId): bool {
         return (bool) $this->query(
             "SELECT COUNT(*) FROM usuarios u

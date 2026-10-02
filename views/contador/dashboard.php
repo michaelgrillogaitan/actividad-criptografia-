@@ -15,6 +15,7 @@ $moraPromedio = $fm->getMoraPromedio();
 $mayorDeuda   = $fm->getMayorDeuda();
 $torreMora    = $fm->getTorreConMayorMora();
 $ultimoPago   = $fm->getUltimoPago();
+$morosidad    = $fm->getMonitorMorosidad();
 
 // ── Resumen global de facturas ─────────────────────────────────────────
 $resumen = $fm->getResumenGlobal();
@@ -502,7 +503,20 @@ $pageTitle = 'Panel Financiero – Habbit';
     </div>
 
     <!-- ═══ ACCESOS RÁPIDOS ═══ -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <button type="button" onclick="toggleModal('modalMorosidad')"
+                class="bg-white border border-slate-100 hover:border-danger rounded-2xl p-5 flex items-center gap-4 shadow-sm hover:shadow-md transition group text-left w-full">
+            <div class="w-12 h-12 rounded-2xl bg-danger/10 flex items-center justify-center flex-shrink-0 group-hover:bg-danger/20 transition">
+                <i class="fa-solid fa-chart-line text-danger text-lg"></i>
+            </div>
+            <div>
+                <p class="font-semibold text-dark text-sm">Monitor de morosidad</p>
+                <p class="text-xs text-slate-400 mt-0.5">Residentes con deudas</p>
+            </div>
+            <span class="bg-danger/10 text-danger text-sm font-bold px-3 py-1.5 rounded-full ml-auto">
+                <?= count($morosidad) ?>
+            </span>
+        </button>
         <a href="reporte.php"
            class="bg-white border border-slate-100 hover:border-primary rounded-2xl p-5 flex items-center gap-4 shadow-sm hover:shadow-md transition group">
             <div class="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-primary/20 transition">
@@ -529,10 +543,16 @@ $pageTitle = 'Panel Financiero – Habbit';
 
 </main>
 
+<?php include_once __DIR__ . '/../layouts/_monitor_morosidad.php'; ?>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"
         integrity="sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt"
         crossorigin="anonymous"></script>
 <script>
+// Cerrar el monitor de morosidad al hacer clic fuera del recuadro
+document.getElementById('modalMorosidad')?.addEventListener('click', e => {
+    if (e.target === e.currentTarget) toggleModal('modalMorosidad');
+});
 (function () {
     Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
     Chart.defaults.color       = '#94a3b8';

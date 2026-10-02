@@ -433,6 +433,7 @@ $pageTitle = 'Reportes Financieros – Habbit';
                         <th class="px-4 py-3 text-left font-medium">Concepto</th>
                         <th class="px-4 py-3 text-left font-medium">Período</th>
                         <th class="px-4 py-3 text-left font-medium">Vence</th>
+                        <th class="px-4 py-3 text-left font-medium">Pagada</th>
                         <th class="px-4 py-3 text-right font-medium">Total</th>
                         <th class="px-4 py-3 text-right font-medium">Mora</th>
                         <th class="px-4 py-3 text-center font-medium">Estado</th>
@@ -461,6 +462,7 @@ $pageTitle = 'Reportes Financieros – Habbit';
                         </td>
                         <td class="px-4 py-3 text-slate-500 text-xs"><?= date('M Y', strtotime($f['periodo'])) ?></td>
                         <td class="px-4 py-3 text-slate-500 text-xs"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
+                        <td class="px-4 py-3 text-xs <?= !empty($f['fecha_pago']) ? 'text-green-600 font-medium' : 'text-slate-300' ?>"><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
                         <td class="px-4 py-3 text-right font-bold text-dark">$<?= number_format($f['total'], 0, ',', '.') ?></td>
                         <td class="px-4 py-3 text-right <?= $f['mora_acumulada'] > 0 ? 'text-danger font-medium' : 'text-slate-300' ?>">
                             $<?= number_format($f['mora_acumulada'], 0, ',', '.') ?>
@@ -473,7 +475,7 @@ $pageTitle = 'Reportes Financieros – Habbit';
                 </tbody>
                 <tfoot>
                     <tr class="bg-slate-50 border-t-2 border-slate-200">
-                        <td class="px-4 py-3 font-bold text-dark text-xs uppercase" colspan="5">
+                        <td class="px-4 py-3 font-bold text-dark text-xs uppercase" colspan="6">
                             Total (<?= count($detalle) ?> registros)
                         </td>
                         <td class="px-4 py-3 text-right font-bold text-dark">
