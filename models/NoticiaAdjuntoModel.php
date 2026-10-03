@@ -158,7 +158,7 @@ class NoticiaAdjuntoModel extends BaseModel {
                 $fallidos++;
                 continue;
             }
-            if (!$esFoto) { self::protegerDirectorio($dir); }
+            if (!$esFoto) { habbit_proteger_directorio($dir); }
 
             $nombreArchivo = uniqid($esFoto ? 'not_' : 'notdoc_', true) . '.' . $a['ext'];
             if (!move_uploaded_file($a['tmp'], $dir . $nombreArchivo)) {
@@ -175,19 +175,5 @@ class NoticiaAdjuntoModel extends BaseModel {
             ]);
         }
         return $fallidos;
-    }
-
-    // Misma regla que TicketController::protegerDirectorio()
-    private static function protegerDirectorio(string $dir): void {
-        $htaccess = $dir . '.htaccess';
-        if (is_file($htaccess)) { return; }
-        $reglas = "<IfModule mod_authz_core.c>" . PHP_EOL
-                . "    Require all denied" . PHP_EOL
-                . "</IfModule>" . PHP_EOL
-                . "<IfModule !mod_authz_core.c>" . PHP_EOL
-                . "    Order allow,deny" . PHP_EOL
-                . "    Deny from all" . PHP_EOL
-                . "</IfModule>" . PHP_EOL;
-        @file_put_contents($htaccess, $reglas);
     }
 }

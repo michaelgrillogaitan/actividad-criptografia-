@@ -143,6 +143,64 @@ function habbit_logo_conjunto(): ?string
 }
 
 /**
+ * Contenido de una noticia en HTML: cada línea es un párrafo y las que empiezan con «•»
+ * forman una lista. Lo usan la vista del admin y la de los demás roles, que solo
+ * difieren en las clases: $clases = ['p' => …, 'li' => …, 'ul' => …].
+ */
+function habbit_contenido_noticia(string $texto, array $clases): string
+{
+    $lines  = explode("\n", $texto);
+    $html   = '';
+    $inList = false;
+    foreach ($lines as $line) {
+        $t = trim($line);
+        if (str_starts_with($t, '•')) {
+            if (!$inList) { $html .= '<ul class="' . $clases['ul'] . '">'; $inList = true; }
+            $html .= '<li class="' . $clases['li'] . '">' . htmlspecialchars(ltrim(substr($t, mb_strlen('•')))) . '</li>';
+        } else {
+            if ($inList) { $html .= '</ul>'; $inList = false; }
+            if ($t !== '') $html .= '<p class="' . $clases['p'] . '">' . htmlspecialchars($t) . '</p>';
+        }
+    }
+    if ($inList) $html .= '</ul>';
+    return $html;
+}
+
+/**
+ * Clases y etiqueta del badge de tipo de encuesta: [clases, etiqueta].
+ */
+function habbit_badge_tipo_encuesta(string $tipo): array
+{
+    return match ($tipo) {
+        'si_no'        => ['bg-purple-100 text-purple-700', 'Sí / No'],
+        'calificacion' => ['bg-yellow-100 text-yellow-700', 'Calificación'],
+        default        => ['bg-blue-100 text-blue-700',     'Opción múltiple'],
+    };
+}
+
+/**
+ * Bloquea el acceso web directo a una carpeta de uploads/ escribiendo su .htaccess
+ * (Require all denied + fallback Deny from all) si todavía no existe.
+ *
+ * uploads/ sí es servible por el navegador: se bloquea el acceso directo a la carpeta
+ * de comprobantes para que solo puedan leerse vía descargar_documento.
+ * Lo usan los documentos de solicitudes, de llamados de atención y de noticias.
+ */
+function habbit_proteger_directorio(string $dir): void
+{
+    $htaccess = $dir . '.htaccess';
+    if (is_file($htaccess)) { return; }
+    $reglas = "<IfModule mod_authz_core.c>" . PHP_EOL
+            . "    Require all denied" . PHP_EOL
+            . "</IfModule>" . PHP_EOL
+            . "<IfModule !mod_authz_core.c>" . PHP_EOL
+            . "    Order allow,deny" . PHP_EOL
+            . "    Deny from all" . PHP_EOL
+            . "</IfModule>" . PHP_EOL;
+    @file_put_contents($htaccess, $reglas);
+}
+
+/**
  * Peso de un archivo en formato legible, para el listado de documentos de proceso.
  */
 function habbit_peso_archivo(int $bytes): string

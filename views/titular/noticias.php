@@ -46,21 +46,7 @@ if ($_SESSION['usuario_rol'] === 'titular') {
 $pageTitle = 'Noticias – Habbit';
 
 function renderContenidoNoticia(string $texto): string {
-    $lines  = explode("\n", $texto);
-    $html   = '';
-    $inList = false;
-    foreach ($lines as $line) {
-        $t = trim($line);
-        if (str_starts_with($t, '•')) {
-            if (!$inList) { $html .= '<ul class="list-disc list-inside space-y-1 mt-2">'; $inList = true; }
-            $html .= '<li class="text-slate-600 text-sm">' . htmlspecialchars(ltrim(substr($t, mb_strlen('•')))) . '</li>';
-        } else {
-            if ($inList) { $html .= '</ul>'; $inList = false; }
-            if ($t !== '') $html .= '<p class="text-slate-600 leading-relaxed text-sm">' . htmlspecialchars($t) . '</p>';
-        }
-    }
-    if ($inList) $html .= '</ul>';
-    return $html;
+    return habbit_contenido_noticia($texto, ['p' => 'text-slate-600 leading-relaxed text-sm', 'li' => 'text-slate-600 text-sm', 'ul' => 'list-disc list-inside space-y-1 mt-2']);
 }
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
@@ -158,11 +144,7 @@ function renderContenidoNoticia(string $texto): string {
             $recienVoto = !empty($_SESSION['success_encuesta_' . $eid]);
             if ($recienVoto) unset($_SESSION['success_encuesta_' . $eid]);
 
-            $tipoBadge = match($enc['tipo']) {
-                'si_no'           => ['bg-purple-100 text-purple-700', 'Sí / No'],
-                'calificacion'    => ['bg-yellow-100 text-yellow-700', 'Calificación'],
-                default           => ['bg-blue-100 text-blue-700',     'Opción múltiple'],
-            };
+            $tipoBadge = habbit_badge_tipo_encuesta($enc['tipo']);
         ?>
         <div id="encuesta-<?= $eid ?>" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
 
@@ -329,32 +311,7 @@ function renderContenidoNoticia(string $texto): string {
     }
     </script>
 
-    <!-- ── Espacios Reservados ──────────────────────────────────── -->
-    <?php if (!empty($reservas)): ?>
-    <div class="mt-8 max-w-2xl">
-        <h2 class="text-lg font-bold text-dark mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-calendar-check text-primary"></i> Espacios Reservados
-        </h2>
-        <div class="space-y-2">
-            <?php foreach ($reservas as $r): ?>
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 px-5 py-4 flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-primary/10 flex flex-col items-center justify-center shrink-0 text-primary">
-                    <span class="text-[10px] font-bold leading-none uppercase"><?= date('M', strtotime($r['fecha_reserva'])) ?></span>
-                    <span class="text-base font-extrabold leading-none"><?= date('d', strtotime($r['fecha_reserva'])) ?></span>
-                </div>
-                <div>
-                    <p class="font-semibold text-dark text-sm"><?= htmlspecialchars($r['espacio']) ?></p>
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        <?= date('d \d\e F \d\e Y', strtotime($r['fecha_reserva'])) ?>
-                        &nbsp;·&nbsp;
-                        <?= substr($r['hora_inicio'], 0, 5) ?> – <?= substr($r['hora_fin'], 0, 5) ?>
-                    </p>
-                </div>
-            </div>
-            <?php endforeach; ?>
-        </div>
-    </div>
-    <?php endif; ?>
+    <?php include __DIR__ . '/../layouts/_reservas_proximas.php'; ?>
 
 </main>
 

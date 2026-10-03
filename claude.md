@@ -121,6 +121,14 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── _alert.php                 → Render de $_SESSION['success'] / ['error']
 │   │   ├── _monitor_morosidad.php    → Modal «Monitor de morosidad» (admin y contador; espera $morosidad)
 │   │   ├── _ticket_kpis.php           → Fila de 7 KPIs de solicitudes (espera $statsBase)
+│   │   ├── _filtros_solicitudes.php   → Formulario de filtros de las 3 vistas de solicitudes
+│   │   ├── _solicitudes_mes.php       → Selector de mes + «Generar reporte» de esas vistas
+│   │   ├── _solicitudes_paginacion.php → Pie de la tabla de solicitudes (paginación)
+│   │   ├── _solicitudes_detalle.php   → Contenedor de la ventana flotante del detalle
+│   │   ├── _fila_solicitud_inicio.php / _fila_solicitud_fin.php → Fila del listado (la vista
+│   │   │                                pone en medio sus columnas propias)
+│   │   ├── _resumen_morosidad.php     → Tarjeta «Resumen de morosidad» (facturas del admin + panel contador)
+│   │   ├── _reservas_proximas.php     → «Espacios Reservados» de las dos vistas de noticias
 │   │   ├── _documentos_titular.php    → Documentos que el contador dirige al autor (espera $docsTicket)
 │   │   ├── _documentos_llamado.php    → Adjuntos de un llamado de atención (espera $docsLlamado)
 │   │   ├── _adjuntos_noticia.php      → Fotos y documentos de una noticia (espera $adjNoticia)
@@ -128,8 +136,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   └── perfil.php       → Perfil de usuario (datos, contraseña, vehículo). Lo abren los **cinco**
 │                         roles desde el enlace del sidebar; el bloque de vehículo solo lo ve el titular
 ├── /assets
-│   ├── /css             → dark.css y estilos globales
-│   ├── /js              → common.js y scripts por módulo
+│   ├── /css             → dark.css y estilos globales; solicitudes.css (vistas de solicitudes del staff)
+│   ├── /js              → common.js (paginación y helpers globales) y solicitudes.js (vistas de solicitudes)
 │   ├── /img             → imágenes generales; incluye "loading.gif.gif" (animación de carga al iniciar sesión, usada en login.php)
 │   └── /logos           → FAVICON.png (solo icono): sidebar, login y favicon (`<link rel="icon">` en
 │                         head.php y en /auth). LOGO.png (icono + wordmark) existe pero hoy NO se usa
@@ -165,6 +173,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   └── /data/manual_index.json  → Índice del manual (leído también por PHP)
 │
 ├── composer.json    → dependencias PHP
+├── sonar-project.properties → exclusiones de SonarQube (vendor/chatbot/uploads, y database/** de duplicados)
 └── index.php        → Punto de entrada principal
 ```
 
@@ -177,13 +186,24 @@ Script: `database/kabash_retail.sql` (importar en phpMyAdmin sobre BD vacía)
 
 > ⚠️ **`database/kabash_retail.sql` trae su propio `CREATE DATABASE IF NOT EXISTS habbit; USE habbit;`** y empieza con `DROP TABLE IF EXISTS` de todas las tablas. Si necesitas probarlo/validarlo, **nunca** lo corras con `mysql -u... < kabash_retail.sql` sin más — eso apunta directo a la BD `habbit` real y la borra por completo (ya pasó una vez en esta sesión). Para probarlo de forma segura, edita una copia temporal cambiando el nombre de la BD, o usa `database/kabash_retail - copia.sql` (la variante "para hosting" que SÍ es segura de importar con `mysql -u... <db_de_prueba> < archivo.sql` porque no trae `CREATE DATABASE`/`USE`).
 
-Las migraciones nuevas se hacen con flags de sesión en `config/config.php`:
+Las migraciones nuevas se hacen con **`habbit_migracion()`** en `config/config.php` (definida justo antes de
+la primera migración). Ella revisa y marca el flag de sesión `$_SESSION['_migrated_vN']`, abre la conexión y
+manda cualquier fallo al `error_log` con el prefijo `[Migración vN]`:
 ```php
-if (empty($_SESSION['_migrated_vN'])) {
-    // ALTER TABLE ...
-    $_SESSION['_migrated_vN'] = true;
-}
+habbit_migracion('v28', function (PDO $__pdo): void {
+    $__hay = $__pdo->query("SHOW COLUMNS FROM tabla LIKE 'columna'")->fetch();
+    if (!$__hay) {
+        $__pdo->exec("ALTER TABLE tabla ADD COLUMN columna ...");
+    }
+});
 ```
+> Hasta el 02/10/2026 cada migración era un bloque `if (empty($_SESSION[...])) { try { require_once …
+> getConnection(); … } catch … }` escrito a mano (25 copias: SonarQube marcaba el 40 % de `config.php` como
+> duplicado). Se convirtieron todas con un script que **solo** cambió el envoltorio: los cuerpos, comentarios
+> incluidos, quedaron iguales. Se comprobó corriéndolas sobre la BD real (esquema y datos semilla idénticos) y
+> sobre una BD de prueba a la que se le quitaron columnas y tablas, que volvieron a crearse. Dos detalles:
+> el flag se marca **aunque la migración falle** (como antes), y cada cuerpo es ahora una función: sus
+> variables `$__…` son locales, así que una migración no puede usar las de otra.
 
 **Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27 (corren automáticamente al iniciar sesión)
 
@@ -572,6 +592,29 @@ Los tickets con `destino_rol='convivencia'` (incluidos los ya escalados a Admin)
 - Quién puede cambiar el estado sigue exactamente la misma regla de `puedeGestionar()` de arriba: mientras el caso no esté escalado, solo Convivencia edita el estado; una vez `escalado_admin=1`, solo el Admin puede seguir cambiándolo (Convivencia queda en solo lectura sobre ese caso). Esto se valida en `TicketController::actualizarEstado()` eligiendo el conjunto de estados válido según `destino_rol`.
 - Visible para: Convivencia (`views/convivencia/tickets.php`), Administrador (`views/administrador/tickets.php`, solo en casos escalados) y el titular que emitió la solicitud (`views/titular/mis_tickets.php`).
 - `TicketModel::crear()` fija el estado inicial según `destino_rol` (`en_revision_convivencia` si es Convivencia, `abierto` en cualquier otro caso).
+
+### Código compartido entre las tres vistas de solicitudes
+
+`administrador/tickets.php`, `contador/tickets.php` y `convivencia/tickets.php` eran casi copias (SonarQube
+marcaba entre el 6 % y el 16 % de cada una como duplicado). Lo común quedó en un solo sitio:
+
+| Qué | Dónde |
+|---|---|
+| Estilos (fila seleccionada, ventana flotante, impresión) | `assets/css/solicitudes.css` |
+| Selector de mes, CSV, cerrar detalle + Esc, filtro de apartamentos, y las piezas del detalle: cabecera, asunto, datos del solicitante, mensaje con evidencia, documentos e historial | `assets/js/solicitudes.js` (funciones `sol…`) |
+| Formulario de filtros, selector de mes, paginación, contenedor del detalle, fila del listado | partials `views/layouts/_filtros_solicitudes.php`, `_solicitudes_*.php`, `_fila_solicitud_*.php` |
+
+- Lo que cambia por vista llega por la constante JS **`SOLICITUDES`** (`prefijo` de ids, nombre del CSV, si el
+  CSV lleva «Asignado a», parámetros extra al cambiar de mes) y, en PHP, por las variables `$filtro…` que cada
+  vista fija antes de incluir `_filtros_solicitudes.php`.
+- **`solicitudes.js` se carga sin `defer` y justo antes del `<script>` en línea de la vista**: ese script
+  registra listeners con funciones del archivo en cuanto se ejecuta. Si se le pone `defer`, se rompe.
+- Cada vista conserva su `abrirDetalle()`, porque el panel cambia mucho por rol (estados, medidas, notas
+  internas, escalar, permisos de vehículo), pero arma las secciones comunes llamando a las funciones `sol…`.
+- Se comprobó con Chrome headless que el HTML del detalle, el CSV, las opciones de apartamentos y el
+  formulario de filtros salen **idénticos** a antes en las tres vistas. Único cambio visible: la fila del
+  admin ahora hace `preventDefault()` al abrir con la barra espaciadora (antes además desplazaba la página),
+  como ya hacían las otras dos.
 
 ### El detalle abre como ventana flotante
 
@@ -1179,7 +1222,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con flag `$_SESSION['_migrated_vN']` (última: **v27**)
+- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v27**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
   (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión
@@ -1222,6 +1265,12 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - **Probar correos sin enviarlos**: levantar un Brevo falso con `php -S 127.0.0.1:8099` que guarde el cuerpo, y
   en el script de prueba `define('BREVO_API_URL', …)` + `putenv('BREVO_API_KEY=fake')` **antes** de incluir
   `config.php`. En local `BREVO_API_KEY` está vacía y el envío iría por el SMTP de Gmail a correos reales
+- **Código duplicado (SonarQube)**: los dos `.sql` de instalación son el mismo script a propósito, así que
+  `sonar-project.properties` los saca de la detección de duplicados (`sonar.cpd.exclusions=database/**`). Para
+  medir duplicados en local sin SonarQube: `npx jscpd@4 --format php --ignore "**/vendor/**,**/chatbot/**" .`
+  (no normaliza los textos como Sonar, así que da cifras menores, pero sirve para comparar antes/después).
+  Helpers que existen para no volver a duplicar: `habbit_proteger_directorio()` (`.htaccess` de carpetas de
+  uploads), `habbit_contenido_noticia()` y `habbit_badge_tipo_encuesta()` en `config/helpers.php`
 - **No probar formularios de configuración con POST vacíos** contra la BD real: aunque no cambien nada, registran
   la acción en `logs_auditoria` (pasó con `actualizar_config_financiera`, registro #115 del 02/10/2026)
 - `actualizarMora()` sí puede ir en una vista nueva (es recalculo en BD). **`habbit_notif_mora($fm)` no**:
@@ -1261,7 +1310,9 @@ no se usan), y con las credenciales de producción ya puestas. Al 30/09/2026 son
 > **Para llevar un archivo a la copia, comprobar antes que la copia no tenga cambios propios**: compararla con
 > `git show HEAD:<archivo>` (o con el archivo del proyecto, revisando que las líneas que difieren sean solo las
 > recién editadas). Si coincide, se puede copiar encima; si no, editarla a mano. Las migraciones nuevas se
-> insertan en el `config.php` de la copia como bloque, justo antes de `require_once __DIR__ . '/helpers.php';`.
+> insertan en el `config.php` de la copia como bloque `habbit_migracion(...)`, justo antes de
+> `require_once __DIR__ . '/helpers.php';`. Para comprobar que las migraciones de la copia y del proyecto
+> coinciden, comparar solo los bloques `habbit_migracion('vN', …});`: el resto del archivo difiere a propósito.
 
 > ⚠️ **Nunca copiar `config/config.php` del proyecto principal a la copia sin más**: le borra las
 > credenciales de producción y la deja apuntando a la BD local `habbit` y a `localhost/Kabash%20Retail_1/`.
@@ -1412,6 +1463,9 @@ falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
 - 2FA para el rol administrador (e ingeniero): al iniciar sesión, si el rol es `administrador` o `ingeniero`, se envía código 6 dígitos al correo (válido 10 min, máx. 5 intentos). Flujo: `AuthController::iniciar2fa()` → `views/auth/verificar_2fa.php` → `AuthController::verificar2fa()`. Plantilla: `views/emails/codigo_2fa.php`. Se puede reenviar o cancelar (vuelve a login).
 - Rol interno `ingeniero` (v12): invisible en toda la UI, todos los poderes de administrador (heredados centralizadamente en `Auth::requerir()`), solo creable con un `UPDATE`/`INSERT` directo en la BD, recibe 2FA igual que administrador, y es el único que puede editar `parametros.cargo_gestion_sistema` (el cargo de $1.000 por factura, antes hardcodeado). Ver «Rol Interno: Ingeniero».
 
+- **Reducción de código duplicado (02/10/2026)**, a partir de un análisis de SonarQube: migraciones con
+  `habbit_migracion()`, código común de las vistas de solicitudes en `solicitudes.js`/`.css` y partials,
+  menú del sidebar en forma corta, helpers para noticias y para proteger carpetas. jscpd: 6,98 % → 4,26 %
 - **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
   (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
   pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos
@@ -1431,6 +1485,11 @@ falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
   donde iba la `í`). Probablemente viene de una importación desde Excel. Revisar si hay más y de dónde entran
 - **Encuestas programadas**: nada las pasa a `activa` cuando llega su fecha, así que nunca se publican ni se
   notifican. Si se usan, hace falta activarlas en el cron (y disparar ahí el aviso `encuesta_nueva`)
+- **Duplicados que quedan** (jscpd, 02/10/2026): las tres pantallas de `views/auth/` (login, recuperar,
+  verificar_2fa) comparten encabezado y estilos; `contador/dashboard.php` repite internamente la config de
+  sus dos gráficas y comparte bloques con `contador/reporte.php`; `apartamentos.php`/`parqueaderos.php`/
+  `dashboard.php` del admin comparten modales. Hay también una carpeta **`database/database/`** (copia de
+  `database/` que apareció el 02/10/2026, no versionada) que conviene borrar si no se usa
 - Pasarela de pagos en línea
 - **Pasar Brevo a un plan pago antes del lanzamiento real.** En modo prueba el gratuito (300 correos al día)
   basta; la facturación masiva de un conjunto real necesita ~1000 en un solo día

@@ -538,7 +538,7 @@ class TicketController {
             $this->mensajeDocumento = 'No se pudo preparar la carpeta de documentos.';
             return false;
         }
-        $this->protegerDirectorio($dir);
+        habbit_proteger_directorio($dir);
 
         $nombreArchivo = uniqid('doc_', true) . '.' . $ext;
         if (!move_uploaded_file($file['tmp_name'], $dir . $nombreArchivo)) {
@@ -560,21 +560,6 @@ class TicketController {
             ? 'Documento adjuntado y disponible para el propietario.'
             : 'Documento adjuntado a la solicitud.';
         return true;
-    }
-
-    // uploads/ sí es servible por el navegador: se bloquea el acceso directo a la carpeta
-    // de comprobantes para que solo puedan leerse vía descargar_documento.
-    private function protegerDirectorio(string $dir): void {
-        $htaccess = $dir . '.htaccess';
-        if (is_file($htaccess)) { return; }
-        $reglas = "<IfModule mod_authz_core.c>" . PHP_EOL
-                . "    Require all denied" . PHP_EOL
-                . "</IfModule>" . PHP_EOL
-                . "<IfModule !mod_authz_core.c>" . PHP_EOL
-                . "    Order allow,deny" . PHP_EOL
-                . "    Deny from all" . PHP_EOL
-                . "</IfModule>" . PHP_EOL;
-        @file_put_contents($htaccess, $reglas);
     }
 
     public function descargarDocumento(): void {

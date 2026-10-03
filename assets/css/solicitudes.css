@@ -1,0 +1,13 @@
+/* Estilos compartidos por las vistas de solicitudes del staff (administrador, contador y
+   convivencia). Antes cada vista llevaba este mismo bloque <style>. */
+.ticket-row.selected { background-color: #f0f9ff; }
+.ticket-row.selected > td:first-child { border-left: 3px solid #38b6ff; }
+/* El detalle abre como ventana flotante centrada, no como panel lateral:
+   la tabla queda a todo el ancho y el detalle tiene mucho más espacio. */
+.detail-scroll { max-height: calc(100vh - 120px); overflow-y: auto; }
+#detailOverlay:not(.hidden) { display: flex; }
+@media print {
+  .no-print { display: none !important; }
+  #detailOverlay { position: static; background: none; padding: 0; }
+  #detailOverlay .detail-scroll { max-height: none; box-shadow: none; }
+}

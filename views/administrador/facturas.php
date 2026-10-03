@@ -305,41 +305,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
             </div>
         </div>
 
-        <!-- Resumen morosidad -->
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-            <p class="font-bold text-dark mb-5">Resumen de morosidad</p>
-            <div class="space-y-3.5">
-                <?php
-                $filas = [
-                    ['icon'=>'fa-users','label'=>'Apartamentos en mora','value'=> $cartera['en_mora']],
-                    ['icon'=>'fa-clock','label'=>'Apartamentos pendientes','value'=> $cartera['pendiente']],
-                    ['icon'=>'fa-circle-dollar-to-slot','label'=>'Mora promedio','value'=> '$'.number_format($moraPromedio,0,',','.')],
-                    ['icon'=>'fa-arrow-trend-up','label'=>'Mayor deuda',
-                     'value'=> $mayorDeuda
-                         ? '$'.number_format($mayorDeuda['deuda_total'],0,',','.').' ('.$mayorDeuda['torre'].' '.$mayorDeuda['apto'].')'
-                         : '—'],
-                    ['icon'=>'fa-building','label'=>'Torre con mayor mora',
-                     'value'=> $torreMora
-                         ? $torreMora['torre'].' ('.$torreMora['cant_aptos'].' apartamentos)'
-                         : '—'],
-                    ['icon'=>'fa-calendar-check','label'=>'Último pago registrado',
-                     'value'=> $ultimoPago
-                         ? date('d/m/Y', strtotime($ultimoPago['fecha_pago'])).' ('.$ultimoPago['torre'].' '.$ultimoPago['apto'].')'
-                         : '—'],
-                ];
-                foreach ($filas as $f): ?>
-                <div class="flex items-start justify-between gap-3 py-2 border-b border-slate-50 last:border-0">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-7 h-7 rounded-lg bg-slate-50 flex items-center justify-center flex-shrink-0">
-                            <i class="fa-solid <?= $f['icon'] ?> text-slate-400 text-xs"></i>
-                        </div>
-                        <span class="text-sm text-slate-500 truncate"><?= $f['label'] ?></span>
-                    </div>
-                    <span class="text-sm font-semibold text-dark text-right flex-shrink-0"><?= $f['value'] ?></span>
-                </div>
-                <?php endforeach; ?>
-            </div>
-        </div>
+        <?php $resumenConPendientes = true; include __DIR__ . '/../layouts/_resumen_morosidad.php'; ?>
     </div>
 
     <!-- ═══ VALORES ACTUALES DE COBRO ═══ -->

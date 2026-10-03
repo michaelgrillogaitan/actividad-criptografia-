@@ -7,57 +7,62 @@ $nombre = $_SESSION['usuario_nombre'] ?? 'Usuario';
 $rolMenu = $rol === 'ingeniero' ? 'administrador' : $rol;
 
 $base  = BASE_URL . 'views/';
+// Cada opción es [ícono, etiqueta, ruta dentro de views/]. Se escriben en forma corta y
+// se expanden abajo a ['icon','label','href'], que es lo que usa el resto del archivo.
 $menus = [
     'titular' => [
-        ['icon' => 'fa-house',          'label' => 'Inicio',          'href' => $base . 'titular/dashboard.php'],
-        ['icon' => 'fa-file-invoice',   'label' => 'Estado de Cuenta','href' => $base . 'titular/estado_cuenta.php'],
-        ['icon' => 'fa-ticket',         'label' => 'Mis Solicitudes', 'href' => $base . 'titular/mis_tickets.php'],
-        ['icon' => 'fa-triangle-exclamation', 'label' => 'Llamados de Atención', 'href' => $base . 'titular/mis_llamados.php'],
-        ['icon' => 'fa-calendar-check', 'label' => 'Reservas',        'href' => $base . 'titular/reservas.php'],
-        ['icon' => 'fa-newspaper',      'label' => 'Noticias',        'href' => $base . 'titular/noticias.php'],
-        ['icon' => 'fa-users',          'label' => 'Mis Residentes',  'href' => $base . 'titular/mis_residentes.php'],
+        ['fa-house',                'Inicio',                     'titular/dashboard.php'],
+        ['fa-file-invoice',         'Estado de Cuenta',           'titular/estado_cuenta.php'],
+        ['fa-ticket',               'Mis Solicitudes',            'titular/mis_tickets.php'],
+        ['fa-triangle-exclamation', 'Llamados de Atención',       'titular/mis_llamados.php'],
+        ['fa-calendar-check',       'Reservas',                   'titular/reservas.php'],
+        ['fa-newspaper',            'Noticias',                   'titular/noticias.php'],
+        ['fa-users',                'Mis Residentes',             'titular/mis_residentes.php'],
     ],
     'administrador' => [
-        ['icon' => 'fa-house',               'label' => 'Inicio',              'href' => $base . 'administrador/dashboard.php'],
-        ['icon' => 'fa-user-group',          'label' => 'Usuarios',            'href' => $base . 'administrador/usuarios.php'],
-        ['icon' => 'fa-building',            'label' => 'Apartamentos',        'href' => $base . 'administrador/apartamentos.php'],
-        ['icon' => 'fa-id-badge',            'label' => 'Parqueaderos',        'href' => $base . 'administrador/parqueaderos.php'],
-        ['icon' => 'fa-credit-card',         'label' => 'Cartera y Financiero','href' => $base . 'administrador/facturas.php'],
-        ['icon' => 'fa-chart-bar',           'label' => 'Reportes',            'href' => $base . 'contador/reporte.php'],
-        ['icon' => 'fa-ticket',              'label' => 'Solicitudes',         'href' => $base . 'administrador/tickets.php'],
-        ['icon' => 'fa-triangle-exclamation','label' => 'Llamados de Atención','href' => $base . 'administrador/llamados.php'],
-        ['icon' => 'fa-list-check',          'label' => 'Encuestas',           'href' => $base . 'administrador/encuestas.php'],
-        ['icon' => 'fa-calendar-check',      'label' => 'Reservas',            'href' => $base . 'administrador/reservas.php'],
-        ['icon' => 'fa-newspaper',           'label' => 'Noticias',            'href' => $base . 'administrador/noticias.php'],
-        ['icon' => 'fa-file-pen',            'label' => 'Auditoría',           'href' => $base . 'administrador/auditoria.php'],
-        ['icon' => 'fa-robot',               'label' => 'Chatbot',             'href' => $base . 'administrador/chatbot_config.php'],
+        ['fa-house',                'Inicio',                     'administrador/dashboard.php'],
+        ['fa-user-group',           'Usuarios',                   'administrador/usuarios.php'],
+        ['fa-building',             'Apartamentos',               'administrador/apartamentos.php'],
+        ['fa-id-badge',             'Parqueaderos',               'administrador/parqueaderos.php'],
+        ['fa-credit-card',          'Cartera y Financiero',       'administrador/facturas.php'],
+        ['fa-chart-bar',            'Reportes',                   'contador/reporte.php'],
+        ['fa-ticket',               'Solicitudes',                'administrador/tickets.php'],
+        ['fa-triangle-exclamation', 'Llamados de Atención',       'administrador/llamados.php'],
+        ['fa-list-check',           'Encuestas',                  'administrador/encuestas.php'],
+        ['fa-calendar-check',       'Reservas',                   'administrador/reservas.php'],
+        ['fa-newspaper',            'Noticias',                   'administrador/noticias.php'],
+        ['fa-file-pen',             'Auditoría',                  'administrador/auditoria.php'],
+        ['fa-robot',                'Chatbot',                    'administrador/chatbot_config.php'],
     ],
     'contador' => [
-        ['icon' => 'fa-house',       'label' => 'Inicio',       'href' => $base . 'contador/dashboard.php'],
-        ['icon' => 'fa-ticket',      'label' => 'Solicitudes',  'href' => $base . 'contador/tickets.php'],
-        ['icon' => 'fa-credit-card', 'label' => 'Cartera y Financiero', 'href' => $base . 'administrador/facturas.php'],
-        ['icon' => 'fa-chart-bar',   'label' => 'Reportes',     'href' => $base . 'contador/reporte.php'],
-        ['icon' => 'fa-file-export', 'label' => 'Exportar',     'href' => $base . 'contador/exportar.php'],
+        ['fa-house',                'Inicio',                     'contador/dashboard.php'],
+        ['fa-ticket',               'Solicitudes',                'contador/tickets.php'],
+        ['fa-credit-card',          'Cartera y Financiero',       'administrador/facturas.php'],
+        ['fa-chart-bar',            'Reportes',                   'contador/reporte.php'],
+        ['fa-file-export',          'Exportar',                   'contador/exportar.php'],
     ],
     'celador' => [
-        ['icon' => 'fa-house',          'label' => 'Inicio',           'href' => $base . 'celador/dashboard.php'],
-        ['icon' => 'fa-circle-plus',    'label' => 'Nuevo Reporte',    'href' => $base . 'celador/crear_ticket.php'],
-        ['icon' => 'fa-list-check',     'label' => 'Mis Reportes',     'href' => $base . 'celador/mis_tickets.php'],
-        ['icon' => 'fa-calendar-check', 'label' => 'Reservas y Autorizaciones', 'href' => $base . 'celador/reservas.php'],
+        ['fa-house',                'Inicio',                     'celador/dashboard.php'],
+        ['fa-circle-plus',          'Nuevo Reporte',              'celador/crear_ticket.php'],
+        ['fa-list-check',           'Mis Reportes',               'celador/mis_tickets.php'],
+        ['fa-calendar-check',       'Reservas y Autorizaciones',  'celador/reservas.php'],
         // Reutiliza la vista del titular: ahí las encuestas ya están limitadas a
         // usuario_rol === 'titular', así que el celador solo ve los comunicados.
-        ['icon' => 'fa-newspaper',      'label' => 'Noticias',         'href' => $base . 'titular/noticias.php'],
-        ['icon' => 'fa-building',       'label' => 'Mapa de Torres',   'href' => $base . 'administrador/apartamentos.php'],
-        ['icon' => 'fa-square-parking', 'label' => 'Parqueaderos',     'href' => $base . 'administrador/parqueaderos.php'],
+        ['fa-newspaper',            'Noticias',                   'titular/noticias.php'],
+        ['fa-building',             'Mapa de Torres',             'administrador/apartamentos.php'],
+        ['fa-square-parking',       'Parqueaderos',               'administrador/parqueaderos.php'],
     ],
     'convivencia' => [
-        ['icon' => 'fa-house',     'label' => 'Inicio',                'href' => $base . 'convivencia/dashboard.php'],
-        ['icon' => 'fa-handshake', 'label' => 'Solicitudes asignadas', 'href' => $base . 'convivencia/tickets.php'],
-        ['icon' => 'fa-triangle-exclamation', 'label' => 'Llamados de Atención', 'href' => $base . 'administrador/llamados.php'],
+        ['fa-house',                'Inicio',                     'convivencia/dashboard.php'],
+        ['fa-handshake',            'Solicitudes asignadas',      'convivencia/tickets.php'],
+        ['fa-triangle-exclamation', 'Llamados de Atención',       'administrador/llamados.php'],
     ],
 ];
 
-$links = $menus[$rolMenu] ?? [];
+$links = array_map(
+    fn($op) => ['icon' => $op[0], 'label' => $op[1], 'href' => $base . $op[2]],
+    $menus[$rolMenu] ?? []
+);
 ?>
 
 <!-- ── Barra superior móvil ──────────────────────────────── -->
