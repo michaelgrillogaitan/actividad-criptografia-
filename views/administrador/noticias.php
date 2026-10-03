@@ -248,7 +248,7 @@ $pageTitle = 'Noticias – Habbit';
                 <div class="px-6 py-4 space-y-1">
                     <?= renderContenidoNoticia($n['contenido']) ?>
                 </div>
-                <?php $adjNoticia = $adjuntos[$n['id']] ?? []; include __DIR__ . '/../layouts/_adjuntos_noticia.php'; ?>
+                <?php include_once __DIR__ . '/../layouts/_adjuntos_noticia.php'; habbit_vista_adjuntos_noticia($adjuntos[$n['id']] ?? []); ?>
             </div>
         </div>
         <?php endforeach; ?>
@@ -326,7 +326,7 @@ $pageTitle = 'Noticias – Habbit';
     </div>
     <?php endif; ?>
 
-    <?php include __DIR__ . '/../layouts/_reservas_proximas.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_reservas_proximas.php'; ?>
 
 </main>
 

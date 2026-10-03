@@ -2,9 +2,16 @@
 /**
  * Documentos que el Contador dirigió al autor de la solicitud.
  * Espera $docsTicket (array de filas de documentos_ticket con visibilidad = 'titular').
- * Se incluye dentro de un foreach, así que va con include (no include_once).
+ * Se llama en cada vuelta del foreach.
  */
-if (!empty($docsTicket)): ?>
+// Se carga con include_once y se llama a habbit_vista_documentos_titular() en cada uso: antes era un partial que
+// se incluía con include dentro de un bucle (SonarQube pide include_once, y con
+// include_once un partial solo se pintaría la primera vez).
+if (!function_exists('habbit_vista_documentos_titular')) {
+    function habbit_vista_documentos_titular(array $docsTicket): void
+    {
+        if (!empty($docsTicket)):
+?>
 <div class="border-t border-slate-100 pt-3">
     <p class="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1.5">
         <i class="fa-solid fa-file-arrow-down"></i>
@@ -33,3 +40,6 @@ if (!empty($docsTicket)): ?>
     </div>
 </div>
 <?php endif; ?>
+<?php
+    }
+}

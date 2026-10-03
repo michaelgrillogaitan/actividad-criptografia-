@@ -1,6 +1,12 @@
 <?php
 // Cierre de una fila del listado de solicitudes: fecha, botón «Abrir» y </tr>.
-// Espera $t. Va con include (dentro del foreach). Ver _fila_solicitud_inicio.php.
+// Espera $t. Se llama en cada vuelta del foreach. Ver _fila_solicitud_inicio.php.
+// Se carga con include_once y se llama a habbit_vista_fila_solicitud_fin() en cada uso: antes era un partial que
+// se incluía con include dentro de un bucle (SonarQube pide include_once, y con
+// include_once un partial solo se pintaría la primera vez).
+if (!function_exists('habbit_vista_fila_solicitud_fin')) {
+    function habbit_vista_fila_solicitud_fin(array $t): void
+    {
 ?>
                                 <td class="px-4 py-3 text-slate-500 text-xs whitespace-nowrap">
                                     <?= date('d/m/Y', strtotime($t['creado_en'])) ?><br>
@@ -17,3 +23,6 @@
                                     </button>
                                 </td>
                             </tr>
+<?php
+    }
+}

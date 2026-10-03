@@ -76,7 +76,7 @@ $pageTitle = 'Solicitudes – Habbit';
                     <i class="fa-solid fa-shield-halved text-xs"></i> Celadores
                 </a>
             </div>
-            <?php include __DIR__ . '/../layouts/_solicitudes_mes.php'; ?>
+            <?php include_once __DIR__ . '/../layouts/_solicitudes_mes.php'; ?>
         </div>
     </div>
 
@@ -176,14 +176,14 @@ $pageTitle = 'Solicitudes – Habbit';
                                     'archivada'   => !empty($t['status_archivado']),
                                 ];
                             ?>
-                            <?php include __DIR__ . '/../layouts/_fila_solicitud_inicio.php'; ?>
+                            <?php include_once __DIR__ . '/../layouts/_fila_solicitud_inicio.php'; habbit_vista_fila_solicitud_inicio($t, $td, $prioBadge, $prioLabel, $estadoBadge, $estadoLabel); ?>
                                 <td class="px-4 py-3 text-slate-500 text-xs"><?= htmlspecialchars($asignadoA) ?></td>
-                            <?php include __DIR__ . '/../layouts/_fila_solicitud_fin.php'; ?>
+                            <?php include_once __DIR__ . '/../layouts/_fila_solicitud_fin.php'; habbit_vista_fila_solicitud_fin($t); ?>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
-                <?php include __DIR__ . '/../layouts/_solicitudes_paginacion.php'; ?>
+                <?php include_once __DIR__ . '/../layouts/_solicitudes_paginacion.php'; ?>
             </div>
 
             <!-- Categorías (collapsible) -->
@@ -258,7 +258,7 @@ $pageTitle = 'Solicitudes – Habbit';
             </details>
         </div>
 
-        <?php include __DIR__ . '/../layouts/_solicitudes_detalle.php'; ?>
+        <?php include_once __DIR__ . '/../layouts/_solicitudes_detalle.php'; ?>
 
     </div><!-- end main flex -->
 

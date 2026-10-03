@@ -3,7 +3,13 @@
 // después sus columnas propias (Asignado a / Estado designado por admin) y cierra con
 // _fila_solicitud_fin.php.
 // Espera, del foreach de la vista: $t (la solicitud), $td (su JSON para el panel),
-// $prioBadge/$prioLabel y $estadoBadge/$estadoLabel. Va con include (dentro del foreach).
+// $prioBadge/$prioLabel y $estadoBadge/$estadoLabel. Se llama en cada vuelta del foreach.
+// Se carga con include_once y se llama a habbit_vista_fila_solicitud_inicio() en cada uso: antes era un partial que
+// se incluía con include dentro de un bucle (SonarQube pide include_once, y con
+// include_once un partial solo se pintaría la primera vez).
+if (!function_exists('habbit_vista_fila_solicitud_inicio')) {
+    function habbit_vista_fila_solicitud_inicio(array $t, array $td, string $prioBadge, string $prioLabel, string $estadoBadge, string $estadoLabel): void
+    {
 ?>
                             <tr class="hover:bg-slate-50/80 transition cursor-pointer ticket-row"
                                 data-ticket="<?= htmlspecialchars(json_encode($td), ENT_QUOTES) ?>"
@@ -40,3 +46,6 @@
                                         <?= $estadoLabel ?>
                                     </span>
                                 </td>
+<?php
+    }
+}

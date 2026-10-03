@@ -152,9 +152,9 @@ $pageTitle = 'Panel Financiero – Habbit';
     <!-- ═══ DONUT + RESUMEN MOROSIDAD ═══ -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
 
-        <?php include __DIR__ . '/../layouts/_estado_cartera.php'; ?>
+        <?php include_once __DIR__ . '/../layouts/_estado_cartera.php'; ?>
 
-        <?php include __DIR__ . '/../layouts/_resumen_morosidad.php'; ?>
+        <?php include_once __DIR__ . '/../layouts/_resumen_morosidad.php'; ?>
     </div>
 
     <!-- ═══ GRÁFICAS ═══ -->

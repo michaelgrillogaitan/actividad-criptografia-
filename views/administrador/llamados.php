@@ -135,7 +135,7 @@ $pageTitle = 'Llamados de Atención – Habbit';
                         · Emitido por <?= htmlspecialchars($l['emisor_nombre'] . ' ' . $l['emisor_apellido']) ?>
                         (<?= htmlspecialchars(ucfirst($l['emisor_rol'])) ?>)
                     </p>
-                    <?php $docsLlamado = $documentos[$l['id']] ?? []; include __DIR__ . '/../layouts/_documentos_llamado.php'; ?>
+                    <?php include_once __DIR__ . '/../layouts/_documentos_llamado.php'; habbit_vista_documentos_llamado($documentos[$l['id']] ?? []); ?>
                 </div>
 
                 <form method="POST" action="<?= BASE_URL ?>routes/llamados.php" class="shrink-0"
@@ -184,7 +184,7 @@ $pageTitle = 'Llamados de Atención – Habbit';
                     por <?= htmlspecialchars($l['retirador_nombre'] . ' ' . $l['retirador_apellido']) ?>
                     <?php endif; ?>
                 </p>
-                <?php $docsLlamado = $documentos[$l['id']] ?? []; include __DIR__ . '/../layouts/_documentos_llamado.php'; ?>
+                <?php include_once __DIR__ . '/../layouts/_documentos_llamado.php'; habbit_vista_documentos_llamado($documentos[$l['id']] ?? []); ?>
             </div>
             <?php endforeach; ?>
         </div>

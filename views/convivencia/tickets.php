@@ -50,7 +50,7 @@ $pageTitle = 'Solicitudes – Convivencia';
             <p class="text-slate-500 text-sm mt-0.5">Solicitudes asignadas al comité de convivencia del conjunto residencial.</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap no-print">
-            <?php include __DIR__ . '/../layouts/_solicitudes_mes.php'; ?>
+            <?php include_once __DIR__ . '/../layouts/_solicitudes_mes.php'; ?>
         </div>
     </div>
 
@@ -132,7 +132,7 @@ $pageTitle = 'Solicitudes – Convivencia';
                                     'puedeAdjuntar' => $puedeAdjuntar,
                                 ];
                             ?>
-                            <?php include __DIR__ . '/../layouts/_fila_solicitud_inicio.php'; ?>
+                            <?php include_once __DIR__ . '/../layouts/_fila_solicitud_inicio.php'; habbit_vista_fila_solicitud_inicio($t, $td, $prioBadge, $prioLabel, $estadoBadge, $estadoLabel); ?>
                                 <td class="px-4 py-3 text-center">
                                     <?php if (!empty($t['estado_admin'])):
                                         $ea = habbit_catalogo_estados_ticket()[$t['estado_admin']]
@@ -142,16 +142,16 @@ $pageTitle = 'Solicitudes – Convivencia';
                                     </span>
                                     <?php endif; ?>
                                 </td>
-                            <?php include __DIR__ . '/../layouts/_fila_solicitud_fin.php'; ?>
+                            <?php include_once __DIR__ . '/../layouts/_fila_solicitud_fin.php'; habbit_vista_fila_solicitud_fin($t); ?>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
-                <?php include __DIR__ . '/../layouts/_solicitudes_paginacion.php'; ?>
+                <?php include_once __DIR__ . '/../layouts/_solicitudes_paginacion.php'; ?>
             </div>
         </div>
 
-        <?php include __DIR__ . '/../layouts/_solicitudes_detalle.php'; ?>
+        <?php include_once __DIR__ . '/../layouts/_solicitudes_detalle.php'; ?>
 
     </div><!-- end main flex -->
 

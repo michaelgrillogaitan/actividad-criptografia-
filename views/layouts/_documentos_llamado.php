@@ -1,8 +1,13 @@
 <?php
 // Documentos adjuntos a un llamado de atención. Espera $docsLlamado (lista de
-// documentos_llamado de ese llamado). Se incluye dentro de un foreach, por eso va con
-// include y no include_once. El archivo solo se sirve por routes/llamados.php?action=descargar.
-if (empty($docsLlamado)) { return; }
+// documentos_llamado de ese llamado). Se llama en cada vuelta del foreach. El archivo solo se sirve por routes/llamados.php?action=descargar.
+// Se carga con include_once y se llama a habbit_vista_documentos_llamado() en cada uso: antes era un partial que
+// se incluía con include dentro de un bucle (SonarQube pide include_once, y con
+// include_once un partial solo se pintaría la primera vez).
+if (!function_exists('habbit_vista_documentos_llamado')) {
+    function habbit_vista_documentos_llamado(array $docsLlamado): void
+    {
+        if (empty($docsLlamado)) { return; }
 ?>
 <div class="flex flex-wrap gap-2 mt-2">
     <?php foreach ($docsLlamado as $doc): ?>
@@ -21,3 +26,6 @@ if (empty($docsLlamado)) { return; }
     </a>
     <?php endforeach; ?>
 </div>
+<?php
+    }
+}

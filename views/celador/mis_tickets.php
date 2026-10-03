@@ -74,7 +74,7 @@ $pageTitle = 'Mis Reportes – Habbit';
 
                 <!-- Documentos dirigidos a quien radicó la solicitud -->
                 <?php $docsTicket = $documentos[$t['id']] ?? []; ?>
-                <?php include __DIR__ . '/../layouts/_documentos_titular.php'; ?>
+                <?php include_once __DIR__ . '/../layouts/_documentos_titular.php'; habbit_vista_documentos_titular($docsTicket); ?>
             </div>
         </div>
         <?php endforeach; ?>

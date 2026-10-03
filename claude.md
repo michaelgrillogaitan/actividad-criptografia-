@@ -166,9 +166,6 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 ├── /database
 │   ├── kabash_retail.sql          → instalación completa (trae CREATE DATABASE habbit)
 │   ├── kabash_retail - copia.sql  → misma instalación para hosting (sin CREATE DATABASE/USE)
-│   ├── agregar_columnas.sql       → parche suelto antiguo (referencia)
-│   └── /migrations                → SQL históricos 001–011 + aplicar_pendientes.sql,
-│                                     ya aplicados; se conservan como referencia
 │
 ├── /chatbot                     → Código Node.js LEGACY (no se usa en producción)
 │   └── /data/manual_index.json  → Índice del manual (leído también por PHP)
@@ -597,7 +594,8 @@ Archivos **PDF o Word** que adjunta el staff a una solicitud. Tabla `documentos_
   ticket aparece en el listado de cada rol, por eso el admin y convivencia no ven nada de las solicitudes
   contables y viceversa.
 - El autor los ve en `titular/mis_tickets.php` y `celador/mis_tickets.php` mediante el partial compartido
-  `views/layouts/_documentos_titular.php` (se incluye dentro de un `foreach`, por eso va con `include`),
+  `views/layouts/_documentos_titular.php` (se carga con `include_once` y se llama a
+  `habbit_vista_documentos_titular($docsTicket)` en cada vuelta del `foreach`),
   alimentado por `TicketModel::getDocumentosPorTickets($ids, soloParaTitular: true)`.
 - `ingeniero` opera como administrador aquí, vía `TicketController::rolStaff()`.
 - **Almacenamiento**: `uploads/documentos/` con un `.htaccess` que deniega el acceso directo
@@ -761,8 +759,8 @@ opcionales, en el campo `documentos[]` del modal. Tabla `documentos_llamado`.
 - Se guardan en `uploads/documentos/` (bloqueada por `.htaccess`) con prefijo `lla_` y solo se sirven por
   `routes/llamados.php?action=descargar`, que deja pasar a administrador/convivencia y al **titular al que va
   dirigido** el llamado.
-- Se muestran con el partial `views/layouts/_documentos_llamado.php` (espera `$docsLlamado`, va con
-  `include` dentro del `foreach`) en la vista del staff y en `titular/mis_llamados.php`, también en el
+- Se muestran con el partial `views/layouts/_documentos_llamado.php` (se carga con `include_once` y se llama a
+  `habbit_vista_documentos_llamado($docs)` dentro del `foreach`) en la vista del staff y en `titular/mis_llamados.php`, también en el
   historial de retirados.
 - No se pueden agregar ni quitar adjuntos después de emitido el llamado.
 
@@ -844,7 +842,7 @@ porque las dos vistas de noticias declaran cada una su clase local).
   `.htaccess` puede ignorarse** (PHP-FPM): ahí los límites se fijan en cPanel → MultiPHP INI Editor.
 - La preview del formulario usa `FileReader` (data:), no `blob:`: la CSP del `.htaccess` solo permite `img-src 'self' data:`.
 - `noticias.imagen_url` (la imagen única de antes) se conserva y se sigue mostrando en las noticias viejas.
-- Partial de visualización: `views/layouts/_adjuntos_noticia.php` (espera `$adjNoticia`, va con `include`).
+- Partial de visualización: `views/layouts/_adjuntos_noticia.php` (`include_once` + `habbit_vista_adjuntos_noticia($adj)` por noticia).
 
 ---
 
@@ -884,7 +882,7 @@ $html   = EmailService::renderPlantilla('nombre_plantilla', ['var' => 'valor']);
 $mailer->enviar('destino@email.com', 'Asunto', $html);
 ```
 
-> `renderPlantilla` usa `include` (no `include_once`) para poder renderizar la misma plantilla varias veces en un mismo request (ej: loop de mora masiva). Las plantillas usan `require_once` para el layout, que tiene guards `if (!function_exists(...))`.
+> `renderPlantilla` usa `include` (no `include_once`, marcado con `// NOSONAR`) para poder renderizar la misma plantilla varias veces en un mismo request (ej: loop de mora masiva). Las plantillas usan `require_once` para el layout, que tiene guards `if (!function_exists(...))`.
 
 > Para un envío a muchos destinatarios usar **`enviarLote()`**, nunca un bucle de `enviar()`: ver
 > «Proveedor de correo: Brevo».
@@ -1279,7 +1277,14 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - El chatbot ya tiene TF-IDF propio en PHP; no agregar dependencias de vectores o embeddings externos
 - Para nuevas notificaciones de correo: usar `EmailService::renderPlantilla()` + `$mailer->enviar()` envuelto en `try { } catch (\Throwable) {}`
 - La sesión solo guarda: `usuario_id`, `usuario_rol`, `usuario_nombre`. Para el email hay que consultar la BD.
-- `include_once` solo se usa la **primera vez** que se incluye un partial. Si el mismo partial se incluye más de una vez en la misma ejecución, usar `include`.
+- **Siempre `include_once` / `require_once`** (SonarQube marca cada `include`/`require` suelto). Un partial que
+  se pinta varias veces en la misma petición (dentro de un `foreach`, o el formulario de usuario que sale en
+  crear y en editar) **no puede** ir con `include_once` tal cual: solo saldría la primera vez. Esos partials
+  definen una función `habbit_vista_…()` (con guarda `function_exists`): la vista hace `include_once` del
+  archivo y llama a la función en cada uso, pasándole lo que necesita. Hoy son `_fila_solicitud_inicio/fin`,
+  `_documentos_llamado`, `_adjuntos_noticia`, `_documentos_titular` y `partials/form_usuario`. La única
+  excepción es `EmailService::renderPlantilla()`, que sigue con `include` + `// NOSONAR`: las plantillas de
+  correo son código suelto que se ejecuta una vez por correo del lote.
 - `Auth::requerir()` acepta string o array: `Auth::requerir(['contador', 'administrador'])`
 - `Auth::requerir()` responde **403** (no redirige) cuando el rol no está en la lista. Si una pantalla
   enlazada desde el sidebar da 403, casi siempre es que a esa lista le falta un rol: pasó con
@@ -1331,7 +1336,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 El proyecto de trabajo sigue siendo `C:\xampp\htdocs\Kabash Retail_1` (con git y credenciales locales).
 Aparte existe **`C:\xampp\htdocs\habbit`**, una copia lista para subir al hosting: los mismos archivos
 pero **sin** `.git/`, `.gitignore`, `.gitattributes` ni `chatbot/node_modules/` (esos 65 MB de Node legacy
-no se usan), y con las credenciales de producción ya puestas. Al 30/09/2026 son 2032 archivos y pesa 16 MB.
+no se usan), y con las credenciales de producción ya puestas. Al 02/10/2026 son 2036 archivos y pesa 22 MB (sincronizada ese día con el proyecto).
 
 > Al tocar código en el proyecto principal, la copia **no** se actualiza sola. Hay que volver a copiarla
 > (excluyendo lo de arriba) y reaplicar el bloque de configuración de producción, o copiar solo los
@@ -1342,6 +1347,12 @@ no se usan), y con las credenciales de producción ya puestas. Al 30/09/2026 son
 > `.gitignore`, `.gitattributes` y **`config\config.php`** — esa última exclusión es la que impide pisar
 > las credenciales de producción. Ojo: **robocopy devuelve 1 cuando copió archivos correctamente**
 > (0–7 son códigos de éxito), así que un `exit 1` ahí no es un error.
+
+> **Antes de sincronizar, mirar con `/L` (no copia nada) y comparar CONTENIDO, no fechas.** robocopy decide por
+> fecha y tamaño, y cada `cp` hacia la copia le pone la fecha del momento: tras una sesión de copiar archivos
+> sueltos, `/L` lista decenas como «Más antiguo» aunque sean idénticos. Compararlos con `cmp` antes de
+> sobrescribir evita pisar algo que se haya editado directamente en la copia. `/MIR` además borra en la copia
+> lo que ya no existe en el proyecto: revisar esa lista («EXTRA») antes de usarlo.
 
 > **`uploads/` se excluye a propósito.** Es contenido subido, no código: en local acumula documentos de
 > prueba —tarjetas de propiedad y SOAT de los permisos de vehículo— que son **datos personales reales** y
@@ -1414,6 +1425,7 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 - `chatbot/node_modules/` — no se usa (el chatbot corre 100% en PHP)
 - `chatbot/.env` — las claves van en `config/config.php`
 - `.git/`, `.gitignore`, `.gitattributes`
+- `.sonarcloud.properties` y `sonar-project.properties` — configuración de SonarQube, no hace falta en el hosting
 - Opcional: `CLAUDE.md`, `.claude/` y `setup_hosts.bat` son documentación interna y utilidades de
   desarrollo local. El `.htaccess` enruta esas peticiones a `index.php` (no se sirven como archivo),
   pero eso depende de que `mod_rewrite` esté activo en el hosting.
@@ -1506,6 +1518,13 @@ falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
 - 2FA para el rol administrador (e ingeniero): al iniciar sesión, si el rol es `administrador` o `ingeniero`, se envía código 6 dígitos al correo (válido 10 min, máx. 5 intentos). Flujo: `AuthController::iniciar2fa()` → `views/auth/verificar_2fa.php` → `AuthController::verificar2fa()`. Plantilla: `views/emails/codigo_2fa.php`. Se puede reenviar o cancelar (vuelve a login).
 - Rol interno `ingeniero` (v12): invisible en toda la UI, todos los poderes de administrador (heredados centralizadamente en `Auth::requerir()`), solo creable con un `UPDATE`/`INSERT` directo en la BD, recibe 2FA igual que administrador, y es el único que puede editar `parametros.cargo_gestion_sistema` (el cargo de $1.000 por factura, antes hardcodeado). Ver «Rol Interno: Ingeniero».
 
+- **Importación de usuarios con placas (02/10/2026)**: columnas `carro` y `moto` (placa sola o numeradas
+  `1.ABC123 2.DEF456`); el tipo de vehículo se deduce. Ver «Importación masiva con placas»
+- **Vehículo bloqueado para todos los titulares (02/10/2026)**: también el primer registro necesita el permiso
+  del admin. Ver «Permiso de cambio de vehículo»
+- **Limpieza (02/10/2026)**: se borraron `database/migrations/`, `database/agregar_columnas.sql` (SQL históricos
+  que ningún código usaba; siguen en el historial de git), la copia duplicada `database/database/` y dos
+  carpetas `habbit/` vacías (en el proyecto y en la copia de despliegue)
 - **Reducción de código duplicado (02/10/2026)**, a partir de un análisis de SonarQube: migraciones con
   `habbit_migracion()`, código común de las vistas de solicitudes en `solicitudes.js`/`.css` y partials,
   menú del sidebar en forma corta, helpers para noticias y para proteger carpetas. jscpd: 6,98 % → 4,26 %

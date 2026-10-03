@@ -120,7 +120,7 @@ $pageTitle = 'Mis Solicitudes – Habbit';
 
             <!-- Documentos dirigidos al propietario -->
             <?php $docsTicket = $documentos[$t['id']] ?? []; ?>
-            <?php include __DIR__ . '/../layouts/_documentos_titular.php'; ?>
+            <?php include_once __DIR__ . '/../layouts/_documentos_titular.php'; habbit_vista_documentos_titular($docsTicket); ?>
 
             <!-- Respuestas -->
             <?php $coments = $comentarios[$t['id']] ?? []; ?>

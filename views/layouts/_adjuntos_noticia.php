@@ -1,11 +1,17 @@
 <?php
 // Fotos y documentos de una noticia. Espera $adjNoticia = ['imagen' => [...], 'documento' => [...]]
-// (NoticiaAdjuntoModel::getPorNoticias()). Va con include dentro del foreach de noticias.
+// (NoticiaAdjuntoModel::getPorNoticias()). Se llama en cada noticia del foreach.
 // Las fotos se abren a tamaño completo en otra pestaña; los documentos salen por
 // routes/noticias.php?action=descargar.
-$fotosN = $adjNoticia['imagen']    ?? [];
-$docsN  = $adjNoticia['documento'] ?? [];
-if (!$fotosN && !$docsN) { return; }
+// Se carga con include_once y se llama a habbit_vista_adjuntos_noticia() en cada uso: antes era un partial que
+// se incluía con include dentro de un bucle (SonarQube pide include_once, y con
+// include_once un partial solo se pintaría la primera vez).
+if (!function_exists('habbit_vista_adjuntos_noticia')) {
+    function habbit_vista_adjuntos_noticia(array $adjNoticia): void
+    {
+        $fotosN = $adjNoticia['imagen']    ?? [];
+        $docsN  = $adjNoticia['documento'] ?? [];
+        if (!$fotosN && !$docsN) { return; }
 ?>
 <div class="px-6 py-4 space-y-3 border-t border-slate-100">
     <?php if ($fotosN): ?>
@@ -42,3 +48,6 @@ if (!$fotosN && !$docsN) { return; }
     </div>
     <?php endif; ?>
 </div>
+<?php
+    }
+}

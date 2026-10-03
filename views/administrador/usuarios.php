@@ -201,7 +201,7 @@ $pageTitle = 'Usuarios – Habbit';
         <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php" class="space-y-4" data-modo="crear">
             <input type="hidden" name="action" value="crear">
             <?= Auth::campoCsrf() ?>
-            <?php $formModo = 'crear'; include_once __DIR__ . '/partials/form_usuario.php'; ?>
+            <?php include_once __DIR__ . '/partials/form_usuario.php'; habbit_vista_form_usuario('crear', $roles, $torres, $apartamentos); ?>
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalCrear')"
                         class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
@@ -229,7 +229,7 @@ $pageTitle = 'Usuarios – Habbit';
             <input type="hidden" name="action" value="actualizar">
             <input type="hidden" name="id"     id="editId">
             <?= Auth::campoCsrf() ?>
-            <?php $formModo = 'editar'; include __DIR__ . '/partials/form_usuario.php'; ?>
+            <?php include_once __DIR__ . '/partials/form_usuario.php'; habbit_vista_form_usuario('editar', $roles, $torres, $apartamentos); ?>
             <div class="flex gap-3 pt-2">
                 <button type="button" onclick="toggleModal('modalEditar')"
                         class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50">

@@ -44,7 +44,7 @@ $pageTitle = 'Solicitudes – Contaduría';
             <p class="text-slate-500 text-sm mt-0.5">Solicitudes contables y financieras del conjunto residencial.</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap no-print">
-            <?php include __DIR__ . '/../layouts/_solicitudes_mes.php'; ?>
+            <?php include_once __DIR__ . '/../layouts/_solicitudes_mes.php'; ?>
         </div>
     </div>
 
@@ -121,17 +121,17 @@ $pageTitle = 'Solicitudes – Contaduría';
                                     'documentos'  => $docs,
                                 ];
                             ?>
-                            <?php include __DIR__ . '/../layouts/_fila_solicitud_inicio.php'; ?>
-                            <?php include __DIR__ . '/../layouts/_fila_solicitud_fin.php'; ?>
+                            <?php include_once __DIR__ . '/../layouts/_fila_solicitud_inicio.php'; habbit_vista_fila_solicitud_inicio($t, $td, $prioBadge, $prioLabel, $estadoBadge, $estadoLabel); ?>
+                            <?php include_once __DIR__ . '/../layouts/_fila_solicitud_fin.php'; habbit_vista_fila_solicitud_fin($t); ?>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
-                <?php include __DIR__ . '/../layouts/_solicitudes_paginacion.php'; ?>
+                <?php include_once __DIR__ . '/../layouts/_solicitudes_paginacion.php'; ?>
             </div>
         </div>
 
-        <?php include __DIR__ . '/../layouts/_solicitudes_detalle.php'; ?>
+        <?php include_once __DIR__ . '/../layouts/_solicitudes_detalle.php'; ?>
 
     </div><!-- end main flex -->
 

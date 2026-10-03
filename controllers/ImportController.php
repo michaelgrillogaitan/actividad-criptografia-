@@ -236,7 +236,7 @@ class ImportController {
         // Avisar si las columnas nuevas no están en la BD
         if (!$this->usuarios->columnaExiste('usuarios', 'dia_cobro')) {
             $advertencias[] = '⚠ dia_cobro y tipo_parqueadero no se guardaron porque las migraciones de BD están pendientes. ' .
-                              'Ejecuta http://localhost/Kabash%20Retail_1/database/migrar.php y vuelve a importar.';
+                              'Cierra sesión y vuelve a entrar (las migraciones corren al iniciar sesión) y vuelve a importar.';
         }
 
         $_SESSION['import_resultado'] = compact('exitosos', 'fallidos', 'advertencias');

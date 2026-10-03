@@ -227,9 +227,9 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
     <!-- ═══ ESTADO DE CARTERA + RESUMEN MOROSIDAD ═══ -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
 
-        <?php include __DIR__ . '/../layouts/_estado_cartera.php'; ?>
+        <?php include_once __DIR__ . '/../layouts/_estado_cartera.php'; ?>
 
-        <?php $resumenConPendientes = true; include __DIR__ . '/../layouts/_resumen_morosidad.php'; ?>
+        <?php $resumenConPendientes = true; include_once __DIR__ . '/../layouts/_resumen_morosidad.php'; ?>
     </div>
 
     <!-- ═══ VALORES ACTUALES DE COBRO ═══ -->

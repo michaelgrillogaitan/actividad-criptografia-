@@ -378,7 +378,9 @@ class EmailService
 
         extract($datos, EXTR_SKIP);
         ob_start();
-        include $archivo;
+        // include y no include_once a propósito: la misma plantilla se renderiza varias
+        // veces en una petición (lotes de mora, cobro masivo); con _once solo saldría la primera.
+        include $archivo; // NOSONAR
         return ob_get_clean() ?: '';
     }
 

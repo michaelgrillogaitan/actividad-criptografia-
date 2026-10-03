@@ -112,7 +112,7 @@ function renderContenidoNoticia(string $texto): string {
                 <div class="px-6 pb-5 pt-1 space-y-1 border-t border-slate-100">
                     <?= renderContenidoNoticia($n['contenido']) ?>
                 </div>
-                <?php $adjNoticia = $adjuntos[$n['id']] ?? []; include __DIR__ . '/../layouts/_adjuntos_noticia.php'; ?>
+                <?php include_once __DIR__ . '/../layouts/_adjuntos_noticia.php'; habbit_vista_adjuntos_noticia($adjuntos[$n['id']] ?? []); ?>
             </div>
         </article>
         <?php endforeach; ?>
@@ -311,7 +311,7 @@ function renderContenidoNoticia(string $texto): string {
     }
     </script>
 
-    <?php include __DIR__ . '/../layouts/_reservas_proximas.php'; ?>
+    <?php include_once __DIR__ . '/../layouts/_reservas_proximas.php'; ?>
 
 </main>
 

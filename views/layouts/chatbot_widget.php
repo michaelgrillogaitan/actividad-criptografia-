@@ -3,7 +3,7 @@
  * Widget de Chatbot – Habbit
  *
  * Incluir al final de cualquier vista que lo requiera, justo antes de </body>:
- *   <?php include __DIR__ . '/../layouts/chatbot_widget.php'; ?>
+ *   <?php include_once __DIR__ . '/../layouts/chatbot_widget.php'; ?>
  *
  * Roles soportados: administrador | celador | convivencia
  * Solo se muestra para esos tres roles.

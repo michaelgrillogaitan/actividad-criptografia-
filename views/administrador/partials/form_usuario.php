@@ -1,6 +1,12 @@
 <?php
-$esEditar = ($formModo ?? 'crear') === 'editar';
-$fp = $esEditar ? 'edt' : 'crt';
+// Se carga con include_once y se llama a habbit_vista_form_usuario() en cada uso: antes era un partial que
+// se incluía con include dentro de un bucle (SonarQube pide include_once, y con
+// include_once un partial solo se pintaría la primera vez).
+if (!function_exists('habbit_vista_form_usuario')) {
+    function habbit_vista_form_usuario(string $formModo, array $roles, array $torres, array $apartamentos): void
+    {
+        $esEditar = ($formModo ?? 'crear') === 'editar';
+        $fp = $esEditar ? 'edt' : 'crt';
 ?>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
     <div>
@@ -130,3 +136,6 @@ $fp = $esEditar ? 'edt' : 'crt';
         <p class="text-[10px] text-slate-400 mt-0.5">Requerida si tiene vehículo.</p>
     </div>
 </div>
+<?php
+    }
+}
