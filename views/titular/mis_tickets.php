@@ -82,10 +82,13 @@ $pageTitle = 'Mis Solicitudes – Habbit';
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col gap-3">
             <!-- Cabecera -->
             <div class="flex items-start justify-between gap-2">
-                <span class="<?= $ec['bg'] ?> <?= $ec['text'] ?> text-xs font-medium px-2.5 py-1 rounded-full flex items-center gap-1.5">
-                    <span class="w-1.5 h-1.5 rounded-full <?= $ec['dot'] ?>"></span>
-                    <?= $ec['label'] ?>
-                </span>
+                <div>
+                    <p class="text-[11px] uppercase tracking-wide text-slate-400 font-semibold mb-1">Acciones tomadas</p>
+                    <span class="<?= $ec['bg'] ?> <?= $ec['text'] ?> text-xs font-medium px-2.5 py-1 rounded-full inline-flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full <?= $ec['dot'] ?>"></span>
+                        <?= $ec['label'] ?>
+                    </span>
+                </div>
                 <span class="text-primary text-sm font-semibold" title="Número de solicitud">#<?= (int)$t['id'] ?></span>
             </div>
 

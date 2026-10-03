@@ -98,25 +98,25 @@ $pageTitle = 'Solicitudes – Contaduría';
     <!-- ═══ FILTERS ═══ -->
     <form method="GET" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-5 no-print">
         <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Rango de fechas</p>
-        <div class="flex flex-wrap gap-3 items-end">
+        <div class="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
             <!-- Date range -->
-            <div class="flex items-end gap-2">
-                <div>
+            <div class="col-span-2 flex items-end gap-2">
+                <div class="flex-1 min-w-0 sm:flex-none">
                     <label for="ctkFechaDesde" class="block text-xs text-slate-500 mb-1">Fecha inicial</label>
                     <input id="ctkFechaDesde" type="date" name="fecha_desde" value="<?= htmlspecialchars($fechaDesde) ?>"
-                           class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                           class="w-full sm:w-auto min-w-0 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <span class="text-slate-300 pb-2">−</span>
-                <div>
+                <div class="flex-1 min-w-0 sm:flex-none">
                     <label for="ctkFechaHasta" class="block text-xs text-slate-500 mb-1">Fecha final</label>
                     <input id="ctkFechaHasta" type="date" name="fecha_hasta" value="<?= htmlspecialchars($fechaHasta) ?>"
-                           class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                           class="w-full sm:w-auto min-w-0 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
             </div>
             <!-- Estado -->
-            <div>
+            <div class="min-w-0">
                 <label for="ctkEstado" class="block text-xs text-slate-500 mb-1">Estado</label>
-                <select id="ctkEstado" name="estado" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <select id="ctkEstado" name="estado" class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todos</option>
                     <?php foreach (['abierto'=>'Abierto','en_proceso'=>'En proceso','cerrado'=>'Cerrado'] as $v=>$l): ?>
                     <option value="<?= $v ?>" <?= $filtros['estado'] === $v ? 'selected' : '' ?>><?= $l ?></option>
@@ -124,9 +124,9 @@ $pageTitle = 'Solicitudes – Contaduría';
                 </select>
             </div>
             <!-- Prioridad -->
-            <div>
+            <div class="min-w-0">
                 <label for="ctkPrioridad" class="block text-xs text-slate-500 mb-1">Prioridad</label>
-                <select id="ctkPrioridad" name="prioridad" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <select id="ctkPrioridad" name="prioridad" class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <?php foreach (['urgente'=>'Urgente','media'=>'Media','baja'=>'Baja'] as $v=>$l): ?>
                     <option value="<?= $v ?>" <?= $filtros['prioridad'] === $v ? 'selected' : '' ?>><?= $l ?></option>
@@ -134,9 +134,9 @@ $pageTitle = 'Solicitudes – Contaduría';
                 </select>
             </div>
             <!-- Categoría -->
-            <div>
+            <div class="col-span-2 min-w-0">
                 <label for="ctkCategoria" class="block text-xs text-slate-500 mb-1">Categoría</label>
-                <select id="ctkCategoria" name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <select id="ctkCategoria" name="categoria_id" class="w-full sm:w-auto sm:max-w-[16rem] truncate px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <?php foreach ($categorias as $cat): ?>
                     <option value="<?= $cat['id'] ?>" <?= $filtros['categoria_id'] == $cat['id'] ? 'selected' : '' ?>>
@@ -146,10 +146,10 @@ $pageTitle = 'Solicitudes – Contaduría';
                 </select>
             </div>
             <!-- Torre / Apartamento de quien radicó la solicitud -->
-            <div>
+            <div class="min-w-0">
                 <label for="ctkTorre" class="block text-xs text-slate-500 mb-1">Torre</label>
                 <select id="ctkTorre" name="torre_id" onchange="filtrarAptosSolicitudes()"
-                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <?php foreach ($torresFiltro as $tf): ?>
                     <option value="<?= (int) $tf['id'] ?>" <?= (int) $filtros['torre_id'] === (int) $tf['id'] ? 'selected' : '' ?>>
@@ -158,24 +158,24 @@ $pageTitle = 'Solicitudes – Contaduría';
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div>
+            <div class="min-w-0">
                 <label for="ctkApto" class="block text-xs text-slate-500 mb-1">Apartamento</label>
                 <select id="ctkApto" name="apartamento_id"
-                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todos</option>
                 </select>
             </div>
             <!-- Buttons -->
             <button type="submit"
-                    class="flex items-center gap-1.5 bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm shadow-primary/20">
+                    class="flex items-center justify-center gap-1.5 bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm shadow-primary/20">
                 <i class="fa-solid fa-filter"></i> Filtrar
             </button>
             <a href="tickets.php"
-               class="flex items-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition">
+               class="flex items-center justify-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition">
                 <i class="fa-solid fa-rotate"></i> Limpiar
             </a>
             <button type="button" onclick="descargarCSV()"
-                    class="flex items-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition ml-auto">
+                    class="col-span-2 flex items-center justify-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition sm:ml-auto">
                 <i class="fa-solid fa-download"></i> Descargar reporte
             </button>
         </div>

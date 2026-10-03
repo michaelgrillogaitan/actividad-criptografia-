@@ -13,6 +13,9 @@
  *   string  $fecha_limite        → "2025-06-30"
  *   string  $base_url            → BASE_URL
  *   bool    $tiene_adjunto       → true si se adjuntó PDF de la infracción
+ *   float   $total               → 201000 (opcional; multa + cargo de gestión, para el valor con descuento)
+ *   float   $descuento_monto     → 20000 (opcional; 0 o ausente = sin descuento)
+ *   string  $descuento_hasta     → "2025-06-10 14:30" (opcional; hasta cuándo aplica)
  */
 
 require_once __DIR__ . '/_layout.php';
@@ -26,6 +29,20 @@ $fechaLim  = emailFmtFecha($fecha_limite ?? date('Y-m-d'));
 $monto_f   = emailFmtCOP((float)($monto ?? 0));
 $url       = rtrim($base_url ?? '', '/') . '/routes/facturas.php?action=estado';
 $adjunto   = !empty($tiene_adjunto);
+
+// Descuento por pago puntual (opcional): solo se pinta si llega un monto > 0
+$mDesc      = (float)($descuento_monto ?? 0);
+$alertaDesc = '';
+if ($mDesc > 0 && !empty($descuento_hasta)) {
+    $hastaTs    = strtotime($descuento_hasta);
+    $hastaF     = emailFmtFecha(date('Y-m-d', $hastaTs)) . ' a las ' . date('g:i a', $hastaTs);
+    $conDesc    = emailFmtCOP(max(0, (float)($total ?? $monto ?? 0) - $mDesc));
+    $alertaDesc = '
+<div class="alert a-ok">
+  &#127873;&nbsp; <strong>Descuento por pago puntual: ' . emailFmtCOP($mDesc) . '</strong><br>
+  Si pagas hasta el <strong>' . $hastaF . '</strong>, pagas solo <strong>' . $conDesc . '</strong>.
+</div>';
+}
 
 $filas  = emailFila('Apartamento', $apto);
 $filas .= emailFila('Fecha de la infracción', $fechaInf);
@@ -56,6 +73,8 @@ $contenido = <<<HTML
 </div>
 
 {$notaAdjunto}
+
+{$alertaDesc}
 
 <div class="alert a-warn">
   &#128197;&nbsp; <strong>Fecha límite de pago: {$fechaLim}</strong><br>

@@ -61,7 +61,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
 .toggle-wrap input:checked ~ .toggle-bg .toggle-dot { transform:translateX(1.25rem); }
 </style>
 
-<main class="p-6 min-h-screen">
+<main class="p-4 sm:p-6 min-h-screen">
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
@@ -108,15 +108,15 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                     <option value="calificacion"    <?= $filtros['tipo']==='calificacion'    ? 'selected':'' ?>>Calificación</option>
                 </select>
             </div>
-            <div class="flex gap-2 col-span-2">
-                <button type="submit" class="flex-1 bg-primary hover:bg-blue-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition">
+            <div class="col-span-2 grid grid-cols-2 gap-2 sm:flex">
+                <button type="submit" class="flex-1 whitespace-nowrap bg-primary hover:bg-blue-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition">
                     <i class="fa-solid fa-filter mr-1"></i> Filtrar
                 </button>
-                <a href="encuestas.php" class="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2 rounded-lg transition">
+                <a href="encuestas.php" class="flex-1 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2 rounded-lg transition">
                     Limpiar
                 </a>
                 <button type="button" onclick="descargarCSV()"
-                        class="flex-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-semibold px-4 py-2 rounded-lg transition border border-emerald-200">
+                        class="col-span-2 flex-1 whitespace-nowrap bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-semibold px-4 py-2 rounded-lg transition border border-emerald-200">
                     <i class="fa-solid fa-file-arrow-down mr-1"></i> Descargar
                 </button>
             </div>
@@ -124,10 +124,10 @@ $pageTitle = 'Encuestas Masivas – Habbit';
     </form>
 
     <!-- ── Contenido principal ── -->
-    <div class="flex gap-5 items-start">
+    <div class="flex flex-col lg:flex-row gap-5 lg:items-start">
 
         <!-- ── Panel izquierdo: tabla ── -->
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 w-full">
             <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                 <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                     <p class="font-semibold text-dark text-sm">Listado de encuestas</p>
@@ -222,7 +222,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
         </div>
 
         <!-- ── Panel derecho: detalle ── -->
-        <div class="w-[420px] flex-shrink-0 sticky top-6 space-y-4">
+        <div class="w-full lg:w-[420px] flex-shrink-0 lg:sticky lg:top-6 space-y-4 <?= $enc ? 'order-first lg:order-none' : 'hidden lg:block' ?>">
 
         <?php if (!$enc): ?>
             <!-- Placeholder -->

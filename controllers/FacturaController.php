@@ -29,7 +29,8 @@ class FacturaController {
 
     // Aplica mora a una factura y registra en auditoría
     public function aplicarMora(int $facturaId): void {
-        Auth::requerir('administrador');
+        // El contador gestiona la cartera igual que el admin (todo menos la configuración financiera)
+        Auth::requerir(['administrador', 'contador']);
         $factura = $this->facturas->getById($facturaId);
         if (!$factura) { return; }
 
@@ -157,7 +158,8 @@ class FacturaController {
     }
 
     public function editarFactura(): void {
-        Auth::requerir('administrador');
+        // El contador gestiona la cartera igual que el admin (todo menos la configuración financiera)
+        Auth::requerir(['administrador', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
@@ -202,7 +204,8 @@ class FacturaController {
     }
 
     public function crearFactura(): void {
-        Auth::requerir('administrador');
+        // El contador gestiona la cartera igual que el admin (todo menos la configuración financiera)
+        Auth::requerir(['administrador', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
@@ -248,7 +251,8 @@ class FacturaController {
     }
 
     public function marcarPagado(): void {
-        Auth::requerir('administrador');
+        // El contador gestiona la cartera igual que el admin (todo menos la configuración financiera)
+        Auth::requerir(['administrador', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
         $facturaId = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
@@ -290,7 +294,8 @@ class FacturaController {
     }
 
     public function agregarConceptoMulta(): void {
-        Auth::requerir('administrador');
+        // El contador gestiona la cartera igual que el admin (todo menos la configuración financiera)
+        Auth::requerir(['administrador', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
@@ -315,7 +320,8 @@ class FacturaController {
     }
 
     public function editarConceptoMulta(): void {
-        Auth::requerir('administrador');
+        // El contador gestiona la cartera igual que el admin (todo menos la configuración financiera)
+        Auth::requerir(['administrador', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
@@ -341,6 +347,7 @@ class FacturaController {
     }
 
     public function actualizarParametro(): void {
+        // Configuración financiera: solo administrador (el contador NO, aunque vea Cartera y Finanzas)
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
@@ -371,6 +378,7 @@ class FacturaController {
     }
 
     public function actualizarConfigFinanciera(): void {
+        // Configuración financiera: solo administrador (el contador NO, aunque vea Cartera y Finanzas)
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
@@ -424,7 +432,8 @@ class FacturaController {
     }
 
     public function eliminarFactura(): void {
-        Auth::requerir('administrador');
+        // El contador gestiona la cartera igual que el admin (todo menos la configuración financiera)
+        Auth::requerir(['administrador', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
         $id      = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
@@ -449,7 +458,8 @@ class FacturaController {
 
 
     public function crearCobro(): void {
-        Auth::requerir('administrador');
+        // El contador gestiona la cartera igual que el admin (todo menos la configuración financiera)
+        Auth::requerir(['administrador', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
@@ -524,6 +534,14 @@ class FacturaController {
                     $stmt->execute([$res['apartamento_id'], $res['usuario_id']]);
                     $info = $stmt->fetch(PDO::FETCH_ASSOC);
                     if ($info && !empty($info['email'])) {
+                        // Descuento por pago puntual, si está activo: se lee de la factura recién
+                        // creada para que monto y fecha coincidan con lo que se aplicará al pagar.
+                        $facturaNueva = $this->facturas->getById($nId);
+                        $descuento    = $facturaNueva ? $this->facturas->getDescuentoPuntual($facturaNueva) : null;
+                        $datosDesc    = [
+                            'descuento_monto' => $descuento['monto'] ?? 0,
+                            'descuento_hasta' => $descuento ? date('Y-m-d H:i', $descuento['hasta']) : '',
+                        ];
                         if ($conceptoTipo === 'multa') {
                             $html   = EmailService::renderPlantilla('factura_multa', [
                                 'residente_nombre'    => $info['nombre'],
@@ -533,10 +551,11 @@ class FacturaController {
                                 'articulo_reglamento' => '',
                                 'fecha_infraccion'    => date('Y-m-d'),
                                 'monto'               => $monto,
+                                'total'               => $monto + $cargoGestion,
                                 'fecha_limite'        => $fechaLimite,
                                 'base_url'            => BASE_URL,
                                 'tiene_adjunto'       => false,
-                            ]);
+                            ] + $datosDesc);
                             $asunto = 'Notificación de multa – Habbit';
                         } else {
                             $html   = EmailService::renderPlantilla('factura_administracion', [
@@ -551,7 +570,7 @@ class FacturaController {
                                 'total'              => $monto + $cargoGestion,
                                 'fecha_limite'       => $fechaLimite,
                                 'base_url'           => BASE_URL,
-                            ]);
+                            ] + $datosDesc);
                             $asunto = 'Nueva factura: ' . $conceptoNombre . ' – Habbit';
                         }
                         $correos[] = ['email' => $info['email'], 'asunto' => $asunto, 'html' => $html];
@@ -592,7 +611,8 @@ class FacturaController {
     }
 
     public function notificarMora(): void {
-        Auth::requerir('administrador');
+        // El contador gestiona la cartera igual que el admin (todo menos la configuración financiera)
+        Auth::requerir(['administrador', 'contador']);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
             exit;

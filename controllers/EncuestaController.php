@@ -68,9 +68,64 @@ class EncuestaController {
             exit;
         }
 
-        $_SESSION['success'] = 'Encuesta creada exitosamente.';
+        // Una programada no se anuncia: aún no la pueden responder (nada la activa sola).
+        $notificar = $estado === 'activa';
+        $_SESSION['success'] = 'Encuesta creada exitosamente.'
+            . ($notificar ? ' Se está notificando por correo a los titulares.' : '');
+
+        if (!$notificar) {
+            header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $id);
+            exit;
+        }
+
+        // Igual que la circular de noticias: se manda el redirect al navegador ANTES de los
+        // correos, para que el admin no se quede esperando el envío.
+        session_write_close();
+        while (ob_get_level() > 0) { ob_end_clean(); }
         header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $id);
+        header('Connection: close');
+        header('Content-Length: 0');
+        flush();
+        ignore_user_abort(true);
+        set_time_limit(120);
+
+        $this->notificarNueva($id);
         exit;
+    }
+
+    // Aviso de encuesta nueva a los titulares que la pueden responder. Mismo HTML para
+    // todos, así que se arma una vez y sale por enviarLote() (pocas peticiones a Brevo).
+    private function notificarNueva(int $encuestaId): void {
+        try {
+            require_once __DIR__ . '/../services/EmailService.php';
+            $encuesta = $this->em->getById($encuestaId);
+            if (!$encuesta) { return; }
+
+            $correos = $this->em->getDestinatarios($encuesta);
+            if (!$correos) { return; }
+
+            $alcance = 'Todo el conjunto';
+            if ($encuesta['destinatario'] === 'torre' && !empty($encuesta['torre_id'])) {
+                $torre   = Database::getConnection()->prepare("SELECT nombre FROM torres WHERE id = ?");
+                $torre->execute([(int) $encuesta['torre_id']]);
+                $alcance = $torre->fetchColumn() ?: 'Tu torre';
+            }
+
+            $html = EmailService::renderPlantilla('encuesta_nueva', [
+                'encuesta_id'  => $encuestaId,
+                'titulo'       => $encuesta['titulo'],
+                'pregunta'     => $encuesta['pregunta'],
+                'fecha_cierre' => $encuesta['fecha_cierre'],
+                'alcance'      => $alcance,
+                'base_url'     => BASE_URL,
+            ]);
+            $asunto = 'Nueva encuesta: ' . html_entity_decode($encuesta['titulo'], ENT_QUOTES, 'UTF-8') . ' – Habbit';
+
+            $mensajes = array_map(fn($email) => ['email' => $email, 'asunto' => $asunto, 'html' => $html], $correos);
+            (new EmailService())->enviarLote($mensajes);
+        } catch (\Throwable $e) {
+            error_log('[Encuesta nueva] ' . $e->getMessage());
+        }
     }
 
     public function guardar(): void {

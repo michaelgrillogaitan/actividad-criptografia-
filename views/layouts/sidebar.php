@@ -35,6 +35,7 @@ $menus = [
     'contador' => [
         ['icon' => 'fa-house',       'label' => 'Inicio',       'href' => $base . 'contador/dashboard.php'],
         ['icon' => 'fa-ticket',      'label' => 'Solicitudes',  'href' => $base . 'contador/tickets.php'],
+        ['icon' => 'fa-credit-card', 'label' => 'Cartera y Financiero', 'href' => $base . 'administrador/facturas.php'],
         ['icon' => 'fa-chart-bar',   'label' => 'Reportes',     'href' => $base . 'contador/reporte.php'],
         ['icon' => 'fa-file-export', 'label' => 'Exportar',     'href' => $base . 'contador/exportar.php'],
     ],

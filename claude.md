@@ -20,8 +20,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 |---|---|
 | **Titular** | Antes llamado "Residente". Visualiza y paga obligaciones, crea solicitudes/tickets, reserva espacios, responde encuestas, registra residentes del hogar. No ve la prioridad ni el destino de sus solicitudes. Es el único rol que puede recibir llamados de atención. |
 | **Administrador** | Control total: usuarios, pagos, noticias, encuestas, reservas, chatbot, reportes financieros. De tickets solo ve los que le llegan a él (`destino_rol='administrador'`) más los casos de Convivencia escalados o marcados como excepción. Adjunta comprobantes internos del proceso. |
-| **Contador** | Reportes financieros, exportación de datos, y gestión completa de las solicitudes que le llegan (`destino_rol='contador'`): paz y salvo, copia de factura, trámites contables, acuerdos de pago. Puede adjuntarles documentos PDF/Word **dirigidos al propietario** que la radicó. |
-| **Celador** | Reporta incidencias vía solicitudes/tickets, señalando opcionalmente un «posible implicado» (torre + apartamento). Verifica los códigos de confirmación de reservas en portería. **Sin acceso al módulo de Llamados de Atención** (ni emite, ni retira, ni tiene la pestaña). Ve las **Noticias** del conjunto, pero **no las encuestas**. Consulta parqueaderos, sin crear zonas ni puestos. Acceso al Chatbot IA. |
+| **Contador** | Reportes financieros, exportación de datos, y gestión completa de las solicitudes que le llegan (`destino_rol='contador'`): paz y salvo, copia de factura, trámites contables, acuerdos de pago. Puede adjuntarles documentos PDF/Word **dirigidos al propietario** que la radicó. Tiene además la pestaña **Cartera y Financiero** (`administrador/facturas.php`, compartida) con todas sus funciones **menos la configuración financiera**: botón y modal se ocultan con `$puedeConfigurar = Auth::esAdmin()`, y `actualizarParametro()` / `actualizarConfigFinanciera()` siguen exigiendo `administrador` en el servidor. |
+| **Celador** | Reporta incidencias vía solicitudes/tickets, señalando opcionalmente un «posible implicado» (torre + apartamento). Verifica los códigos de confirmación de reservas en portería. **Sin acceso al módulo de Llamados de Atención** (ni emite, ni retira, ni tiene la pestaña). Ve las **Noticias** del conjunto, pero **no las encuestas**. Consulta parqueaderos, sin crear zonas ni puestos. Acceso al Chatbot IA. En su menú las solicitudes se llaman **«Nuevo Reporte»** / **«Mis Reportes»** y la verificación de reservas **«Reservas y Autorizaciones»** (solo cambian las etiquetas del sidebar; las páginas y sus títulos siguen igual). |
 | **Convivencia** | Gestiona conflictos entre residentes vía las solicitudes que le llegan (`destino_rol='convivencia'`). Puede escalar un caso al Administrador. Emite y retira llamados de atención. Adjunta comprobantes internos del proceso. Acceso al Chatbot IA. |
 | **Ingeniero** *(oculto)* | Rol interno con todos los poderes de Administrador + control exclusivo de `cargo_gestion_sistema`. Nunca aparece en ninguna UI/dropdown/lista. Ver «Rol Interno: Ingeniero». |
 
@@ -67,7 +67,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v24
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v27
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -105,6 +105,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── mora_notificacion.php      → Aviso de cartera en mora (auto + manual)
 │   │   ├── recordatorio_pago.php      → Recordatorio N días antes del vencimiento (cron)
 │   │   ├── noticia_circular.php       → Noticia a titulares con notif activa
+│   │   ├── encuesta_nueva.php         → Encuesta activa recién creada, a sus titulares
 │   │   ├── llamado_atencion.php       → Llamado de atención emitido a un titular
 │   │   ├── reserva_pendiente_pago.php → Reserva creada, pendiente de pago
 │   │   ├── reserva_confirmacion.php   → Reserva confirmada al pagar (incluye el código)
@@ -121,6 +122,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── _monitor_morosidad.php    → Modal «Monitor de morosidad» (admin y contador; espera $morosidad)
 │   │   ├── _ticket_kpis.php           → Fila de 7 KPIs de solicitudes (espera $statsBase)
 │   │   ├── _documentos_titular.php    → Documentos que el contador dirige al autor (espera $docsTicket)
+│   │   ├── _documentos_llamado.php    → Adjuntos de un llamado de atención (espera $docsLlamado)
+│   │   ├── _adjuntos_noticia.php      → Fotos y documentos de una noticia (espera $adjNoticia)
 │   │   └── _logo_conjunto.php        → Logo del conjunto en el inicio de todos los roles (menos admin)
 │   └── perfil.php       → Perfil de usuario (datos, contraseña, vehículo). Lo abren los **cinco**
 │                         roles desde el enlace del sidebar; el bloque de vehículo solo lo ve el titular
@@ -139,14 +142,17 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 ├── /routes          → admin.php, auth.php, chatbot.php, chatbot_admin.php,
 │                       encuestas.php, facturas.php, import.php, llamados.php,
 │                       logout.php, parqueaderos.php, recuperar.php, reservas.php,
-│                       tickets.php, titular.php, usuarios.php, vehiculos.php
+│                       tickets.php, titular.php, usuarios.php, vehiculos.php,
+│                       noticias.php (solo descarga de documentos de noticias)
 │                       (no existe pagos.php: los pagos van por facturas.php)
 ├── /cron
 │   └── diario.php   → mora + recordatorios de pago (cPanel cron / Task Scheduler)
 ├── /utils
 │   └── XlsxReader.php → lectura de .xlsx para la importación masiva de usuarios
-├── /uploads         → evidencias de tickets e imágenes de noticias
-│   └── /documentos  → documentos de solicitudes; `.htaccess` deniega el acceso directo
+├── /uploads         → evidencias de tickets, imagen única de noticias viejas y logo del conjunto
+│   ├── /noticias    → fotos adjuntas a noticias (públicas, se ven en línea)
+│   └── /documentos  → documentos de solicitudes, llamados y noticias, fotos de permisos de vehículo;
+│                      `.htaccess` deniega el acceso directo
 ├── /vendor          → dependencias Composer (PHPMailer, pdfparser)
 ├── /database
 │   ├── kabash_retail.sql          → instalación completa (trae CREATE DATABASE habbit)
@@ -216,7 +222,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `reservas` | `notif_vencimiento_enviada TINYINT(1) NULL` — tres estados en una columna: `NULL` = no la canceló el vencimiento · `0` = la canceló y falta avisar · `1` = ya se avisó | v19 |
 | `parametros` | `valor_texto VARCHAR(255) NULL` + fila `nombre_conjunto` — `valor` es DECIMAL y no sirve para texto, así que los parámetros de texto usan esta columna (para esas filas `valor` queda en 0 y se ignora) | v18 |
 
-> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v24 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
+> `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v27 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
 
 > Al agregar una tabla nueva al script de instalación, **también hay que agregarla al bloque `DROP TABLE IF EXISTS` del encabezado** (en los dos archivos `.sql`). Si no, reimportar el script sobre una instalación existente falla con «table already exists» — ya pasó con `llamados_atencion`.
 
@@ -236,7 +242,7 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `parqueaderos` | Puestos individuales |
 | `asignaciones_parqueadero` | Asignación puesto ↔ usuario |
 | `conceptos_cobro` | Tipos de cobro (admin, arriendo, multa, cuota, parqueadero, **reserva**). `nombre` tiene `UNIQUE KEY uq_concepto_nombre` (lo agregó la migración v5) |
-| `facturas` | Facturas mensuales; `total` GENERATED ALWAYS; `notif_mora_enviada` y `notif_recordatorio_enviada` evitan reenvíos |
+| `facturas` | Facturas mensuales; `total` GENERATED ALWAYS; `notif_mora_enviada` y `notif_recordatorio_enviada` evitan reenvíos; `fecha_pago` guarda cuándo se pagó (v26) |
 | `pagos` | Pagos registrados |
 | `categorias_ticket` | Categorías predefinidas por rol (titular/celador); cada una define `criticidad` (prioridad automática) y `destino_rol` (a quién llega). `activo=0` marca las 55 categorías antiguas (deprecadas, se conservan solo por FK histórico) |
 | `tickets` | Solicitudes/incidencias; `prioridad` y `destino_rol` se copian de la categoría al crear (el creador no los ve ni los elige); `visible_admin_exencion` y `escalado_admin` controlan la visibilidad cruzada con Convivencia (ver «Sistema de Tickets»). Columna vieja `reenviado_convivencia` ya no se usa en código nuevo |
@@ -245,7 +251,9 @@ if (empty($_SESSION['_migrated_vN'])) {
 | `medidas_ticket` | Checklist de medidas aplicadas a una solicitud. Ver «Medidas aplicadas» |
 | `permisos_vehiculo` | Permisos de cambio de información de vehículo. Ver «Permiso de cambio de vehículo» |
 | `llamados_atencion` | Llamados de atención emitidos a titulares por celador/convivencia/administrador; `activo = 0` marca los retirados (se conserva el historial con `retirado_por`/`retirado_en`) |
-| `noticias` | Comunicados publicados por el admin |
+| `noticias` | Comunicados publicados por el admin. `imagen_url` es la imagen única de las noticias viejas; las nuevas usan `adjuntos_noticia` |
+| `adjuntos_noticia` | Fotos (`tipo='imagen'`) y documentos (`tipo='documento'`) de una noticia. Ver «Adjuntos de noticias» |
+| `documentos_llamado` | Soportes adjuntos a un llamado de atención. Ver «Documentos adjuntos al llamado» |
 | `logs_auditoria` | Historial de acciones (BIGINT id); soporta `datos_json` |
 | `encuestas` | Encuestas con tipos opcion_multiple, si_no, calificacion |
 | `opciones_encuesta` | Opciones de cada encuesta |
@@ -355,6 +363,17 @@ de solicitudes del admin y del titular, que es solo un `UPDATE`.
 - **Estados**: Pagado (verde) · Pendiente (amarillo) · Mora/Vencido (rojo)
 - **Cargo fijo**: gestión por factura, configurable en `parametros.cargo_gestion_sistema` (default $1.000) — se lee con `FacturaModel::getParametro('cargo_gestion_sistema')`; **solo el rol interno `ingeniero` puede editarlo** (ver «Rol Interno: Ingeniero»)
 - **Mora**: tasa mensual configurable en `parametros`; se recalcula en cada `actualizarMora()`
+- **Fecha de pago (v26)**: `facturas.fecha_pago`. Se muestra como columna «Pagada» / «Fecha de pago» en
+  `administrador/facturas.php`, `titular/estado_cuenta.php`, `titular/estado_pdf.php`, el detalle de
+  `contador/reporte.php` y las exportaciones Excel/CSV (en estas se corrió la fila de totales una columna).
+  Va en la factura y no se deriva de `pagos` porque `marcarPagado()` del admin no crea fila en `pagos`
+- **Descuento por pago puntual**: `parametros.descuento_puntual` (monto) + `dias_descuento_puntual` (días desde
+  `creado_en`). **Un solo cálculo**: `FacturaModel::getDescuentoPuntual($factura)` devuelve `['monto','hasta']`
+  o `null` (factura no pendiente o descuento apagado); `calcularDescuentoPuntual()` lo usa al pagar y
+  `crearCobro()` lo pasa a los correos `factura_administracion` / `factura_multa` (`descuento_monto`,
+  `descuento_hasta`), que pintan un recuadro verde con el monto, la fecha y hora límite y el valor con descuento.
+  Sin descuento el recuadro no aparece. El correo de multa recibe además `total` (multa + cargo de gestión):
+  antes solo conocía la multa y habría anunciado un valor con descuento $1.000 menor al real
 - Pasarela de pagos: pendiente
 
 ---
@@ -405,6 +424,20 @@ Como casi toda la app usa `Auth::requerir('administrador')` (o listas que incluy
 
 ### Prioridad automática (el usuario NO la elige ni la ve)
 Al crear una solicitud, el usuario solo escoge **categoría** + **descripción** (el selector de prioridad fue eliminado del formulario). El sistema calcula `prioridad` y `destino_rol` copiándolos de la categoría (`categorias_ticket.criticidad` / `.destino_rol`) en el momento de creación — cambios futuros al catálogo no afectan tickets ya creados. La prioridad tampoco se muestra en las vistas del creador (`titular/mis_tickets.php`, `celador/dashboard.php`) ni en su email de confirmación.
+
+### «Mis Solicitudes» del titular
+
+Cada tarjeta de `titular/mis_tickets.php` muestra el **número de la solicitud** (`#id`, el mismo que ve el
+staff en su tabla) arriba a la derecha, y sobre la etiqueta de estado el rótulo **«Acciones tomadas»**.
+
+### Filtros responsive en las vistas de solicitudes
+
+En celular los filtros de `administrador/tickets.php`, `contador/tickets.php` y `convivencia/tickets.php` son una
+**grilla de 2 columnas** (`grid grid-cols-2 … sm:flex sm:flex-wrap`): fechas lado a lado, Categoría y Archivo a
+todo el ancho, Filtrar + Limpiar en una fila y «Descargar reporte» debajo. Desde `sm` vuelve el `flex-wrap` de
+siempre. El problema de raíz era el `<select>` de categoría: sin `w-full` toma el ancho de su opción más larga y
+se salía del panel; en escritorio lleva `sm:max-w-[16rem]` por lo mismo. Los tres bloques son idénticos salvo el
+prefijo de los ids (`tkt` / `ctk` / `cvk`): un cambio en uno casi siempre va en los tres.
 
 ### «Posible implicado» (solo el celador)
 
@@ -617,7 +650,7 @@ columna «Residente / Apto»), **no** por el «posible implicado».
 
 ## Módulo de Llamados de Atención (v15)
 
-Llamados de atención formales dirigidos a **titulares**. Tabla `llamados_atencion`, modelo `models/LlamadoAtencionModel.php`, lógica en `controllers/LlamadoController.php` y ruta `routes/llamados.php` (`crear` · `retirar`).
+Llamados de atención formales dirigidos a **titulares**. Tabla `llamados_atencion`, modelo `models/LlamadoAtencionModel.php`, lógica en `controllers/LlamadoController.php` y ruta `routes/llamados.php` (`crear` · `retirar` · `descargar`).
 
 - **Quién los emite y los retira**: `convivencia` y `administrador` (más `ingeniero` por herencia). Cualquiera de los dos puede retirar un llamado, **no solo quien lo emitió** — así lo pidió el dueño del proyecto.
 - **El `celador` quedó fuera del módulo por completo**: se le quitó la pestaña del sidebar, y `crear()`, `retirar()` y la vista exigen `['administrador','convivencia']`, así que tampoco entra por URL.
@@ -758,6 +791,11 @@ porque las dos vistas de noticias declaran cada una su clase local).
   apuntando a esa misma vista sin ver ni poder responder encuestas; tampoco le sale el interruptor de
   notificaciones, que también está limitado al titular.
 - Selección via `elegirOpcion()` en JS (NO `peer-checked:` de Tailwind)
+- **Aviso por correo al crear** una encuesta activa: ver la fila `encuesta_nueva` en «Notificaciones implementadas»
+- **Layout de `administrador/encuestas.php`**: tabla y panel de detalle van en fila solo desde `lg`. En celular el
+  panel (`w-full lg:w-[420px]`) va **arriba** de la tabla cuando hay una encuesta abierta (`order-first
+  lg:order-none`) y se oculta si no la hay (`hidden lg:block`). Antes el panel tenía 420 px fijos con
+  `flex-shrink-0` y se salía de la pantalla
 
 ---
 
@@ -798,6 +836,7 @@ $mailer->enviar('destino@email.com', 'Asunto', $html);
 | Llamado de atención emitido | Titular | `llamado_atencion` |
 | Cambio de vehículo aprobado o denegado | Titular | `vehiculo_permiso` (el aprobado lleva el código) |
 | Noticia publicada | Titulares con `notif_noticias = 1` | `noticia_circular` |
+| Encuesta creada como **activa** (una programada no se anuncia) | Titulares con `notif_noticias = 1`; si es por torre, solo los de esa torre (`EncuestaModel::getDestinatarios()`, misma regla que `getActivasParaTitular()`). Sale después del redirect, por `enviarLote()` | `encuesta_nueva` |
 | Recuperación de contraseña | Usuario solicitante | `recuperar_contrasena` |
 | Inicio de sesión de administrador / ingeniero (2FA) | El propio usuario | `codigo_2fa` |
 | Cambio de contraseña sin la actual | El propio usuario | `codigo_verificacion` |
@@ -909,6 +948,13 @@ Accesible para roles `contador` y `administrador`.
 - `views/contador/reporte.php` — 3 tabs: Por Concepto, Por Torre, Detalle Facturas
 - `views/contador/exportar.php` — genera PDF / Excel / CSV según `?format=`
 
+### Conteo de apartamentos en los KPIs de cartera
+
+`FacturaModel::getEstadisticasCartera()` (alimenta «Apartamentos al día», el donut y los porcentajes de
+`administrador/facturas.php` y `contador/dashboard.php`) cuenta los apartamentos con **`JOIN torres`**. En la BD
+local hay **100 apartamentos huérfanos** (torres 1–5, que ya no existen) que inflaban el total a 103 cuando el
+real es 3. Cualquier conteo nuevo de apartamentos debe hacer ese mismo JOIN. Ver Pendientes.
+
 ### Formatos de exportación
 | Formato | Contenido |
 |---|---|
@@ -1000,6 +1046,9 @@ que valida con `finfo` (PNG/JPG/WEBP/SVG, máx. 2 MB), **borra las extensiones a
 - El inicio del **administrador no usa el partial**: tiene su propio bloque, que además lleva el botón
   de cámara para cambiar el logo.
 - Si aún no se ha subido ninguno, tanto el partial como el admin caen al ícono `fa-building`.
+- **`habbit_logo_conjunto()` devuelve la URL con `?v=<filemtime>`.** El logo nuevo se guarda con el mismo nombre,
+  así que sin ese parámetro el navegador del admin (que acababa de ver el viejo) lo seguía sirviendo desde la
+  caché mientras los demás roles veían el nuevo. No quitar el `?v=`.
 
 > Al probar varios dashboards en un mismo proceso PHP (scripts de verificación), el `include_once` del
 > partial solo corre en el primero y parece que los demás no pintan el logo. Es artefacto de la prueba:
@@ -1162,6 +1211,19 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
   `views/perfil.php`, que no incluía `convivencia` aunque el enlace le aparecía a todos.
 - **Nunca guardar un `.php` con BOM de UTF-8.** El BOM se emite como salida antes del `<!DOCTYPE`: el navegador se come solo el primero (el del archivo que entra primero), así que si la vista *y* `head.php` lo traen, el segundo queda como carácter real antes del doctype → el documento cae en **quirks mode** y el parser empuja el `<head>` entero dentro del `<body>`, con lo que el `<link rel="icon">` deja de contar y las medidas del layout cambian. Pasó con 27 archivos (vistas + `head.php` + `sidebar.php` + `index.php`): solo las páginas cuyo archivo no tenía BOM (llamados, chatbot, convivencia/tickets) mostraban el favicon y el menú con el tamaño correcto. Guardar siempre en «UTF-8 sin BOM»
 - `helpers.php` se incluye automáticamente desde `config.php`; no re-incluir manualmente
+- **Probar una vista como otro rol por HTTP** (sin pasar por el login ni el 2FA): crear la sesión desde PHP CLI con
+  `session_save_path('C:/xampp/tmp')` + `session_id('algo')`, poner `usuario_id`, `usuario_rol`,
+  `_csrf_token` y todos los `_migrated_vN = true`, y mandar la cookie `PHPSESSID=algo` con `curl`. Borrar
+  `C:\xampp\tmp\sess_algo` al terminar
+- **Capturas a ancho de celular**: Chrome headless (`chrome.exe --headless=new --window-size=…
+  --screenshot=…`) **no baja de ~485 px**: si se pide 390 renderiza a 485 y recorta la imagen, y parece que la
+  página se desborda. Usar 485. Para servir el HTML capturado, guardarlo temporalmente en `uploads/` (el
+  `.htaccess` manda los `.html` de la raíz a `index.php`, pero deja pasar `uploads/`) y borrarlo después
+- **Probar correos sin enviarlos**: levantar un Brevo falso con `php -S 127.0.0.1:8099` que guarde el cuerpo, y
+  en el script de prueba `define('BREVO_API_URL', …)` + `putenv('BREVO_API_KEY=fake')` **antes** de incluir
+  `config.php`. En local `BREVO_API_KEY` está vacía y el envío iría por el SMTP de Gmail a correos reales
+- **No probar formularios de configuración con POST vacíos** contra la BD real: aunque no cambien nada, registran
+  la acción en `logs_auditoria` (pasó con `actualizar_config_financiera`, registro #115 del 02/10/2026)
 - `actualizarMora()` sí puede ir en una vista nueva (es recalculo en BD). **`habbit_notif_mora($fm)` no**:
   envía correos a todos los morosos y debe quedarse solo en `cron/diario.php` (ver «Notificación automática de mora»).
 - Ningún envío masivo de correo debe correr dentro de una petición web: va al cron. Y se marca como
@@ -1195,6 +1257,11 @@ no se usan), y con las credenciales de producción ya puestas. Al 30/09/2026 son
 > no deben viajar al hosting. Lo único que sí conviene llevar es `uploads/logo_conjunto.<ext>`, copiándolo
 > a mano y **borrando la extensión anterior** si cambió: `habbit_logo_conjunto()` prueba png → jpg → jpeg →
 > webp → svg y se queda con la primera que encuentre, así que dejar dos a la vez da un resultado ambiguo.
+
+> **Para llevar un archivo a la copia, comprobar antes que la copia no tenga cambios propios**: compararla con
+> `git show HEAD:<archivo>` (o con el archivo del proyecto, revisando que las líneas que difieren sean solo las
+> recién editadas). Si coincide, se puede copiar encima; si no, editarla a mano. Las migraciones nuevas se
+> insertan en el `config.php` de la copia como bloque, justo antes de `require_once __DIR__ . '/helpers.php';`.
 
 > ⚠️ **Nunca copiar `config/config.php` del proyecto principal a la copia sin más**: le borra las
 > credenciales de producción y la deja apuntando a la BD local `habbit` y a `localhost/Kabash%20Retail_1/`.
@@ -1239,7 +1306,8 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 2. phpMyAdmin → seleccionar la BD `webdeluxe_wp516` → importar **`database/kabash_retail - copia.sql`**
    (⚠ **no** `kabash_retail.sql`: ese trae `CREATE DATABASE habbit` + `USE habbit` y apuntaría a la BD equivocada)
 3. Dar permisos de escritura a `uploads/`, `uploads/documentos/` y `chatbot/data/` (chmod 755)
-4. Verificar PHP >= 8.1 en cPanel → MultiPHP
+4. Verificar PHP >= 8.1 en cPanel → MultiPHP, y en **MultiPHP INI Editor** `upload_max_filesize = 10M`,
+   `post_max_size = 64M`, `max_file_uploads = 20` (el `php_value` del `.htaccess` puede no aplicar con PHP-FPM)
 5. Configurar el cron diario (ver «Cron diario»), ajustando el usuario de cPanel en la ruta
 6. Iniciar sesión como admin → Chatbot → Subir el PDF del manual
 
@@ -1331,7 +1399,9 @@ falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
   inicio, lo que ocurra primero), se elimina su factura para que el titular no quede debiéndola y el horario
   vuelve a quedar libre. El aviso al titular sale por el cron. Ver «Plazo de 24 h para pagar»
 - Auditoría de acciones (con detalle de cobros masivos y notificaciones mora)
-- Gestión de residentes del hogar (por titular)
+- Gestión de residentes del hogar (por titular). En `titular/mis_residentes.php` la lista se titula «Personas que
+  residen en el apartamento» y el formulario lleva arriba la nota «Si tu habitas en el apartamento, por favor
+  diligencia tus datos como residente.»
 - Exportar estado de cuenta PDF (titular)
 - Reportes financieros: Excel real multi-hoja (.xlsx), CSV tab-aware, PDF imprimible
 - Admin tiene acceso a reportes financieros (mismo que contador)
@@ -1342,11 +1412,25 @@ falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
 - 2FA para el rol administrador (e ingeniero): al iniciar sesión, si el rol es `administrador` o `ingeniero`, se envía código 6 dígitos al correo (válido 10 min, máx. 5 intentos). Flujo: `AuthController::iniciar2fa()` → `views/auth/verificar_2fa.php` → `AuthController::verificar2fa()`. Plantilla: `views/emails/codigo_2fa.php`. Se puede reenviar o cancelar (vuelve a login).
 - Rol interno `ingeniero` (v12): invisible en toda la UI, todos los poderes de administrador (heredados centralizadamente en `Auth::requerir()`), solo creable con un `UPDATE`/`INSERT` directo en la BD, recibe 2FA igual que administrador, y es el único que puede editar `parametros.cargo_gestion_sistema` (el cargo de $1.000 por factura, antes hardcodeado). Ver «Rol Interno: Ingeniero».
 
+- **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
+  (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
+  pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos
+  de factura; aviso por correo de encuesta nueva; número de solicitud y «Acciones tomadas» en «Mis Solicitudes»
+  del titular; etiquetas del menú del celador; logo del conjunto sin caché vieja; conteo de cartera sin
+  apartamentos huérfanos; filtros de solicitudes y pantalla de encuestas usables en celular
+
 ### Pendientes
 - **Reparar los tickets #9 y #16** (permisos de vehículo) que dejó vacíos la v13: su valor era `tramitado`, que es
   el único que pone `VehiculoController::resolver()`. SQL: `UPDATE tickets SET estado = 'tramitado' WHERE id IN (9, 16) AND estado = '';`
 - **Revisar producción (webdeluxe)**: el defecto de la v13 corría igual allí. Comprobar su `sql_mode` y si hay tickets
   con `estado = ''` (`SELECT id, destino_rol, cerrado_en FROM tickets WHERE estado = '';`) antes de repararlos
+- **Limpiar los 100 apartamentos huérfanos** de la BD local (torres 1–5, ya inexistentes). Tienen 100 filas en
+  `historial_propiedad` que los vinculan a titulares (aparentemente inactivos), así que antes de borrar hay que
+  revisar esas filas. Mientras tanto, todo conteo de apartamentos debe hacer `JOIN torres`
+- **Nombres con codificación rota**: el usuario 102 tiene el apellido guardado como `Garc’a` (un `’`, `E2 80 99`,
+  donde iba la `í`). Probablemente viene de una importación desde Excel. Revisar si hay más y de dónde entran
+- **Encuestas programadas**: nada las pasa a `activa` cuando llega su fecha, así que nunca se publican ni se
+  notifican. Si se usan, hace falta activarlas en el cron (y disparar ahí el aviso `encuesta_nueva`)
 - Pasarela de pagos en línea
 - **Pasar Brevo a un plan pago antes del lanzamiento real.** En modo prueba el gratuito (300 correos al día)
   basta; la facturación masiva de un conjunto real necesita ~1000 en un solo día

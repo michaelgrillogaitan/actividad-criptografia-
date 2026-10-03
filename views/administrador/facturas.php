@@ -5,7 +5,10 @@ require_once __DIR__ . '/../../models/FacturaModel.php';
 require_once __DIR__ . '/../../models/UsuarioModel.php';
 require_once __DIR__ . '/../../models/AuditoriaModel.php';
 
-Auth::requerir('administrador');
+// Compartida con el contador, que tiene todas sus funciones menos la configuración
+// financiera (botón y modal ocultos aquí; los endpoints siguen exigiendo administrador).
+Auth::requerir(['administrador', 'contador']);
+$puedeConfigurar = Auth::esAdmin();
 session_write_close();
 
 $fm        = new FacturaModel();
@@ -147,10 +150,12 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                class="flex items-center gap-2 bg-white border border-slate-200 hover:border-green-600 text-slate-600 hover:text-green-700 px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-sm">
                 <i class="fa-solid fa-file-excel text-green-600"></i> Excel
             </a>
+            <?php if ($puedeConfigurar): ?>
             <button onclick="toggleModal('modalConfigFinanciera')"
                     class="bg-primary hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition shadow-lg shadow-primary/30 flex items-center gap-2">
                 <i class="fa-solid fa-sliders"></i> Configuración financiera
             </button>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -736,6 +741,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
     </div>
 </main>
 
+<?php if ($puedeConfigurar): ?>
 <!-- ═══ MODAL CONFIGURACIÓN FINANCIERA ═══ -->
 <div id="modalConfigFinanciera" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -860,6 +866,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
         <?php endif; ?>
     </div>
 </div>
+<?php endif; ?>
 
 <!-- ═══ MODAL EDITAR FACTURA ═══ -->
 <div id="modalEditarFactura" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">

@@ -97,7 +97,7 @@ function habbit_medidas_solicitud(): array
     ];
 }
 
-/**
+/**
  * Nombre del conjunto. Lo edita el administrador y se guarda en
  * parametros.valor_texto bajo la clave 'nombre_conjunto' (migración v18).
  *
@@ -131,8 +131,12 @@ function habbit_nombre_conjunto(): string
 function habbit_logo_conjunto(): ?string
 {
     foreach (['png', 'jpg', 'jpeg', 'webp', 'svg'] as $ext) {
-        if (file_exists(ROOT_DIR . '/uploads/logo_conjunto.' . $ext)) {
-            return BASE_URL . 'uploads/logo_conjunto.' . $ext;
+        $ruta = ROOT_DIR . '/uploads/logo_conjunto.' . $ext;
+        if (file_exists($ruta)) {
+            // ?v= con la fecha de modificación: el logo nuevo se guarda con el mismo nombre,
+            // y sin esto el navegador del admin (que ya tenía el viejo) seguía mostrándolo
+            // desde la caché mientras los demás roles veían el nuevo.
+            return BASE_URL . 'uploads/logo_conjunto.' . $ext . '?v=' . filemtime($ruta);
         }
     }
     return null;

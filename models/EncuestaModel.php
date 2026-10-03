@@ -202,6 +202,30 @@ class EncuestaModel extends BaseModel {
         )->fetchAll();
     }
 
+    /**
+     * Correos de los titulares que deben recibir el aviso de una encuesta: activos, con
+     * correo y con las notificaciones de noticias encendidas (las encuestas se responden
+     * desde Noticias). Si la encuesta es por torre, solo los de esa torre — misma regla que
+     * getActivasParaTitular() usa para mostrársela.
+     */
+    public function getDestinatarios(array $encuesta): array {
+        $sql = "SELECT DISTINCT u.email
+                FROM usuarios u
+                JOIN roles r ON r.id = u.rol_id AND r.nombre = 'titular'
+                WHERE u.activo = 1 AND u.email IS NOT NULL AND u.email <> ''
+                  AND (u.notif_noticias IS NULL OR u.notif_noticias = 1)";
+        $params = [];
+        if ($encuesta['destinatario'] === 'torre') {
+            $sql .= " AND EXISTS (
+                        SELECT 1 FROM historial_propiedad hp
+                        JOIN apartamentos a ON a.id = hp.apartamento_id
+                        WHERE hp.usuario_id = u.id AND hp.fecha_fin IS NULL AND a.torre_id = ?
+                      )";
+            $params[] = (int) $encuesta['torre_id'];
+        }
+        return $this->query($sql, $params)->fetchAll(PDO::FETCH_COLUMN);
+    }
+
     public function yaVoto(int $encuestaId, int $usuarioId): bool {
         return (bool) $this->query(
             "SELECT COUNT(*) FROM votos_encuesta WHERE encuesta_id = ? AND usuario_id = ?",

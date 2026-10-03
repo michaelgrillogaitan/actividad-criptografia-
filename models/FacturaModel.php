@@ -400,15 +400,25 @@ class FacturaModel extends BaseModel {
 
     // Descuento por pago puntual: devuelve el monto a descontar si la factura aún está dentro del plazo.
     public function calcularDescuentoPuntual(array $factura): float {
-        if ($factura['estado'] !== 'pendiente') return 0.0;
+        $info = $this->getDescuentoPuntual($factura);
+        return ($info && time() <= $info['hasta']) ? $info['monto'] : 0.0;
+    }
+
+    /**
+     * Monto y vigencia del descuento por pago puntual de una factura, o null si no aplica
+     * (factura no pendiente o descuento desactivado en parámetros). 'hasta' es un timestamp:
+     * creado_en + dias_descuento_puntual. Lo usan el pago (calcularDescuentoPuntual) y el
+     * correo de la factura, para que la cifra anunciada sea la misma que se descuenta.
+     */
+    public function getDescuentoPuntual(array $factura): ?array {
+        if ($factura['estado'] !== 'pendiente') return null;
         $dias  = (int) $this->getParametro('dias_descuento_puntual');
         $monto = $this->getParametro('descuento_puntual');
-        if ($dias <= 0 || $monto <= 0) return 0.0;
-        $limite = strtotime("+{$dias} days", strtotime($factura['creado_en']));
-        if (time() <= $limite) {
-            return min($monto, (float) $factura['total']);
-        }
-        return 0.0;
+        if ($dias <= 0 || $monto <= 0) return null;
+        return [
+            'monto' => min($monto, (float) $factura['total']),
+            'hasta' => strtotime("+{$dias} days", strtotime($factura['creado_en'])),
+        ];
     }
 
     public function actualizarParametro(string $clave, float $valor): void {

@@ -103,25 +103,25 @@ $pageTitle = 'Solicitudes – Convivencia';
     <!-- ═══ FILTERS ═══ -->
     <form method="GET" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-5 no-print">
         <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Rango de fechas</p>
-        <div class="flex flex-wrap gap-3 items-end">
+        <div class="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
             <!-- Date range -->
-            <div class="flex items-end gap-2">
-                <div>
+            <div class="col-span-2 flex items-end gap-2">
+                <div class="flex-1 min-w-0 sm:flex-none">
                     <label for="cvkFechaDesde" class="block text-xs text-slate-500 mb-1">Fecha inicial</label>
                     <input id="cvkFechaDesde" type="date" name="fecha_desde" value="<?= htmlspecialchars($fechaDesde) ?>"
-                           class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                           class="w-full sm:w-auto min-w-0 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <span class="text-slate-300 pb-2">−</span>
-                <div>
+                <div class="flex-1 min-w-0 sm:flex-none">
                     <label for="cvkFechaHasta" class="block text-xs text-slate-500 mb-1">Fecha final</label>
                     <input id="cvkFechaHasta" type="date" name="fecha_hasta" value="<?= htmlspecialchars($fechaHasta) ?>"
-                           class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                           class="w-full sm:w-auto min-w-0 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
             </div>
             <!-- Estado -->
-            <div>
+            <div class="min-w-0">
                 <label for="cvkEstado" class="block text-xs text-slate-500 mb-1">Estado</label>
-                <select id="cvkEstado" name="estado" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <select id="cvkEstado" name="estado" class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todos</option>
                     <?php foreach (habbit_estados_convivencia() as $v): $l = habbit_catalogo_estados_ticket()[$v]['label']; ?>
                     <option value="<?= $v ?>" <?= $filtros['estado'] === $v ? 'selected' : '' ?>><?= htmlspecialchars($l) ?></option>
@@ -129,9 +129,9 @@ $pageTitle = 'Solicitudes – Convivencia';
                 </select>
             </div>
             <!-- Prioridad -->
-            <div>
+            <div class="min-w-0">
                 <label for="cvkPrioridad" class="block text-xs text-slate-500 mb-1">Prioridad</label>
-                <select id="cvkPrioridad" name="prioridad" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <select id="cvkPrioridad" name="prioridad" class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <?php foreach (['urgente'=>'Urgente','media'=>'Media','baja'=>'Baja'] as $v=>$l): ?>
                     <option value="<?= $v ?>" <?= $filtros['prioridad'] === $v ? 'selected' : '' ?>><?= $l ?></option>
@@ -139,9 +139,9 @@ $pageTitle = 'Solicitudes – Convivencia';
                 </select>
             </div>
             <!-- Categoría -->
-            <div>
+            <div class="col-span-2 min-w-0">
                 <label for="cvkCategoria" class="block text-xs text-slate-500 mb-1">Categoría</label>
-                <select id="cvkCategoria" name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <select id="cvkCategoria" name="categoria_id" class="w-full sm:w-auto sm:max-w-[16rem] truncate px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <?php foreach ($categorias as $cat): ?>
                     <option value="<?= $cat['id'] ?>" <?= $filtros['categoria_id'] == $cat['id'] ? 'selected' : '' ?>>
@@ -151,10 +151,10 @@ $pageTitle = 'Solicitudes – Convivencia';
                 </select>
             </div>
             <!-- Torre / Apartamento de quien radicó la solicitud -->
-            <div>
+            <div class="min-w-0">
                 <label for="cvkTorre" class="block text-xs text-slate-500 mb-1">Torre</label>
                 <select id="cvkTorre" name="torre_id" onchange="filtrarAptosSolicitudes()"
-                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <?php foreach ($torresFiltro as $tf): ?>
                     <option value="<?= (int) $tf['id'] ?>" <?= (int) $filtros['torre_id'] === (int) $tf['id'] ? 'selected' : '' ?>>
@@ -163,15 +163,15 @@ $pageTitle = 'Solicitudes – Convivencia';
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div>
+            <div class="min-w-0">
                 <label for="cvkApto" class="block text-xs text-slate-500 mb-1">Apartamento</label>
                 <select id="cvkApto" name="apartamento_id"
-                        class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todos</option>
                 </select>
             </div>
             <!-- Archivadas -->
-            <div>
+            <div class="col-span-2">
                 <span class="block text-xs text-slate-500 mb-1">Archivo</span>
                 <label class="flex items-center gap-2 px-3 py-2 border border-slate-200 rounded-xl text-sm cursor-pointer select-none <?= $verArchivadas ? 'bg-slate-100 text-dark font-medium' : 'text-slate-600' ?>">
                     <input type="checkbox" name="archivadas" value="1" <?= $verArchivadas ? 'checked' : '' ?>
@@ -181,15 +181,15 @@ $pageTitle = 'Solicitudes – Convivencia';
             </div>
             <!-- Buttons -->
             <button type="submit"
-                    class="flex items-center gap-1.5 bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm shadow-primary/20">
+                    class="flex items-center justify-center gap-1.5 bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm shadow-primary/20">
                 <i class="fa-solid fa-filter"></i> Filtrar
             </button>
             <a href="tickets.php"
-               class="flex items-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition">
+               class="flex items-center justify-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition">
                 <i class="fa-solid fa-rotate"></i> Limpiar
             </a>
             <button type="button" onclick="descargarCSV()"
-                    class="flex items-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition ml-auto">
+                    class="col-span-2 flex items-center justify-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition sm:ml-auto">
                 <i class="fa-solid fa-download"></i> Descargar reporte
             </button>
         </div>

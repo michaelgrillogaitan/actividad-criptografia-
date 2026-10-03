@@ -72,7 +72,7 @@ $pageTitle = 'Mis Residentes – Habbit';
         <div class="lg:col-span-2">
             <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                 <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-                    <h2 class="font-semibold text-dark">Personas registradas</h2>
+                    <h2 class="font-semibold text-dark">Personas que residen en el apartamento</h2>
                     <span class="text-xs bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full"><?= count($residentes) ?> residente(s)</span>
                 </div>
                 <?php if (empty($residentes)): ?>
@@ -118,6 +118,10 @@ $pageTitle = 'Mis Residentes – Habbit';
         <!-- Formulario para agregar residente -->
         <?php if ($apartamento): ?>
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+            <div class="flex items-start gap-2 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl px-3 py-2.5 mb-4 text-xs leading-relaxed">
+                <i class="fa-solid fa-circle-info mt-0.5"></i>
+                <p>Si tu habitas en el apartamento, por favor diligencia tus datos como residente.</p>
+            </div>
             <div class="flex items-center gap-3 mb-5">
                 <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                     <i class="fa-solid fa-user-plus text-primary"></i>
