@@ -13,6 +13,14 @@ $fm->actualizarMora();
 // cientos de correos ajenos, y un corte a mitad provocaba reenvíos.
 $facturas = $fm->getByUsuario($_SESSION['usuario_id']);
 
+require_once __DIR__ . '/../../models/UsuarioModel.php';
+$titular  = (new UsuarioModel())->getById($_SESSION['usuario_id']) ?: [];
+$conjunto = habbit_datos_conjunto();
+$logoUrl  = habbit_logo_conjunto();
+$montosPagados = $fm->getMontosPagados(array_column(
+    array_filter($facturas, fn($f) => $f['estado'] === 'pagado'), 'id'
+));
+
 $diasDescuento  = (int) $fm->getParametro('dias_descuento_puntual');
 $montoDescuento = $fm->getParametro('descuento_puntual');
 
@@ -160,12 +168,15 @@ $totalDeuda = array_sum(array_map(
                         </td>
                         <td class="px-5 py-4 text-center">
                             <?php if ($f['estado'] !== 'pagado'): ?>
-                            <button onclick="abrirModal(<?= $f['id'] ?>, <?= $f['total'] ?>, '<?= htmlspecialchars($f['concepto']) ?>', <?= $descuento ?>)"
+                            <button onclick="abrirFactura(<?= (int) $f['id'] ?>)"
                                     class="bg-primary hover:bg-blue-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition">
                                 Pagar
                             </button>
                             <?php else: ?>
-                            <span class="text-slate-300 text-xs">—</span>
+                            <button onclick="abrirFactura(<?= (int) $f['id'] ?>)"
+                                    class="bg-green-500 hover:bg-green-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition whitespace-nowrap">
+                                Ver factura
+                            </button>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -176,62 +187,242 @@ $totalDeuda = array_sum(array_map(
     </div>
 </main>
 
-<!-- Modal de pago -->
-<div id="modalPago" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-        <div class="flex items-center justify-between mb-5">
-            <h3 class="font-bold text-dark text-lg">Registrar pago</h3>
-            <button onclick="cerrarModal()" class="text-slate-400 hover:text-slate-600">
-                <i class="fa-solid fa-xmark text-xl"></i>
-            </button>
+<!-- Factura de pago: se proyecta al pulsar «Pagar». Tiene estilos propios (.fac-*) y no
+     clases bg-white/bg-slate de Tailwind, para que se vea como documento en papel
+     también en modo oscuro (dark.css repinta esas clases) y al imprimir. -->
+<style>
+    .fac-doc { background:#fff; color:#111827; font-size:14px; line-height:1.45; }
+    .fac-doc * { color:inherit; }
+    .fac-brand { color:#0b4ea2 !important; }
+    .fac-gris { background:#e2e2e2; }
+    .fac-verde { background:#c2ff73; }
+    .fac-borde { border:2px solid #e2e2e2; }
+    .fac-estado { background:#a50711; color:#fff !important; }
+    .fac-estado.fac-mora { background:#7a0610; }
+    .fac-estado.fac-pagado { background:#00bf63; }
+    .fac-pse { background:linear-gradient(135deg,#0d3b8c,#1d5fd1); color:#fff !important; }
+    .fac-pse:hover { filter:brightness(1.08); }
+    .fac-pse-logo { background:#0a2a66; border:2px solid #4f86e8; color:#fff !important; }
+    .fac-pse-amarillo { color:#ffd21f !important; }
+    .fac-instante { color:#0b7a3b !important; }
+    .fac-doc table { border-collapse:separate; border-spacing:0; width:100%; }
+    .fac-doc td, .fac-doc th { padding:.7rem 1rem; }
+    .fac-sep td { border-top:3px solid #fff; }
+    .fac-sep td + td { border-left:3px solid #fff; }
+    @media print {
+        body * { visibility:hidden !important; }
+        #modalPago, #modalPago .fac-doc:not(.hidden), #modalPago .fac-doc:not(.hidden) * { visibility:visible !important; }
+        #modalPago { position:absolute !important; inset:0 !important; background:#fff !important; padding:0 !important; display:block !important; }
+        #modalPago .fac-panel { box-shadow:none !important; max-height:none !important; overflow:visible !important; }
+        .fac-no-print { display:none !important; }
+        .fac-doc { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    }
+</style>
+
+<?php
+$mesesFac = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+             'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+$fmtFac   = fn($v) => '$' . number_format((float) $v, 0, ',', '.');
+$nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?? ''));
+?>
+
+<div id="modalPago" class="fixed inset-0 bg-black/60 z-50 hidden flex items-start sm:items-center justify-center p-2 sm:p-4">
+    <div class="fac-panel w-full max-w-3xl max-h-[95vh] overflow-y-auto rounded-2xl shadow-2xl">
+
+        <div class="fac-no-print flex items-center justify-between gap-2 px-4 py-3 bg-slate-800 text-white rounded-t-2xl sticky top-0 z-10">
+            <p class="font-semibold text-sm"><i class="fa-solid fa-file-invoice-dollar mr-2"></i>Factura</p>
+            <div class="flex items-center gap-1">
+                <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg text-xs hover:bg-white/10 transition">
+                    <i class="fa-solid fa-print mr-1"></i>Imprimir
+                </button>
+                <button type="button" onclick="cerrarModal()" class="px-2 py-1 rounded-lg hover:bg-white/10 transition" aria-label="Cerrar">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
         </div>
 
-        <form method="POST" action="<?= BASE_URL ?>routes/facturas.php">
-            <input type="hidden" name="action"     value="pagar">
-            <input type="hidden" name="factura_id" id="modalFacturaId">
-            <?= Auth::campoCsrf() ?>
+        <?php foreach ($facturas as $f):
+            $pagada    = $f['estado'] === 'pagado';
+            $moraFac   = (float) $f['mora_acumulada'];
+            $totalFac  = (float) $f['total'];
+            $infoDesc  = $fm->getDescuentoPuntual($f);
+            $descFac   = ($infoDesc && time() <= $infoDesc['hasta']) ? (float) $infoDesc['monto'] : 0.0;
+            $montoPagado = $totalFac;
+            if ($pagada) {
+                // marcarPagado() deja la mora en 0: lo pagado sale de la tabla pagos. Si se pagó
+                // más que el total actual, la diferencia fue mora; si menos, descuento puntual.
+                // Sin fila en pagos (la marcó el admin a mano) se toma el total.
+                $montoPagado = (float) ($montosPagados[$f['id']] ?? $totalFac);
+                $descFac     = max(0.0, $totalFac - $montoPagado);
+                $moraFac    += max(0.0, $montoPagado - $totalFac);
+                $totalFac   += max(0.0, $montoPagado - $totalFac);
+                $infoDesc    = null;
+            }
+            $subtotal  = (float) $f['monto_base'] + $moraFac;
+            $esMora    = $f['estado'] === 'mora';
+        ?>
+        <div class="fac-doc hidden px-5 sm:px-10 py-8" data-factura="<?= (int) $f['id'] ?>"
+             data-pagada="<?= $pagada ? 1 : 0 ?>" data-monto="<?= $totalFac - $descFac ?>">
 
-            <div class="bg-slate-50 rounded-xl p-4 mb-5">
-                <p class="text-slate-500 text-sm">Concepto</p>
-                <p id="modalConcepto" class="font-bold text-dark"></p>
-                <div id="modalDescuentoBox" class="hidden mt-2 bg-green-50 border border-green-200 rounded-lg px-3 py-2 flex items-center justify-between">
-                    <span class="text-xs text-green-700"><i class="fa-solid fa-tag mr-1"></i>Descuento por pago puntual</span>
-                    <span id="modalDescuentoMonto" class="text-sm font-bold text-green-700"></span>
+            <!-- Encabezado: logo + estado + PSE -->
+            <div class="flex flex-wrap items-start justify-between gap-6 mb-6">
+                <div class="flex items-center gap-4 min-w-0">
+                    <?php if ($logoUrl): ?>
+                    <img src="<?= htmlspecialchars($logoUrl) ?>" alt="Logo del conjunto" class="h-20 max-w-[160px] object-contain">
+                    <?php else: ?>
+                    <i class="fa-solid fa-building fac-brand text-6xl"></i>
+                    <?php endif; ?>
                 </div>
-                <p class="text-slate-500 text-sm mt-2">Total a pagar</p>
-                <p id="modalTotal" class="font-black text-2xl text-dark"></p>
-                <p id="modalTotalOriginal" class="hidden text-xs text-slate-400 line-through mt-0.5"></p>
+                <div class="flex flex-col items-stretch gap-2 w-full sm:w-72">
+                    <?php if ($pagada): ?>
+                    <p class="fac-estado fac-pagado text-center font-black text-2xl sm:text-3xl py-2 rounded-lg">Pagado</p>
+                    <div class="text-sm">
+                        <?php if (!empty($f['fecha_pago'])): ?>
+                        <p>Pago realizado el <?= date('d/m/Y', strtotime($f['fecha_pago'])) ?></p>
+                        <?php endif; ?>
+                        <p>Por valor de: <b><?= $fmtFac($montoPagado) ?></b></p>
+                    </div>
+                    <?php else: ?>
+                    <p class="fac-estado <?= $esMora ? 'fac-mora' : '' ?> text-center font-black text-2xl sm:text-3xl py-2 rounded-lg">
+                        <?= $esMora ? 'En Mora' : 'No Pagado' ?>
+                    </p>
+                    <button type="button" onclick="pagarPse()"
+                            class="fac-no-print fac-pse flex items-center gap-3 px-3 py-2 rounded-full shadow-lg transition text-left">
+                        <span class="fac-pse-logo w-12 h-12 rounded-full flex items-center justify-center italic font-semibold text-lg shrink-0">pse</span>
+                        <span class="flex-1 leading-tight">
+                            <span class="block font-extrabold text-[15px]">Paga Aquí por <span class="fac-pse-amarillo">PSE</span></span>
+                            <span class="block text-xs opacity-90"><i class="fa-solid fa-circle-check text-green-400 mr-1"></i>Pago seguro</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right opacity-80 mr-1"></i>
+                    </button>
+                    <p class="fac-no-print fac-instante text-center font-bold italic text-sm">Tu pago se aplica al instante</p>
+                    <?php endif; ?>
+                </div>
             </div>
 
-            <div class="space-y-4">
+            <!-- Datos del conjunto -->
+            <div class="mb-6">
+                <p class="font-extrabold text-lg uppercase"><?= htmlspecialchars(habbit_nombre_conjunto()) ?></p>
+                <?php foreach (['nit' => 'NIT', 'direccion' => 'DIRECCIÓN', 'telefono' => 'TELÉFONO', 'email' => 'EMAIL'] as $k => $lbl):
+                    if ($conjunto[$k] === '') continue; ?>
+                <p><b><?= $lbl ?>:</b> <?= htmlspecialchars($conjunto[$k]) ?></p>
+                <?php endforeach; ?>
+            </div>
+
+            <!-- Orden y fechas -->
+            <div class="fac-gris rounded-xl px-6 py-4 mb-6">
+                <p class="font-extrabold text-2xl mb-2">ORDEN # <span class="fac-brand"><?= str_pad((string) $f['id'], 6, '0', STR_PAD_LEFT) ?></span></p>
+                <p class="text-base">Fecha de la factura: <b><?= date('d/m/Y', strtotime($f['creado_en'])) ?></b></p>
+                <p class="text-base">Fecha de vencimiento: <b><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></b></p>
+            </div>
+
+            <!-- Inmueble -->
+            <div class="mb-6">
+                <p class="font-bold">Datos del Inmueble:</p>
+                <p class="uppercase">TITULAR - <?= htmlspecialchars($nombreTitular) ?></p>
+                <p><?= htmlspecialchars($f['torre']) ?> - Apartamento <?= htmlspecialchars($f['apartamento']) ?></p>
+                <?php if ($conjunto['direccion'] !== ''): ?>
+                <p>Dirección - <?= htmlspecialchars($conjunto['direccion']) ?></p>
+                <?php endif; ?>
+                <?php if (!empty($titular['documento_identidad'])): ?>
+                <p>Número Documento: <?= htmlspecialchars($titular['documento_identidad']) ?></p>
+                <?php endif; ?>
+                <p>Período: <?= $mesesFac[(int) date('n', strtotime($f['periodo']))] ?> de <?= date('Y', strtotime($f['periodo'])) ?></p>
+            </div>
+
+            <!-- Conceptos -->
+            <table class="fac-borde mb-0">
+                <thead>
+                    <tr class="fac-gris">
+                        <th class="text-left font-bold text-base">Descripción - Concepto</th>
+                        <th class="text-center font-bold text-base w-40">Valor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="tracking-wide border-t-2 border-r-2" style="border-color:#e2e2e2"><?= htmlspecialchars($f['concepto']) ?></td>
+                        <td class="text-center border-t-2" style="border-color:#e2e2e2"><?= $fmtFac($f['monto_base']) ?></td>
+                    </tr>
+                    <tr>
+                        <td class="tracking-wide border-t-2 border-r-2" style="border-color:#e2e2e2">Intereses de Mora</td>
+                        <td class="text-center border-t-2" style="border-color:#e2e2e2"><?= $fmtFac($moraFac) ?></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Totales -->
+            <div class="grid sm:grid-cols-[1fr_minmax(0,26rem)] gap-4 items-start">
+                <p class="text-sm sm:pt-12 order-2 sm:order-1">
+                    * Gestión administrativa de la Plataforma Habbit ante el banco para facilitar la gestión
+                    de pago, permitiendo al usuario visualizar el estado de su cuenta en tiempo real para
+                    evitar reprocesos, reclamos, documentación y filas innecesarias.
+                </p>
+                <table class="order-1 sm:order-2">
+                    <tr class="fac-gris fac-sep"><td class="text-center font-bold">Subtotal</td><td class="text-center font-bold w-40"><?= $fmtFac($subtotal) ?></td></tr>
+                    <tr class="fac-gris fac-sep"><td class="text-center">*Costo Gestión Transacción</td><td class="text-center"><?= $fmtFac($f['cargo_gestion']) ?></td></tr>
+                    <tr class="fac-gris fac-sep"><td class="text-center font-bold">Total</td><td class="text-center font-bold"><?= $fmtFac($totalFac) ?></td></tr>
+                    <?php if ($descFac > 0): ?>
+                    <tr class="fac-verde fac-sep"><td class="text-center font-bold">Total con descuento por pronto pago</td><td class="text-center font-bold"><?= $fmtFac($totalFac - $descFac) ?></td></tr>
+                    <?php endif; ?>
+                </table>
+            </div>
+            <?php if ($descFac > 0 && $pagada): ?>
+            <p class="font-extrabold italic text-lg mt-3">Se aplicó el beneficio de descuento por pronto pago (<?= $fmtFac($descFac) ?>)</p>
+            <?php elseif ($descFac > 0): ?>
+            <p class="font-extrabold italic text-lg mt-3">
+                Beneficio de descuento por pronto pago (<?= $fmtFac($descFac) ?>) antes del
+                <?= date('j', $infoDesc['hasta']) ?> de <?= $mesesFac[(int) date('n', $infoDesc['hasta'])] ?>
+                de <?= date('Y', $infoDesc['hasta']) ?> a las <?= date('g:i a', $infoDesc['hasta']) ?>
+            </p>
+            <?php endif; ?>
+
+            <?php if ($conjunto['info_legal'] !== ''): ?>
+            <div class="mt-8">
+                <p class="font-bold mb-3">Información Legal:</p>
+                <p class="text-sm whitespace-pre-line"><?= htmlspecialchars($conjunto['info_legal']) ?></p>
+            </div>
+            <?php endif; ?>
+
+            <!-- Pieza informativa de Habbit al pie de toda factura (pagada o no) -->
+            <img src="<?= BASE_URL ?>assets/img/servicios_habbit.png" loading="lazy"
+                 alt="Todo lo que Habbit aporta a tu conjunto" class="block w-full h-auto mt-8 rounded-lg">
+        </div>
+        <?php endforeach; ?>
+
+        <!-- Registro del pago (el mismo POST de siempre a routes/facturas.php) -->
+        <form id="formPago" method="POST" action="<?= BASE_URL ?>routes/facturas.php"
+              class="fac-no-print bg-white border-t border-slate-200 px-5 sm:px-10 py-5 rounded-b-2xl">
+            <input type="hidden" name="action"     value="pagar">
+            <input type="hidden" name="factura_id" id="modalFacturaId">
+            <input type="hidden" name="monto"      id="modalMonto">
+            <?= Auth::campoCsrf() ?>
+
+            <div class="grid sm:grid-cols-2 gap-4">
                 <div>
                     <label for="pagoMetodo" class="block text-sm font-medium text-slate-700 mb-1.5">Método de pago</label>
                     <select id="pagoMetodo" name="metodo" required
                             class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                        <option value="pasarela">PSE / Pasarela de pagos</option>
                         <option value="transferencia">Transferencia bancaria</option>
                         <option value="efectivo">Efectivo</option>
-                        <option value="pasarela">Pasarela de pagos</option>
                     </select>
                 </div>
-
                 <div>
                     <label for="pagoReferencia" class="block text-sm font-medium text-slate-700 mb-1.5">Número de referencia</label>
                     <input id="pagoReferencia" type="text" name="referencia" maxlength="100"
                            placeholder="Ej: TXN-2025-001234"
                            class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
-
-                <input type="hidden" name="monto" id="modalMonto">
             </div>
 
-            <div class="flex gap-3 mt-6">
+            <div class="flex gap-3 mt-5">
                 <button type="button" onclick="cerrarModal()"
                         class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
                     Cancelar
                 </button>
-                <button type="submit"
+                <button type="submit" id="btnConfirmarPago"
                         class="flex-1 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-blue-500 transition shadow-lg shadow-primary/30">
-                    Confirmar pago
+                    Confirmar pago · <span id="modalTotal"></span>
                 </button>
             </div>
         </form>
@@ -239,37 +430,40 @@ $totalDeuda = array_sum(array_map(
 </div>
 
 <script>
-function abrirModal(id, total, concepto, descuento = 0) {
-    const montoPagar = total - descuento;
-    const el = document.getElementById('modalFacturaId');
-    if (!el) return;
-    el.value = id;
-    setVal('modalMonto',   montoPagar);
-    setTxt('modalConcepto', concepto);
-    setTxt('modalTotal',    '$' + montoPagar.toLocaleString('es-CO'));
-
-    const descBox      = document.getElementById('modalDescuentoBox');
-    const descMonto    = document.getElementById('modalDescuentoMonto');
-    const totalOrigEl  = document.getElementById('modalTotalOriginal');
-
-    if (descuento > 0 && descMonto && totalOrigEl && descBox) {
-        descMonto.textContent   = '-$' + descuento.toLocaleString('es-CO');
-        totalOrigEl.textContent = 'Precio original: $' + total.toLocaleString('es-CO');
-        descBox.classList.remove('hidden');
-        totalOrigEl.classList.remove('hidden');
-    } else if (descBox && totalOrigEl) {
-        descBox.classList.add('hidden');
-        totalOrigEl.classList.add('hidden');
-    }
-
-    document.getElementById('modalPago')?.classList.remove('hidden');
+function abrirFactura(id) {
+    let monto = null, pagada = false;
+    document.querySelectorAll('#modalPago .fac-doc').forEach(doc => {
+        const esta = doc.dataset.factura === String(id);
+        doc.classList.toggle('hidden', !esta);
+        if (esta) { monto = Number(doc.dataset.monto); pagada = doc.dataset.pagada === '1'; }
+    });
+    if (monto === null) return;
+    // Una factura pagada solo se consulta: sin formulario de pago.
+    document.getElementById('formPago').classList.toggle('hidden', pagada);
+    document.getElementById('modalFacturaId').value = id;
+    document.getElementById('modalMonto').value     = monto;
+    document.getElementById('modalTotal').textContent = '$' + monto.toLocaleString('es-CO');
+    const modal = document.getElementById('modalPago');
+    modal.classList.remove('hidden');
+    modal.querySelector('.fac-panel').scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+}
+// El botón PSE de la factura: elige el método y lleva al formulario de pago.
+// La pasarela real sigue pendiente; hoy el pago se registra con el mismo POST.
+function pagarPse() {
+    document.getElementById('pagoMetodo').value = 'pasarela';
+    const btn = document.getElementById('btnConfirmarPago');
+    btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    btn.focus({ preventScroll: true });
 }
 function cerrarModal() {
     document.getElementById('modalPago')?.classList.add('hidden');
+    document.body.style.overflow = '';
 }
 document.getElementById('modalPago')?.addEventListener('click', function(e) {
     if (e.target === this) cerrarModal();
 });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModal(); });
 </script>
 
 </div></body></html>

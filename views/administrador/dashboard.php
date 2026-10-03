@@ -279,7 +279,7 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
 
 <!-- Modal subir logo -->
 <div id="modalLogo" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-5">
             <h3 class="font-bold text-dark text-lg">Identidad del conjunto</h3>
             <button onclick="toggleModal('modalLogo')" class="text-slate-400 hover:text-slate-600">
@@ -303,6 +303,40 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
             <button type="submit"
                     class="w-full py-2.5 rounded-xl bg-primary hover:bg-blue-500 text-white font-semibold text-sm transition">
                 <i class="fa-solid fa-floppy-disk mr-2"></i>Guardar nombre
+            </button>
+        </form>
+
+        <hr class="border-slate-100 mb-4">
+        <!-- Datos que encabezan la factura del titular (migración v28) -->
+        <p class="text-xs font-semibold text-slate-500 mb-3">Datos para la factura</p>
+        <form method="POST" action="<?= BASE_URL ?>routes/admin.php" class="space-y-3 mb-5">
+            <input type="hidden" name="action" value="actualizar_datos_conjunto">
+            <?= Auth::campoCsrf() ?>
+            <?php
+            $datosConjunto = habbit_datos_conjunto();
+            $camposConjunto = [
+                ['nit',       'NIT',       'text',  30,  'Ej: 901508071'],
+                ['direccion', 'Dirección', 'text',  200, 'Ej: CLL 6 SUR 24 180 MADRID (CUNDINAMARCA)'],
+                ['telefono',  'Teléfono',  'text',  30,  'Ej: 3026434910'],
+                ['email',     'Email',     'email', 120, 'Ej: administracion@conjunto.com'],
+            ];
+            foreach ($camposConjunto as [$campo, $label, $tipo, $max, $ph]): ?>
+            <div>
+                <label for="dc-<?= $campo ?>" class="block text-xs font-medium text-slate-600 mb-1"><?= $label ?></label>
+                <input type="<?= $tipo ?>" id="dc-<?= $campo ?>" name="<?= $campo ?>" maxlength="<?= $max ?>"
+                       value="<?= htmlspecialchars($datosConjunto[$campo]) ?>" placeholder="<?= htmlspecialchars($ph) ?>"
+                       class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            </div>
+            <?php endforeach; ?>
+            <div>
+                <label for="dc-info_legal" class="block text-xs font-medium text-slate-600 mb-1">Información legal</label>
+                <textarea id="dc-info_legal" name="info_legal" rows="4" maxlength="3000"
+                          class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"><?= htmlspecialchars($datosConjunto['info_legal']) ?></textarea>
+                <p class="text-[11px] text-slate-400 mt-1">Aparece al pie de la factura que ve el titular al pagar.</p>
+            </div>
+            <button type="submit"
+                    class="w-full py-2.5 rounded-xl bg-primary hover:bg-blue-500 text-white font-semibold text-sm transition">
+                <i class="fa-solid fa-floppy-disk mr-2"></i>Guardar datos
             </button>
         </form>
 

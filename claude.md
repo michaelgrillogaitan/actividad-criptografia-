@@ -67,7 +67,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v27
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v28
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -215,7 +215,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 > el flag se marca **aunque la migración falle** (como antes), y cada cuerpo es ahora una función: sus
 > variables `$__…` son locales, así que una migración no puede usar las de otra.
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -250,6 +250,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `tickets` | `estado_admin ENUM('en_revision','en_tramite','tramitado') NULL` — ciclo propio del Admin sobre un caso escalado; `NULL` = nunca se designó al Admin | v21 |
 | *(tabla nueva)* `vehiculos_usuario` | Un vehículo por fila (`usuario_id`, `tipo`, `placa`). La migración traslada las placas que ya había en `usuarios.placa_vehiculo` | v20 |
 | `reservas` | `notif_vencimiento_enviada TINYINT(1) NULL` — tres estados en una columna: `NULL` = no la canceló el vencimiento · `0` = la canceló y falta avisar · `1` = ya se avisó | v19 |
+| `parametros` | `valor_texto` pasa a `TEXT` + filas `conjunto_nit`, `conjunto_direccion`, `conjunto_telefono`, `conjunto_email`, `conjunto_info_legal` (datos de la factura, ver «Factura al pagar») | v28 |
 | `parametros` | `valor_texto VARCHAR(255) NULL` + fila `nombre_conjunto` — `valor` es DECIMAL y no sirve para texto, así que los parámetros de texto usan esta columna (para esas filas `valor` queda en 0 y se ignora) | v18 |
 
 > `database/kabash_retail.sql` ya incluye el esquema final con todas las migraciones v3–v27 aplicadas (categorías y usuario admin semilla incluidos) — un import limpio no necesita que corran las migraciones de sesión, solo las deja como no-op seguro (todas verifican existencia de columna antes de alterar).
@@ -423,6 +424,34 @@ de solicitudes del admin y del titular, que es solo un `UPDATE`.
 - Pasarela de pagos: pendiente
 
 ---
+
+### Factura al pagar (v28)
+
+Al pulsar **«Pagar»** en `titular/estado_cuenta.php` se abre una ventana flotante con la factura en formato
+documento (diseño entregado por Michael el 03/10/2026): logo, «No Pagado»/«En Mora», botón «Paga Aquí por PSE»,
+datos del conjunto, ORDEN # (id con 6 dígitos), fechas, datos del inmueble, concepto + intereses de mora, subtotal,
+costo de gestión, total, fila verde de descuento por pronto pago (solo si aplica) e información legal. Debajo va el
+mismo formulario de pago de siempre (`routes/facturas.php?action=pagar`).
+
+- Cada factura no pagada se pinta en PHP como un `.fac-doc` oculto; `abrirFactura(id)` muestra la suya. El monto con
+  descuento sale de `getDescuentoPuntual()`, y el servidor lo recalcula al pagar.
+- Estilos propios `.fac-*` (no `bg-white`/`bg-slate-*`), para que se vea como papel también en modo oscuro;
+  «Imprimir» imprime solo la factura.
+- **El botón PSE no conecta con PSE**: elige el método «pasarela» y lleva al botón «Confirmar pago». La pasarela
+  real sigue pendiente.
+- NIT, dirección, teléfono, email e información legal los edita el admin en «Identidad del conjunto» → «Datos para
+  la factura» (`routes/admin.php?action=actualizar_datos_conjunto`) y se leen con `habbit_datos_conjunto()`. Un dato
+  vacío no se pinta.
+- `registrarPago()` ahora rechaza que un titular pague una factura ajena (antes bastaba cambiar `factura_id`).
+- **Facturas pagadas**: en la columna Acción llevan el botón **«Ver factura»**, que abre la misma ventana con el sello
+  verde «Pagado», «Pago realizado el …» (`facturas.fecha_pago`) y «Por valor de …», sin PSE ni formulario. El valor
+  sale de `FacturaModel::getMontosPagados()` (último `pagos.monto_pagado`), porque `marcarPagado()` pone la mora en 0:
+  si se pagó más que el total actual la diferencia se pinta como mora; si menos, como descuento. Una factura marcada a
+  mano por el admin no tiene fila en `pagos` y muestra su total.
+- Al pie de **toda** factura (pagada o no) va `assets/img/servicios_habbit.png`, la pieza «Todo lo que Habbit aporta a
+  tu conjunto». Está dentro del `.fac-doc`, así que también sale al imprimir. Pesa 3,7 MB: si se reemplaza, conviene
+  comprimirla (el PHP de XAMPP no tiene GD).
+
 
 ## Rol Interno: Ingeniero
 
@@ -1250,7 +1279,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v27**)
+- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v28**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
   (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión

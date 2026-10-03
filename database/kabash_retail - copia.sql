@@ -62,7 +62,7 @@ CREATE TABLE parametros (
     clave          VARCHAR(80)   NOT NULL UNIQUE,
     valor          DECIMAL(15,4) NOT NULL,
     -- Parámetros de texto (hoy solo 'nombre_conjunto'): `valor` queda en 0 y se ignora.
-    valor_texto    VARCHAR(255)  DEFAULT NULL,
+    valor_texto    TEXT          DEFAULT NULL,
     descripcion    VARCHAR(255)  DEFAULT NULL,
     actualizado_en TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
                                  ON UPDATE CURRENT_TIMESTAMP
@@ -83,7 +83,12 @@ INSERT INTO parametros (clave, valor, descripcion) VALUES
 
 -- Nombre del conjunto: parámetro de texto, editable por el administrador desde su panel.
 INSERT INTO parametros (clave, valor, valor_texto, descripcion) VALUES
-('nombre_conjunto', 0, 'Conjunto Residencial Habbit', 'Nombre del conjunto visible en la app y en los correos');
+('nombre_conjunto', 0, 'Conjunto Residencial Habbit', 'Nombre del conjunto visible en la app y en los correos'),
+('conjunto_nit',        0, NULL, 'NIT del conjunto (factura)'),
+('conjunto_direccion',  0, NULL, 'Dirección del conjunto (factura)'),
+('conjunto_telefono',   0, NULL, 'Teléfono del conjunto (factura)'),
+('conjunto_email',      0, NULL, 'Email del conjunto (factura)'),
+('conjunto_info_legal', 0, NULL, 'Información legal al pie de la factura');
 
 -- =============================================================
 --  2. TORRES Y APARTAMENTOS

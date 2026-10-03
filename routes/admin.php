@@ -35,6 +35,51 @@ if ($action === 'actualizar_nombre_conjunto' && $_SERVER['REQUEST_METHOD'] === '
     exit;
 }
 
+if ($action === 'actualizar_datos_conjunto' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::verificarCsrf();
+
+    // campo del formulario => [clave en parametros, longitud máxima]
+    $campos = [
+        'nit'        => ['conjunto_nit',        30],
+        'direccion'  => ['conjunto_direccion',  200],
+        'telefono'   => ['conjunto_telefono',   30],
+        'email'      => ['conjunto_email',      120],
+        'info_legal' => ['conjunto_info_legal', 3000],
+    ];
+    $valores = [];
+    foreach ($campos as $campo => [$clave, $max]) {
+        $valor = trim((string) ($_POST[$campo] ?? ''));
+        if (mb_strlen($valor) > $max) {
+            $_SESSION['error'] = "El campo «{$campo}» admite máximo {$max} caracteres.";
+            header('Location: ' . BASE_URL . 'views/administrador/dashboard.php');
+            exit;
+        }
+        $valores[$clave] = $valor;
+    }
+    if ($valores['conjunto_email'] !== '' && !filter_var($valores['conjunto_email'], FILTER_VALIDATE_EMAIL)) {
+        $_SESSION['error'] = 'El email del conjunto no es válido.';
+        header('Location: ' . BASE_URL . 'views/administrador/dashboard.php');
+        exit;
+    }
+
+    try {
+        require_once __DIR__ . '/../config/database.php';
+        $stmt = Database::getConnection()->prepare(
+            "INSERT INTO parametros (clave, valor, valor_texto) VALUES (?, 0, ?)
+             ON DUPLICATE KEY UPDATE valor_texto = VALUES(valor_texto)"
+        );
+        foreach ($valores as $clave => $valor) {
+            $stmt->execute([$clave, $valor === '' ? null : $valor]);
+        }
+        $_SESSION['success'] = 'Datos de facturación del conjunto actualizados.';
+    } catch (\Throwable $e) {
+        error_log('[Datos conjunto] ' . $e->getMessage());
+        $_SESSION['error'] = 'No se pudieron guardar los datos del conjunto.';
+    }
+    header('Location: ' . BASE_URL . 'views/administrador/dashboard.php');
+    exit;
+}
+
 if ($action === 'subir_logo' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     Auth::verificarCsrf();
 

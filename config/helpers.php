@@ -124,6 +124,31 @@ function habbit_nombre_conjunto(): string
 }
 
 /**
+ * Datos del conjunto que encabezan la factura (migración v28): nit, direccion, telefono,
+ * email e info_legal. Los edita el administrador en «Identidad del conjunto». Un dato
+ * vacío llega como '' y la factura simplemente no pinta esa línea.
+ */
+function habbit_datos_conjunto(): array
+{
+    static $cache = null;
+    if ($cache !== null) return $cache;
+
+    $cache = array_fill_keys(['nit', 'direccion', 'telefono', 'email', 'info_legal'], '');
+    try {
+        require_once ROOT_DIR . '/config/database.php';
+        $filas = Database::getConnection()
+            ->query("SELECT clave, valor_texto FROM parametros WHERE clave LIKE 'conjunto\\_%'")
+            ->fetchAll(PDO::FETCH_KEY_PAIR);
+        foreach ($cache as $campo => $_) {
+            $cache[$campo] = trim((string) ($filas['conjunto_' . $campo] ?? ''));
+        }
+    } catch (\Throwable $e) {
+        // Sin la migración v28 la factura sale sin estos datos, nunca rota.
+    }
+    return $cache;
+}
+
+/**
  * URL del logo que el administrador subió para el conjunto, o null si aún no hay ninguno.
  * El archivo vive en uploads/logo_conjunto.<ext>, lo escribe routes/admin.php?action=subir_logo,
  * que borra las extensiones anteriores al subir: por eso solo puede existir una a la vez.

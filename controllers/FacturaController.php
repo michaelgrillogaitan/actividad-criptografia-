@@ -57,7 +57,10 @@ class FacturaController {
         $metodo    = filter_input(INPUT_POST, 'metodo', FILTER_SANITIZE_SPECIAL_CHARS);
 
         $factura = $this->facturas->getById($facturaId);
-        if (!$factura || (float)$factura['total'] <= 0) {
+        // Un titular solo puede pagar sus propias facturas (el id llega por POST).
+        $ajena = $factura && Auth::rolActual() === 'titular'
+              && (int) $factura['usuario_id'] !== (int) $_SESSION['usuario_id'];
+        if (!$factura || $ajena || (float)$factura['total'] <= 0) {
             $_SESSION['error'] = 'Datos de pago inválidos.';
             header('Location: ' . BASE_URL . 'views/titular/estado_cuenta.php');
             exit;

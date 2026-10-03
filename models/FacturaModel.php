@@ -486,6 +486,24 @@ class FacturaModel extends BaseModel {
         return true;
     }
 
+    /**
+     * Último pago registrado de cada factura: [factura_id => monto_pagado]. Lo usa la
+     * factura «Pagado» del titular, porque marcarPagado() pone la mora en 0 y el total
+     * de la factura ya no dice cuánto se pagó. Las marcadas a mano por el admin no
+     * tienen fila en pagos y no aparecen aquí.
+     */
+    public function getMontosPagados(array $ids): array {
+        $ids = array_values(array_filter(array_map('intval', $ids)));
+        if (!$ids) return [];
+        $marcas = implode(',', array_fill(0, count($ids), '?'));
+        return $this->query(
+            "SELECT p.factura_id, p.monto_pagado FROM pagos p
+             JOIN (SELECT factura_id, MAX(id) AS id FROM pagos
+                   WHERE factura_id IN ($marcas) GROUP BY factura_id) u ON u.id = p.id",
+            $ids
+        )->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
     public function marcarPagado(int $facturaId): void {
         $this->query(
             "UPDATE facturas SET estado = 'pagado', mora_acumulada = 0, fecha_pago = NOW() WHERE id = ?",

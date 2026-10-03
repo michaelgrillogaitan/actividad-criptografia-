@@ -797,4 +797,27 @@ habbit_migracion('v27', function (PDO $__pdo): void {
     );
 });
 
+// ─── Migración v28: datos del conjunto para el encabezado de la factura ──────
+habbit_migracion('v28', function (PDO $__pdo): void {
+    // La información legal no cabe en 255 caracteres. Pasar a TEXT no es un ENUM,
+    // pero igual va detrás de la guarda para no repetir el ALTER en cada sesión.
+    $__col = $__pdo->query("SHOW COLUMNS FROM parametros LIKE 'valor_texto'")->fetch();
+    if ($__col && stripos((string) $__col['Type'], 'varchar') !== false) {
+        $__pdo->exec("ALTER TABLE parametros MODIFY valor_texto TEXT NULL");
+    }
+
+    $__stmt = $__pdo->prepare(
+        "INSERT IGNORE INTO parametros (clave, valor, valor_texto, descripcion) VALUES (?, 0, NULL, ?)"
+    );
+    foreach (habbit_filas(<<<TXT
+        conjunto_nit         | NIT del conjunto (factura)
+        conjunto_direccion   | Dirección del conjunto (factura)
+        conjunto_telefono    | Teléfono del conjunto (factura)
+        conjunto_email       | Email del conjunto (factura)
+        conjunto_info_legal  | Información legal al pie de la factura
+        TXT) as [$__clave, $__desc]) {
+        $__stmt->execute([$__clave, $__desc]);
+    }
+});
+
 require_once __DIR__ . '/helpers.php';
