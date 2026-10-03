@@ -60,13 +60,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // Tras el primer registro hace falta un permiso aprobado y sin usar. Se
-        // revalida aquí y no solo en la vista: el formulario deshabilitado del HTML
-        // no es una defensa, un POST directo lo saltaría.
+        // Registrar o cambiar el vehículo exige SIEMPRE un permiso aprobado y sin usar,
+        // también la primera vez (antes el primer registro era libre). Se revalida aquí y
+        // no solo en la vista: el formulario deshabilitado del HTML no es una defensa, un
+        // POST directo lo saltaría.
         $pmVeh   = new ParqueaderoModel();
         $permMod = new PermisoVehiculoModel();
-        $yaTiene = !empty($pmVeh->getVehiculos($userId))
-                || ($usuario['tipo_vehiculo'] ?? 'ninguno') !== 'ninguno';
 
         $permiso = null;
         if (!empty($_SESSION['_veh_permiso'])) {
@@ -77,8 +76,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        if ($yaTiene && !$permiso) {
-            $_SESSION['error'] = 'Necesitas un permiso aprobado para cambiar la información de tu vehículo.';
+        if (!$permiso) {
+            $_SESSION['error'] = 'Necesitas un permiso aprobado para registrar o cambiar la información de tu vehículo.';
         } else {
             // guardarVehiculos() reemplaza la lista completa y deja sincronizada la
             // columna antigua usuarios.placa_vehiculo con la primera placa.
@@ -441,8 +440,9 @@ $pageTitle = 'Mi Perfil – Habbit';
     }
     $maxVeh = ParqueaderoModel::MAX_VEHICULOS_POR_TIPO;
 
-    // ¿Ya hizo el primer registro? A partir de ahí el formulario queda bloqueado
-    // y cualquier cambio necesita autorización de la administración.
+    // El formulario está bloqueado para todos los titulares, tengan o no vehículo:
+    // registrarlo o cambiarlo necesita autorización de la administración. $yaRegistro
+    // solo decide el texto del aviso.
     $permisoModel  = new PermisoVehiculoModel();
     $yaRegistro    = !empty($vehiculos) || $tipoVehiculo !== 'ninguno';
     $permisoActivo = null;
@@ -455,7 +455,7 @@ $pageTitle = 'Mi Perfil – Habbit';
             unset($_SESSION['_veh_permiso']);
         }
     }
-    $puedeEditarVeh   = !$yaRegistro || $permisoActivo !== null;
+    $puedeEditarVeh   = $permisoActivo !== null;
     $permisoPendiente = $permisoModel->getPendiente($userId);
     ?>
     <style>
@@ -482,15 +482,19 @@ $pageTitle = 'Mi Perfil – Habbit';
             </div>
         </div>
             <?php if (!$puedeEditarVeh): ?>
-            <!-- Bloqueado: ya hubo un primer registro y no hay permiso vigente -->
+            <!-- Bloqueado: no hay permiso vigente (aplica a todos, tengan o no vehículo) -->
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
                 <div class="flex items-start gap-2.5">
                     <i class="fa-solid fa-lock text-amber-500 mt-0.5"></i>
                     <div>
                         <p class="text-sm font-semibold text-amber-800">Información bloqueada</p>
                         <p class="text-xs text-amber-700 mt-0.5">
+                            <?php if ($yaRegistro): ?>
                             Ya registraste tu vehículo. Para cambiar una placa o agregar otro necesitas
                             autorización de la administración.
+                            <?php else: ?>
+                            Para registrar tu vehículo necesitas autorización de la administración.
+                            <?php endif; ?>
                         </p>
                     </div>
                 </div>
@@ -529,7 +533,7 @@ $pageTitle = 'Mi Perfil – Habbit';
                     </button>
                 </div>
             </div>
-            <?php elseif ($yaRegistro && $permisoActivo): ?>
+            <?php elseif ($permisoActivo): ?>
             <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex items-start gap-2.5">
                 <i class="fa-solid fa-lock-open text-emerald-500 mt-0.5"></i>
                 <p class="text-xs text-emerald-800">
@@ -598,7 +602,7 @@ $pageTitle = 'Mi Perfil – Habbit';
             </button>
         </form>
     </div>
-    <?php if ($yaRegistro && !$puedeEditarVeh && !$permisoPendiente): ?>
+    <?php if (!$puedeEditarVeh && !$permisoPendiente): ?>
     <!-- Modal flotante: solicitud de permiso de cambio de vehículo -->
     <div id="modalPermisoVeh"
          class="hidden fixed inset-0 z-50 bg-slate-900/50 items-start justify-center p-4 sm:p-6 overflow-y-auto"

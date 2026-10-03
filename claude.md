@@ -332,6 +332,18 @@ vehículo** (tope `ParqueaderoModel::MAX_VEHICULOS_POR_TIPO`, hoy 5 por tipo).
   anidados**, así que el handler las toma de `$_POST` y las limpia a mano (solo `A-Z0-9-`, mayúsculas,
   máx. 10 caracteres).
 
+### Importación masiva con placas
+
+La plantilla de `importar_usuarios` trae las columnas **`carro`** y **`moto`** en lugar de `tipo_vehiculo`:
+la placa sola si es un vehículo (`ABC123`) o numeradas si son varios (`1.ABC123 2.DEF456`, separadas por
+espacio, coma, `;` o Enter dentro de la celda). `ImportController::leerPlacas()` las valida (numeración 1, 2, 3…
+en orden, 3–10 caracteres, sin repetidas, máx. `MAX_VEHICULOS_POR_TIPO`) y las limpia igual que el perfil; una
+celda que no entiende rechaza la fila con el motivo. El tipo (`carro`/`moto`/`ambos`/`ninguno`) se deduce de
+qué columnas traen placas, y se guardan con `ParqueaderoModel::guardarVehiculos()`, así que cuentan como el
+«primer registro» del titular (como todo cambio de vehículo, modificarlas requiere el permiso del admin). Solo se guardan para titulares:
+en otros roles se ignoran con un aviso. Un archivo viejo con `tipo_vehiculo` (y sin `carro`/`moto`) se sigue
+importando como antes, sin placas.
+
 ### La selección de tipo se pinta por JS
 
 Las cuatro tarjetas (Sin vehículo / Solo carro / Solo moto / Carro y moto) **no se marcaban al cambiar de
@@ -347,8 +359,11 @@ hacer clic. Ahora `seleccionarVehiculo()` alterna la clase `.sel` con `classList
 
 ## Permiso de cambio de vehículo (v24)
 
-**El primer registro de vehículo es libre. A partir de ahí el formulario queda bloqueado** y cualquier
-cambio —placa, agregar otro o cambiar el tipo— necesita autorización del Administrador.
+**El formulario de vehículo está bloqueado desde el inicio para todos los titulares, tengan o no
+vehículo** (desde el 02/10/2026; antes el primer registro era libre). Registrar el primero, cambiar una placa,
+agregar otro o cambiar el tipo necesita autorización del Administrador. El aviso cambia de texto según si ya
+tiene vehículo («Ya registraste tu vehículo…») o no («Para registrar tu vehículo necesitas autorización…»).
+Las placas que entran por la importación masiva ya quedan registradas.
 
 El recorrido:
 
@@ -367,7 +382,8 @@ El recorrido:
 6. Al guardar, el permiso se marca `usado = 1` y **el formulario vuelve a bloquearse**.
 
 > El bloqueo **se revalida en el servidor** al guardar, no solo con el `<fieldset disabled>` de la vista:
-> un POST directo se saltaría el HTML. Sin permiso aprobado y sin usar, `perfil.php` rechaza el guardado.
+> un POST directo se saltaría el HTML. Sin permiso aprobado y sin usar, `perfil.php` rechaza el guardado,
+> siempre. En la vista, `$puedeEditarVeh = $permisoActivo !== null`; `$yaRegistro` solo elige el texto del aviso.
 
 ### La solicitud se cierra sin archivar, y se archiva sola a las 24 h
 
@@ -1452,8 +1468,9 @@ falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
   filtros por torre y apartamento»
 - Copia de despliegue en `C:\xampp\htdocs\habbit` con las credenciales de webdeluxe.co (ver «Configuración para Producción»)
 - Reservas de espacios comunes con cobro (v14): sin espacios por defecto, cada espacio tiene valor por hora, la reserva genera una factura y **solo se confirma al registrarse el pago**, con código de confirmación que el celador verifica en portería desde `views/celador/reservas.php`
-- **Permiso de cambio de información de vehículo (v24)**: el primer registro es libre; después el formulario
-  queda bloqueado y el titular debe pedir autorización adjuntando tarjeta de propiedad + SOAT. Le llega al
+- **Permiso de cambio de información de vehículo (v24)**: el formulario está bloqueado para todos los titulares
+  (también el primer registro, desde el 02/10/2026) y el titular debe pedir autorización adjuntando tarjeta de
+  propiedad + SOAT. Le llega al
   admin como solicitud con solo respuesta y los botones Aprobado/Denegado; al aprobar se emite un código de
   un solo uso que el titular recibe por correo y en «Mis Solicitudes», lo pega en su perfil y desbloquea el
   formulario. Ver «Permiso de cambio de vehículo»

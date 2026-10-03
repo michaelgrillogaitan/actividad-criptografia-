@@ -3,6 +3,7 @@ require_once __DIR__ . '/../models/UsuarioModel.php';
 require_once __DIR__ . '/../models/AuditoriaModel.php';
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../utils/XlsxReader.php';
+require_once __DIR__ . '/../models/ParqueaderoModel.php';
 
 class ImportController {
     private UsuarioModel   $usuarios;
@@ -26,12 +27,15 @@ class ImportController {
         echo "\xEF\xBB\xBF";
         $out = fopen('php://output', 'w');
         if ($out === false) { exit; }
+        // carro / moto: la placa sola si es un vehículo; si son varios, numerados «1.ABC123 2.DEF456»
         fputcsv($out, ['nombre','apellido','documento_identidad','email','telefono',
-                       'rol','password','torre','apartamento','tipo_vehiculo','dia_cobro']);
+                       'rol','password','torre','apartamento','carro','moto','dia_cobro']);
         fputcsv($out, ['Juan','Pérez','12345678','juan@email.com','3001234567',
-                       'titular','Contraseña123','Torre A','101','carro','5']);
+                       'titular','Contraseña123','Torre A','101','1.ABC123 2.DEF456','XYZ12A','5']);
+        fputcsv($out, ['Ana','Gómez','11223344','ana@email.com','',
+                       'titular','Contraseña123','Torre A','102','','QWE45B','10']);
         fputcsv($out, ['María','López','87654321','maria@email.com','',
-                       'celador','Contraseña123','','','','']);
+                       'celador','Contraseña123','','','','','']);
         fclose($out);
         exit;
     }
@@ -166,6 +170,33 @@ class ImportController {
             $rawVehiculo  = strtolower(trim($d['tipo_vehiculo'] ?? $d['tipo_parqueadero'] ?? ''));
             $tipoVehiculo = $aliasVehiculo[$rawVehiculo] ?? 'ninguno';
 
+            // Columnas carro / moto con las placas (reemplazan a tipo_vehiculo): el tipo se
+            // deduce de cuáles traen placas. tipo_vehiculo solo se usa si el archivo es del
+            // formato viejo y no trae ninguna de las dos columnas.
+            $placas = ['carro' => [], 'moto' => []];
+            if (isset($mapa['carro']) || isset($mapa['moto'])) {
+                foreach (['carro', 'moto'] as $t) {
+                    $res = $this->leerPlacas($d[$t] ?? '');
+                    if (is_string($res)) {
+                        $fallidos[] = "Fila {$numFila}: columna «{$t}» — {$res}";
+                        continue 2;
+                    }
+                    $placas[$t] = $res;
+                }
+                $tipoVehiculo = match (true) {
+                    $placas['carro'] && $placas['moto'] => 'ambos',
+                    (bool) $placas['carro']             => 'carro',
+                    (bool) $placas['moto']              => 'moto',
+                    default                             => 'ninguno',
+                };
+                // Los vehículos son del titular (los declara en su perfil); a otros roles no se les guardan
+                if ($tipoVehiculo !== 'ninguno' && !in_array($rolNombre, ['titular', 'residente'], true)) {
+                    $advertencias[] = "Fila {$numFila}: se ignoraron las placas porque el rol «{$rolNombre}» no registra vehículos.";
+                    $placas       = ['carro' => [], 'moto' => []];
+                    $tipoVehiculo = 'ninguno';
+                }
+            }
+
             // Crear usuario
             try {
                 $nuevoId = $this->usuarios->crear([
@@ -187,6 +218,13 @@ class ImportController {
                     $this->usuarios->asignarApartamento($nuevoId, $aptoId, $_SESSION['usuario_id']);
                 }
 
+                // Placas importadas: quedan igual que si el titular las registrara en su perfil
+                // (vehiculos_usuario + usuarios.placa_vehiculo con la primera). Con eso cuenta
+                // como su «primer registro»: cambiarlas después requiere el permiso del admin.
+                if ($placas['carro'] || $placas['moto']) {
+                    (new ParqueaderoModel())->guardarVehiculos($nuevoId, $tipoVehiculo, $placas);
+                }
+
                 $this->auditoria->registrar($_SESSION['usuario_id'], 'importar_usuario', 'usuarios', $nuevoId);
                 $exitosos++;
 
@@ -204,6 +242,58 @@ class ImportController {
         $_SESSION['import_resultado'] = compact('exitosos', 'fallidos', 'advertencias');
         header('Location: ' . BASE_URL . 'views/administrador/importar_usuarios.php');
         exit;
+    }
+
+    /**
+     * Placas de una celda de las columnas carro / moto. Devuelve la lista de placas o un
+     * string con el error.
+     *   ""                       → sin vehículos
+     *   "ABC123"                 → un vehículo
+     *   "1.ABC123 2.DEF456"      → varios, numerados (separados por espacio, coma, «;» o Enter)
+     * Cada placa se limpia como en el perfil: mayúsculas, solo letras, números y «-», máx. 10.
+     */
+    private function leerPlacas(string $celda): array|string {
+        $celda = trim($celda);
+        if ($celda === '') {
+            return [];
+        }
+
+        if (preg_match('/^\s*\d+\s*\./', $celda)) {
+            // Numeradas: «1.ABC123 2.DEF456»
+            preg_match_all('/(\d+)\s*\.\s*([^\s,;]+)/u', $celda, $m, PREG_SET_ORDER);
+            $resto = trim(preg_replace('/(\d+)\s*\.\s*([^\s,;]+)/u', '', $celda), " \t\n\r,;");
+            if ($resto !== '') {
+                return "no se entiende «{$resto}». Usa el formato 1.ABC123 2.DEF456";
+            }
+            $placas = [];
+            foreach ($m as $k => [, $num, $placa]) {
+                if ((int) $num !== $k + 1) {
+                    return "la numeración debe ir 1, 2, 3… en orden (se encontró {$num}. en la posición " . ($k + 1) . ').';
+                }
+                $placas[] = $placa;
+            }
+        } else {
+            // Sin numerar solo se admite una placa
+            if (preg_match('/[\s,;]/', $celda)) {
+                return "hay más de una placa sin numerar. Si son varios vehículos escríbelos así: 1.ABC123 2.DEF456";
+            }
+            $placas = [$celda];
+        }
+
+        if (count($placas) > ParqueaderoModel::MAX_VEHICULOS_POR_TIPO) {
+            return 'máximo ' . ParqueaderoModel::MAX_VEHICULOS_POR_TIPO . ' vehículos por tipo.';
+        }
+        foreach ($placas as $i => $placa) {
+            $limpia = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', $placa));
+            if (strlen($limpia) < 3 || strlen($limpia) > 10) {
+                return "la placa «{$placa}» no es válida (de 3 a 10 letras, números o guiones).";
+            }
+            $placas[$i] = $limpia;
+        }
+        if (count(array_unique($placas)) !== count($placas)) {
+            return 'hay placas repetidas.';
+        }
+        return $placas;
     }
 
     private function leerCSV(string $path): array {
