@@ -117,27 +117,17 @@ class UsuarioModel extends BaseModel {
     }
 
     public function actualizarPerfil(int $id, array $data): void {
-        $campos = ['nombre', 'apellido', 'email', 'telefono', 'documento_identidad'];
-        $sets   = [];
-        $vals   = [];
-        foreach ($campos as $c) {
-            if (array_key_exists($c, $data)) {
-                $sets[] = "$c = ?";
-                $vals[] = $data[$c];
-            }
-        }
-        if (isset($data['password']) && $data['password'] !== '') {
-            $sets[] = "password_hash = ?";
-            $vals[] = password_hash($data['password'], PASSWORD_BCRYPT, ['cost' => 12]);
-        }
-        if (empty($sets)) return;
-        $vals[] = $id;
-        $this->query("UPDATE usuarios SET " . implode(', ', $sets) . " WHERE id = ?", $vals);
+        $this->guardarCampos($id, $data, ['nombre', 'apellido', 'email', 'telefono', 'documento_identidad'], true);
     }
 
     public function actualizar(int $id, array $data): void {
         // dia_cobro se omite automáticamente si la columna no existe (PDO ignorará el campo al fallar)
-        $campos = ['nombre', 'apellido', 'email', 'telefono', 'documento_identidad', 'rol_id', 'activo', 'dia_cobro', 'tipo_vehiculo', 'placa_vehiculo'];
+        $this->guardarCampos($id, $data, ['nombre', 'apellido', 'email', 'telefono', 'documento_identidad', 'rol_id', 'activo', 'dia_cobro', 'tipo_vehiculo', 'placa_vehiculo'], false);
+    }
+
+    // UPDATE de los $campos presentes en $data (y la contraseña, si llega una nueva).
+    // $omitirSiVacio: sin nada que cambiar no se ejecuta el UPDATE (así lo hacía actualizarPerfil).
+    private function guardarCampos(int $id, array $data, array $campos, bool $omitirSiVacio): void {
         $sets   = [];
         $vals   = [];
         foreach ($campos as $c) {
@@ -150,6 +140,7 @@ class UsuarioModel extends BaseModel {
             $sets[] = "password_hash = ?";
             $vals[] = password_hash($data['password'], PASSWORD_BCRYPT, ['cost' => 12]);
         }
+        if ($omitirSiVacio && empty($sets)) return;
         $vals[] = $id;
         $this->query("UPDATE usuarios SET " . implode(', ', $sets) . " WHERE id = ?", $vals);
     }

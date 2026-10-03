@@ -142,6 +142,109 @@ function habbit_logo_conjunto(): ?string
     return null;
 }
 
+/* ── Vistas de solicitudes del staff (administrador / contador / convivencia) ──────────
+ * Piezas que las tres vistas armaban igual. Cada vista sigue agregando lo suyo. */
+
+/** Filtros comunes del listado, leídos de la URL. */
+function habbit_sol_filtros_get(): array
+{
+    return [
+        'estado'         => filter_input(INPUT_GET, 'estado',         FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
+        'prioridad'      => filter_input(INPUT_GET, 'prioridad',      FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
+        'categoria_id'   => filter_input(INPUT_GET, 'categoria_id',   FILTER_SANITIZE_NUMBER_INT)    ?? '',
+        'torre_id'       => filter_input(INPUT_GET, 'torre_id',       FILTER_SANITIZE_NUMBER_INT)    ?? '',
+        'apartamento_id' => filter_input(INPUT_GET, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
+    ];
+}
+
+/** Rango de fechas del listado (por defecto, el mes en curso hasta hoy): [desde, hasta]. */
+function habbit_sol_rango_get(): array
+{
+    return [
+        filter_input(INPUT_GET, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-01'),
+        filter_input(INPUT_GET, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-d'),
+    ];
+}
+
+/** Deja solo las solicitudes creadas entre $desde y $hasta (fechas Y-m-d, inclusive). */
+function habbit_sol_por_fecha(array $tickets, string $desde, string $hasta): array
+{
+    return array_values(array_filter(
+        $tickets,
+        fn($t) => substr($t['creado_en'], 0, 10) >= $desde
+               && substr($t['creado_en'], 0, 10) <= $hasta
+    ));
+}
+
+/** «Octubre 2026» para el botón del selector de mes. */
+function habbit_mes_label(string $fecha): string
+{
+    $meses = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Junio',
+              7=>'Julio',8=>'Agosto',9=>'Septiembre',10=>'Octubre',11=>'Noviembre',12=>'Diciembre'];
+    return ($meses[(int) date('n', strtotime($fecha))] ?? '') . ' ' . date('Y', strtotime($fecha));
+}
+
+/** Badge de prioridad de una solicitud: [clases, etiqueta]. */
+function habbit_sol_prioridad(string $prioridad): array
+{
+    return match ($prioridad) {
+        'urgente' => ['bg-red-100 text-red-700', 'Urgente'],
+        'media'   => ['bg-yellow-100 text-yellow-700', 'Media'],
+        default   => ['bg-green-100 text-green-700', 'Baja'],
+    };
+}
+
+/**
+ * Comentarios de una solicitud para el panel de detalle.
+ * $interno = null → todos · 0 → la conversación con quien radicó · 1 → notas internas
+ * (estas llevan además el rol de quien escribió).
+ */
+function habbit_sol_comentarios(array $comentarios, ?int $interno = null): array
+{
+    if ($interno !== null) {
+        $comentarios = array_values(array_filter($comentarios, fn($c) => (int) $c['interno'] === $interno));
+    }
+    return array_map(fn($c) => [
+        'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
+    ] + ($interno === 1 ? ['rol' => ucfirst($c['autor_rol'])] : []) + [
+        'comentario' => $c['comentario'],
+        'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
+    ], $comentarios);
+}
+
+/** Documentos de una solicitud para el panel. $borrar decide, por documento, si se puede eliminar. */
+function habbit_sol_documentos(array $documentos, callable $borrar): array
+{
+    return array_map(fn($d) => [
+        'id'     => (int) $d['id'],
+        'nombre' => htmlspecialchars($d['nombre_original'], ENT_QUOTES),
+        'ext'    => $d['extension'],
+        'peso'   => habbit_peso_archivo((int) $d['tamano']),
+        'autor'  => htmlspecialchars($d['nombre'] . ' ' . $d['apellido'] . ' · ' . ucfirst($d['rol'])),
+        'fecha'  => date('d/m/Y H:i', strtotime($d['creado_en'])),
+        'borrar' => $borrar($d),
+    ], $documentos);
+}
+
+/** Datos comunes de una solicitud para el panel de detalle (cada vista agrega los suyos). */
+function habbit_sol_datos(array $t): array
+{
+    return [
+        'id'          => $t['id'],
+        'titulo'      => $t['titulo'],
+        'descripcion' => $t['descripcion'],
+        'estado'      => $t['estado'],
+        'prioridad'   => $t['prioridad'],
+        'categoria'   => $t['categoria'],
+        'evidencia'   => $t['evidencia_url'] ?? '',
+        'creador'     => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
+        // Apartamento señalado como posible implicado (lo pone el celador; opcional).
+        'implicado'   => trim((string)($t['implicado_torre'] ?? '')
+                       . (!empty($t['implicado_apto']) ? ' - Apto ' . $t['implicado_apto'] : '')),
+        'creado_en'   => $t['creado_en'],
+    ];
+}
+
 /**
  * Contenido de una noticia en HTML: cada línea es un párrafo y las que empiezan con «•»
  * forman una lista. Lo usan la vista del admin y la de los demás roles, que solo

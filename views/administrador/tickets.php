@@ -7,18 +7,12 @@ Auth::requerir('administrador');
 
 $tm        = new TicketModel();
 $tabActual = filter_input(INPUT_GET, 'rol_creador', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'titular';
-$fechaDesde = filter_input(INPUT_GET, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-01');
-$fechaHasta = filter_input(INPUT_GET, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-d');
+[$fechaDesde, $fechaHasta] = habbit_sol_rango_get();
 
 // Las solicitudes Tramitadas / Terminadas salen del listado y solo se ven con este filtro
 $verArchivadas = !empty(filter_input(INPUT_GET, 'archivadas', FILTER_SANITIZE_NUMBER_INT));
 
-$filtros = [
-    'estado'       => filter_input(INPUT_GET, 'estado',       FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
-    'prioridad'    => filter_input(INPUT_GET, 'prioridad',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
-    'categoria_id' => filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
-    'torre_id'       => filter_input(INPUT_GET, 'torre_id', FILTER_SANITIZE_NUMBER_INT)       ?? '',
-    'apartamento_id' => filter_input(INPUT_GET, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT) ?? '',
+$filtros = habbit_sol_filtros_get() + [
     'rol_creador'  => $tabActual,
     'archivados'   => $verArchivadas ? 1 : 0,
 ];
@@ -38,11 +32,7 @@ $statsBase = $tm->getParaAdministrador(['rol_creador' => $tabActual]);
 
 // Filtered tickets + date filter in PHP
 $tickets = $tm->getParaAdministrador($filtros);
-$tickets = array_values(array_filter(
-    $tickets,
-    fn($t) => substr($t['creado_en'], 0, 10) >= $fechaDesde
-           && substr($t['creado_en'], 0, 10) <= $fechaHasta
-));
+$tickets = habbit_sol_por_fecha($tickets, $fechaDesde, $fechaHasta);
 // Solo administrador y convivencia piden las notas internas (segundo parámetro).
 $comentariosMap  = $tm->getComentariosPorTickets(array_column($tickets, 'id'), true);
 $documentosMap   = $tm->getDocumentosPorTickets(array_column($tickets, 'id'));
@@ -55,9 +45,7 @@ $catPermisoVeh   = $tm->getIdCategoriaPermisoVehiculo();
 
 $csrfToken = Auth::generarCsrf();
 
-$mesesEs = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Junio',
-            7=>'Julio',8=>'Agosto',9=>'Septiembre',10=>'Octubre',11=>'Noviembre',12=>'Diciembre'];
-$mesLabel = ($mesesEs[(int)date('n', strtotime($fechaDesde))] ?? '') . ' ' . date('Y', strtotime($fechaDesde));
+$mesLabel = habbit_mes_label($fechaDesde);
 
 $pageTitle = 'Solicitudes – Habbit';
 ?>
@@ -145,14 +133,7 @@ $pageTitle = 'Solicitudes – Habbit';
                             </tr>
                             <?php endif; ?>
                             <?php foreach ($tickets as $t):
-                                $prioBadge = match($t['prioridad']) {
-                                    'urgente' => 'bg-red-100 text-red-700',
-                                    'media'   => 'bg-yellow-100 text-yellow-700',
-                                    default   => 'bg-green-100 text-green-700',
-                                };
-                                $prioLabel = match($t['prioridad']) {
-                                    'urgente' => 'Urgente', 'media' => 'Media', default => 'Baja',
-                                };
+                                [$prioBadge, $prioLabel] = habbit_sol_prioridad($t['prioridad']);
                                 // En un caso escalado el Admin gestiona `estado_admin`, así que la
                                 // columna muestra ese, no el de Convivencia (que queda como historial).
                                 $estadoMostrado = !empty($t['escalado_admin']) && !empty($t['estado_admin'])
@@ -173,44 +154,15 @@ $pageTitle = 'Solicitudes – Habbit';
                                 $comsTicket = $comentariosMap[$t['id']] ?? [];
                                 // La línea de tiempo solo lleva la conversación con el solicitante;
                                 // las notas internas se muestran aparte y nunca salen del staff.
-                                $coms = array_map(fn($c) => [
-                                    'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
-                                    'comentario' => $c['comentario'],
-                                    'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
-                                ], array_values(array_filter($comsTicket, fn($c) => (int) $c['interno'] === 0)));
-                                $notas = array_map(fn($c) => [
-                                    'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
-                                    'rol'        => ucfirst($c['autor_rol']),
-                                    'comentario' => $c['comentario'],
-                                    'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
-                                ], array_values(array_filter($comsTicket, fn($c) => (int) $c['interno'] === 1)));
+                                $coms  = habbit_sol_comentarios($comsTicket, 0);
+                                $notas = habbit_sol_comentarios($comsTicket, 1);
                                 // Comprobantes del proceso: el admin ve y gestiona los de todas sus solicitudes
-                                $docs = array_map(fn($d) => [
-                                    'id'     => (int) $d['id'],
-                                    'nombre' => htmlspecialchars($d['nombre_original'], ENT_QUOTES),
-                                    'ext'    => $d['extension'],
-                                    'peso'   => habbit_peso_archivo((int) $d['tamano']),
-                                    'autor'  => htmlspecialchars($d['nombre'] . ' ' . $d['apellido'] . ' · ' . ucfirst($d['rol'])),
-                                    'fecha'  => date('d/m/Y H:i', strtotime($d['creado_en'])),
-                                    'borrar' => true,
-                                ], $documentosMap[$t['id']] ?? []);
-                                $td = [
-                                    'id'          => $t['id'],
-                                    'titulo'      => $t['titulo'],
-                                    'descripcion' => $t['descripcion'],
-                                    'estado'      => $t['estado'],
+                                $docs = habbit_sol_documentos($documentosMap[$t['id']] ?? [], fn($d) => true);
+                                $td = habbit_sol_datos($t) + [
                                     // Ciclo propio del Admin en casos escalados (NULL si no lo es).
                                     'estadoAdmin' => $t['estado_admin'] ?? null,
                                     'escalado'    => (int) ($t['escalado_admin'] ?? 0),
-                                    'prioridad'   => $t['prioridad'],
-                                    'categoria'   => $t['categoria'],
-                                    'evidencia'   => $t['evidencia_url'] ?? '',
-                                    'creador'     => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
-                                    // Apartamento señalado como posible implicado (lo pone el celador; opcional).
-                                    'implicado'     => trim((string)($t['implicado_torre'] ?? '')
-                                                      . (!empty($t['implicado_apto']) ? ' - Apto ' . $t['implicado_apto'] : '')),
                                     'asignado'    => $asignadoA,
-                                    'creado_en'   => $t['creado_en'],
                                     'soloLectura' => $soloLectura,
                                     'destinoRol'  => $t['destino_rol'],
                                     'comentarios' => $coms,

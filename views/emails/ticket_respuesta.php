@@ -24,19 +24,22 @@ $adminH   = htmlspecialchars($admin_nombre ?? 'Administración');
 $fechaH   = emailFmtFecha(substr($fecha_respuesta ?? date('Y-m-d'), 0, 10));
 $url      = rtrim($base_url ?? '', '/') . '/views/titular/mis_tickets.php';
 
-$estadoLabels = [
-    'abierto'                      => ['texto' => 'Abierto',    'cls' => 'b-blue'],
-    'en_proceso'                   => ['texto' => 'En proceso', 'cls' => 'b-media'],
-    'cerrado'                      => ['texto' => 'Resuelto',   'cls' => 'b-baja'],
-    'en_revision_convivencia'       => ['texto' => 'En Revisión de Convivencia',      'cls' => 'b-blue'],
-    'llamado_atencion_pedagogico'   => ['texto' => 'Llamado de Atención Pedagógico',  'cls' => 'b-media'],
-    'citacion_conciliacion'         => ['texto' => 'Citación Conciliación',           'cls' => 'b-media'],
-    'reincidente_requiere_atencion' => ['texto' => 'Reincidente - Requiere Atención', 'cls' => 'b-alta'],
-    'acuerdo_compromisos'           => ['texto' => 'Acuerdo / Compromisos',           'cls' => 'b-baja'],
-    'asignado_administracion'       => ['texto' => 'Asignado a Administración',       'cls' => 'b-blue'],
-    'cierre_preventivo'             => ['texto' => 'Cierre Preventivo',               'cls' => 'b-gray'],
-    'archivado'                     => ['texto' => 'Archivado',                       'cls' => 'b-gray'],
-];
+$estadoLabels = [];
+foreach (habbit_filas(<<<'TXT'
+    abierto | Abierto | b-blue
+    en_proceso | En proceso | b-media
+    cerrado | Resuelto | b-baja
+    en_revision_convivencia | En Revisión de Convivencia | b-blue
+    llamado_atencion_pedagogico | Llamado de Atención Pedagógico | b-media
+    citacion_conciliacion | Citación Conciliación | b-media
+    reincidente_requiere_atencion | Reincidente - Requiere Atención | b-alta
+    acuerdo_compromisos | Acuerdo / Compromisos | b-baja
+    asignado_administracion | Asignado a Administración | b-blue
+    cierre_preventivo | Cierre Preventivo | b-gray
+    archivado | Archivado | b-gray
+    TXT) as [$clave, $texto, $cls]) {
+    $estadoLabels[$clave] = ['texto' => $texto, 'cls' => $cls];
+}
 $estInfo  = $estadoLabels[$estado] ?? ['texto' => ucfirst($estado), 'cls' => 'b-gray'];
 $badgeEst = "<span class=\"badge {$estInfo['cls']}\">{$estInfo['texto']}</span>";
 

@@ -6,18 +6,12 @@ require_once __DIR__ . '/../../models/TicketModel.php';
 Auth::requerir('convivencia');
 
 $tm         = new TicketModel();
-$fechaDesde = filter_input(INPUT_GET, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-01');
-$fechaHasta = filter_input(INPUT_GET, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-d');
+[$fechaDesde, $fechaHasta] = habbit_sol_rango_get();
 
 // Los casos Archivados salen del listado y solo se ven con este filtro
 $verArchivadas = !empty(filter_input(INPUT_GET, 'archivadas', FILTER_SANITIZE_NUMBER_INT));
 
-$filtros = [
-    'estado'       => filter_input(INPUT_GET, 'estado',       FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
-    'prioridad'    => filter_input(INPUT_GET, 'prioridad',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
-    'categoria_id' => filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
-    'torre_id'       => filter_input(INPUT_GET, 'torre_id', FILTER_SANITIZE_NUMBER_INT)       ?? '',
-    'apartamento_id' => filter_input(INPUT_GET, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT) ?? '',
+$filtros = habbit_sol_filtros_get() + [
     'archivados'   => $verArchivadas ? 1 : 0,
 ];
 
@@ -31,20 +25,14 @@ $statsBase = $tm->getParaConvivencia([]);
 
 // Tickets filtrados + filtro de fecha en PHP
 $tickets = $tm->getParaConvivencia($filtros);
-$tickets = array_values(array_filter(
-    $tickets,
-    fn($t) => substr($t['creado_en'], 0, 10) >= $fechaDesde
-           && substr($t['creado_en'], 0, 10) <= $fechaHasta
-));
+$tickets = habbit_sol_por_fecha($tickets, $fechaDesde, $fechaHasta);
 // Solo administrador y convivencia piden las notas internas (segundo parámetro).
 $comentariosMap = $tm->getComentariosPorTickets(array_column($tickets, 'id'), true);
 $documentosMap  = $tm->getDocumentosPorTickets(array_column($tickets, 'id'));
 
 $csrfToken = Auth::generarCsrf();
 
-$mesesEs = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Junio',
-            7=>'Julio',8=>'Agosto',9=>'Septiembre',10=>'Octubre',11=>'Noviembre',12=>'Diciembre'];
-$mesLabel = ($mesesEs[(int)date('n', strtotime($fechaDesde))] ?? '') . ' ' . date('Y', strtotime($fechaDesde));
+$mesLabel = habbit_mes_label($fechaDesde);
 
 $pageTitle = 'Solicitudes – Convivencia';
 ?>
@@ -124,55 +112,19 @@ $pageTitle = 'Solicitudes – Convivencia';
                             </tr>
                             <?php endif; ?>
                             <?php foreach ($tickets as $t):
-                                $prioBadge = match($t['prioridad']) {
-                                    'urgente' => 'bg-red-100 text-red-700',
-                                    'media'   => 'bg-yellow-100 text-yellow-700',
-                                    default   => 'bg-green-100 text-green-700',
-                                };
-                                $prioLabel = match($t['prioridad']) {
-                                    'urgente' => 'Urgente', 'media' => 'Media', default => 'Baja',
-                                };
+                                [$prioBadge, $prioLabel] = habbit_sol_prioridad($t['prioridad']);
                                 $estadoInfo  = habbit_catalogo_estados_ticket()[$t['estado']] ?? ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'label' => ucfirst($t['estado'])];
                                 $estadoBadge = $estadoInfo['bg'] . ' ' . $estadoInfo['text'];
                                 $estadoLabel = $estadoInfo['label'];
                                 $comsTicket = $comentariosMap[$t['id']] ?? [];
                                 // La línea de tiempo solo lleva la conversación con el solicitante;
                                 // las notas internas se muestran aparte y nunca salen del staff.
-                                $coms = array_map(fn($c) => [
-                                    'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
-                                    'comentario' => $c['comentario'],
-                                    'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
-                                ], array_values(array_filter($comsTicket, fn($c) => (int) $c['interno'] === 0)));
-                                $notas = array_map(fn($c) => [
-                                    'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
-                                    'rol'        => ucfirst($c['autor_rol']),
-                                    'comentario' => $c['comentario'],
-                                    'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
-                                ], array_values(array_filter($comsTicket, fn($c) => (int) $c['interno'] === 1)));
+                                $coms  = habbit_sol_comentarios($comsTicket, 0);
+                                $notas = habbit_sol_comentarios($comsTicket, 1);
                                 // Un caso ya escalado queda en solo lectura: ni adjuntar ni eliminar
                                 $puedeAdjuntar = empty($t['escalado_admin']);
-                                $docs = array_map(fn($d) => [
-                                    'id'     => (int) $d['id'],
-                                    'nombre' => htmlspecialchars($d['nombre_original'], ENT_QUOTES),
-                                    'ext'    => $d['extension'],
-                                    'peso'   => habbit_peso_archivo((int) $d['tamano']),
-                                    'autor'  => htmlspecialchars($d['nombre'] . ' ' . $d['apellido'] . ' · ' . ucfirst($d['rol'])),
-                                    'fecha'  => date('d/m/Y H:i', strtotime($d['creado_en'])),
-                                    'borrar' => $puedeAdjuntar && (int) $d['subido_por'] === (int) $_SESSION['usuario_id'],
-                                ], $documentosMap[$t['id']] ?? []);
-                                $td = [
-                                    'id'            => $t['id'],
-                                    'titulo'        => $t['titulo'],
-                                    'descripcion'   => $t['descripcion'],
-                                    'estado'        => $t['estado'],
-                                    'prioridad'     => $t['prioridad'],
-                                    'categoria'     => $t['categoria'],
-                                    'evidencia'     => $t['evidencia_url'] ?? '',
-                                    'creador'       => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
-                                    // Apartamento señalado como posible implicado (lo pone el celador; opcional).
-                                    'implicado'       => trim((string)($t['implicado_torre'] ?? '')
-                                                      . (!empty($t['implicado_apto']) ? ' - Apto ' . $t['implicado_apto'] : '')),
-                                    'creado_en'     => $t['creado_en'],
+                                $docs = habbit_sol_documentos($documentosMap[$t['id']] ?? [], fn($d) => $puedeAdjuntar && (int) $d['subido_por'] === (int) $_SESSION['usuario_id']);
+                                $td = habbit_sol_datos($t) + [
                                     'escaladoAdmin' => !empty($t['escalado_admin']),
                                     'comentarios'   => $coms,
                                     'notas'           => $notas,

@@ -6,16 +6,9 @@ require_once __DIR__ . '/../../models/TicketModel.php';
 Auth::requerir('contador');
 
 $tm         = new TicketModel();
-$fechaDesde = filter_input(INPUT_GET, 'fecha_desde', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-01');
-$fechaHasta = filter_input(INPUT_GET, 'fecha_hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?: date('Y-m-d');
+[$fechaDesde, $fechaHasta] = habbit_sol_rango_get();
 
-$filtros = [
-    'estado'       => filter_input(INPUT_GET, 'estado',       FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
-    'prioridad'    => filter_input(INPUT_GET, 'prioridad',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
-    'categoria_id' => filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
-    'torre_id'       => filter_input(INPUT_GET, 'torre_id', FILTER_SANITIZE_NUMBER_INT)       ?? '',
-    'apartamento_id' => filter_input(INPUT_GET, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT) ?? '',
-];
+$filtros = habbit_sol_filtros_get();
 
 $categorias = $tm->getCategorias();
 // Selectores del filtro por unidad de quien radica la solicitud
@@ -27,19 +20,13 @@ $statsBase = $tm->getParaContador([]);
 
 // Tickets filtrados + filtro de fecha en PHP
 $tickets = $tm->getParaContador($filtros);
-$tickets = array_values(array_filter(
-    $tickets,
-    fn($t) => substr($t['creado_en'], 0, 10) >= $fechaDesde
-           && substr($t['creado_en'], 0, 10) <= $fechaHasta
-));
+$tickets = habbit_sol_por_fecha($tickets, $fechaDesde, $fechaHasta);
 $comentariosMap = $tm->getComentariosPorTickets(array_column($tickets, 'id'));
 $documentosMap  = $tm->getDocumentosPorTickets(array_column($tickets, 'id'));
 
 $csrfToken = Auth::generarCsrf();
 
-$mesesEs = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Junio',
-            7=>'Julio',8=>'Agosto',9=>'Septiembre',10=>'Octubre',11=>'Noviembre',12=>'Diciembre'];
-$mesLabel = ($mesesEs[(int)date('n', strtotime($fechaDesde))] ?? '') . ' ' . date('Y', strtotime($fechaDesde));
+$mesLabel = habbit_mes_label($fechaDesde);
 
 $pageTitle = 'Solicitudes – Contaduría';
 ?>
@@ -113,14 +100,7 @@ $pageTitle = 'Solicitudes – Contaduría';
                             </tr>
                             <?php endif; ?>
                             <?php foreach ($tickets as $t):
-                                $prioBadge = match($t['prioridad']) {
-                                    'urgente' => 'bg-red-100 text-red-700',
-                                    'media'   => 'bg-yellow-100 text-yellow-700',
-                                    default   => 'bg-green-100 text-green-700',
-                                };
-                                $prioLabel = match($t['prioridad']) {
-                                    'urgente' => 'Urgente', 'media' => 'Media', default => 'Baja',
-                                };
+                                [$prioBadge, $prioLabel] = habbit_sol_prioridad($t['prioridad']);
                                 $estadoBadge = match($t['estado']) {
                                     'abierto'    => 'bg-blue-100 text-blue-700',
                                     'en_proceso' => 'bg-yellow-100 text-yellow-700',
@@ -133,34 +113,10 @@ $pageTitle = 'Solicitudes – Contaduría';
                                     'cerrado'    => 'Cerrado',
                                     default      => ucfirst($t['estado']),
                                 };
-                                $coms = array_map(fn($c) => [
-                                    'nombre'     => $c['nombre'] . ' ' . $c['apellido'],
-                                    'comentario' => $c['comentario'],
-                                    'fecha'      => date('d/m/Y H:i', strtotime($c['creado_en'])),
-                                ], $comentariosMap[$t['id']] ?? []);
+                                $coms = habbit_sol_comentarios($comentariosMap[$t['id']] ?? []);
                                 // Documentos dirigidos al propietario; cada quien retira los suyos
-                                $docs = array_map(fn($d) => [
-                                    'id'     => (int) $d['id'],
-                                    'nombre' => htmlspecialchars($d['nombre_original'], ENT_QUOTES),
-                                    'ext'    => $d['extension'],
-                                    'peso'   => habbit_peso_archivo((int) $d['tamano']),
-                                    'autor'  => htmlspecialchars($d['nombre'] . ' ' . $d['apellido'] . ' · ' . ucfirst($d['rol'])),
-                                    'fecha'  => date('d/m/Y H:i', strtotime($d['creado_en'])),
-                                    'borrar' => (int) $d['subido_por'] === (int) $_SESSION['usuario_id'],
-                                ], $documentosMap[$t['id']] ?? []);
-                                $td = [
-                                    'id'          => $t['id'],
-                                    'titulo'      => $t['titulo'],
-                                    'descripcion' => $t['descripcion'],
-                                    'estado'      => $t['estado'],
-                                    'prioridad'   => $t['prioridad'],
-                                    'categoria'   => $t['categoria'],
-                                    'evidencia'   => $t['evidencia_url'] ?? '',
-                                    'creador'     => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
-                                    // Apartamento señalado como posible implicado (lo pone el celador; opcional).
-                                    'implicado'     => trim((string)($t['implicado_torre'] ?? '')
-                                                      . (!empty($t['implicado_apto']) ? ' - Apto ' . $t['implicado_apto'] : '')),
-                                    'creado_en'   => $t['creado_en'],
+                                $docs = habbit_sol_documentos($documentosMap[$t['id']] ?? [], fn($d) => (int) $d['subido_por'] === (int) $_SESSION['usuario_id']);
+                                $td = habbit_sol_datos($t) + [
                                     'comentarios' => $coms,
                                     'documentos'  => $docs,
                                 ];

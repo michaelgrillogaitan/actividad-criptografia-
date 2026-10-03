@@ -128,6 +128,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── _fila_solicitud_inicio.php / _fila_solicitud_fin.php → Fila del listado (la vista
 │   │   │                                pone en medio sus columnas propias)
 │   │   ├── _resumen_morosidad.php     → Tarjeta «Resumen de morosidad» (facturas del admin + panel contador)
+│   │   ├── _estado_cartera.php        → Tarjeta «Estado actual de cartera» (donut + leyenda), mismas dos vistas
 │   │   ├── _reservas_proximas.php     → «Espacios Reservados» de las dos vistas de noticias
 │   │   ├── _documentos_titular.php    → Documentos que el contador dirige al autor (espera $docsTicket)
 │   │   ├── _documentos_llamado.php    → Adjuntos de un llamado de atención (espera $docsLlamado)
@@ -173,7 +174,9 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   └── /data/manual_index.json  → Índice del manual (leído también por PHP)
 │
 ├── composer.json    → dependencias PHP
-├── sonar-project.properties → exclusiones de SonarQube (vendor/chatbot/uploads, y database/** de duplicados)
+├── .sonarcloud.properties   → exclusiones de SonarQube Cloud (análisis automático): vendor/chatbot/uploads,
+│                              y database/** fuera de la detección de duplicados
+├── sonar-project.properties → lo mismo, para análisis con SonarScanner
 └── index.php        → Punto de entrada principal
 ```
 
@@ -190,18 +193,28 @@ Las migraciones nuevas se hacen con **`habbit_migracion()`** en `config/config.p
 la primera migración). Ella revisa y marca el flag de sesión `$_SESSION['_migrated_vN']`, abre la conexión y
 manda cualquier fallo al `error_log` con el prefijo `[Migración vN]`:
 ```php
-habbit_migracion('v28', function (PDO $__pdo): void {
-    $__hay = $__pdo->query("SHOW COLUMNS FROM tabla LIKE 'columna'")->fetch();
-    if (!$__hay) {
-        $__pdo->exec("ALTER TABLE tabla ADD COLUMN columna ...");
+// Lo más común: agregar una columna si no existe (una línea)
+habbit_migracion('v28', fn (PDO $__pdo) => habbit_agregar_columna($__pdo, 'tabla', 'columna', "TINYINT(1) NOT NULL DEFAULT 0"));
+
+// Algo más elaborado
+habbit_migracion('v29', function (PDO $__pdo): void {
+    if (!habbit_tabla_existe($__pdo, 'tabla_nueva')) {
+        $__pdo->exec("CREATE TABLE tabla_nueva (...)");
     }
 });
 ```
+Helpers disponibles (definidos en `config.php` junto a `habbit_migracion()`, porque las migraciones corren
+antes de que se cargue `helpers.php`): `habbit_columna_existe()`, `habbit_tabla_existe()`,
+`habbit_agregar_columna()` y **`habbit_filas()`**, que convierte un bloque de texto `campo | campo | …` (una fila
+por línea, `#` para comentarios) en arreglo. **Las listas largas de datos van en un heredoc con `habbit_filas()`,
+no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que una lista de filas
+`['…', '…', …]` le parece código duplicado (pasó con las 75 categorías de la v11 y con el menú del sidebar).
 > Hasta el 02/10/2026 cada migración era un bloque `if (empty($_SESSION[...])) { try { require_once …
 > getConnection(); … } catch … }` escrito a mano (25 copias: SonarQube marcaba el 40 % de `config.php` como
 > duplicado). Se convirtieron todas con un script que **solo** cambió el envoltorio: los cuerpos, comentarios
 > incluidos, quedaron iguales. Se comprobó corriéndolas sobre la BD real (esquema y datos semilla idénticos) y
-> sobre una BD de prueba a la que se le quitaron columnas y tablas, que volvieron a crearse. Dos detalles:
+> sobre una BD de prueba a la que se le quitaron columnas y tablas, que volvieron a crearse (incluida la
+> resiembra de las 75 categorías de la v11, que salieron idénticas y en el mismo orden). Dos detalles:
 > el flag se marca **aunque la migración falle** (como antes), y cada cuerpo es ahora una función: sus
 > variables `$__…` son locales, así que una migración no puede usar las de otra.
 
@@ -603,6 +616,7 @@ marcaba entre el 6 % y el 16 % de cada una como duplicado). Lo común quedó en 
 | Estilos (fila seleccionada, ventana flotante, impresión) | `assets/css/solicitudes.css` |
 | Selector de mes, CSV, cerrar detalle + Esc, filtro de apartamentos, y las piezas del detalle: cabecera, asunto, datos del solicitante, mensaje con evidencia, documentos e historial | `assets/js/solicitudes.js` (funciones `sol…`) |
 | Formulario de filtros, selector de mes, paginación, contenedor del detalle, fila del listado | partials `views/layouts/_filtros_solicitudes.php`, `_solicitudes_*.php`, `_fila_solicitud_*.php` |
+| Lectura de filtros, filtro por fecha, nombre del mes y datos de cada fila (comentarios, notas, documentos, campos comunes del panel) | `habbit_sol_…()` y `habbit_mes_label()` en `config/helpers.php`; cada vista suma sus campos propios con `habbit_sol_datos($t) + [ … ]` |
 
 - Lo que cambia por vista llega por la constante JS **`SOLICITUDES`** (`prefijo` de ids, nombre del CSV, si el
   CSV lleva «Asignado a», parámetros extra al cambiar de mes) y, en PHP, por las variables `$filtro…` que cada
@@ -1232,6 +1246,8 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
   y con la v3 sobre `conceptos_cobro.tipo` sin `'reserva'`, que la v14 reparaba justo después. Las dos ya tienen guarda.
   Ojo también al **probar vistas desde la terminal**: cada ejecución de PHP CLI es una sesión vacía y corre todas las
   migraciones sobre la BD real
+- **Menú del sidebar**: cada rol es un heredoc con una opción por línea, `ícono | etiqueta | ruta dentro de
+  views/`, que `habbit_filas()` convierte en arreglo. Para agregar una opción, agregar una línea
 - El celador **reutiliza** `administrador/parqueaderos.php` y `administrador/llamados.php` en modo reducido.
   En parqueaderos, `ParqueaderoController` ya exigía `administrador` en **todas** las escrituras, así que al
   celador solo se le ocultan los controles que de todas formas fallaban: «Nueva zona», su modal, «Crear la
@@ -1265,12 +1281,22 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - **Probar correos sin enviarlos**: levantar un Brevo falso con `php -S 127.0.0.1:8099` que guarde el cuerpo, y
   en el script de prueba `define('BREVO_API_URL', …)` + `putenv('BREVO_API_KEY=fake')` **antes** de incluir
   `config.php`. En local `BREVO_API_KEY` está vacía y el envío iría por el SMTP de Gmail a correos reales
-- **Código duplicado (SonarQube)**: los dos `.sql` de instalación son el mismo script a propósito, así que
-  `sonar-project.properties` los saca de la detección de duplicados (`sonar.cpd.exclusions=database/**`). Para
+- **Código duplicado (SonarQube)**: el repo se analiza con **SonarQube Cloud, análisis automático**, que lee
+  **`.sonarcloud.properties`** e ignora `sonar-project.properties` (ese solo sirve con SonarScanner; se
+  mantienen los dos iguales). Ahí se sacan de la detección de duplicados los `.sql` de `database/`, que son
+  el mismo script a propósito. Si aun así aparecen, configurar *Analysis Scope → Duplications* en la UI.
+  **Ojo con reindentar código**: Sonar mide el duplicado del «código nuevo», y una línea solo reindentada
+  cuenta como nueva — por eso el primer refactor de las migraciones subió el indicador.
+  Para medir como Sonar en local (normaliza los textos), el script del 02/10/2026 tokenizaba con
+  `token_get_all()`, cambiaba literales por un marcador y buscaba secuencias de ≥100 tokens en ≥10 líneas. Para
   medir duplicados en local sin SonarQube: `npx jscpd@4 --format php --ignore "**/vendor/**,**/chatbot/**" .`
   (no normaliza los textos como Sonar, así que da cifras menores, pero sirve para comparar antes/después).
-  Helpers que existen para no volver a duplicar: `habbit_proteger_directorio()` (`.htaccess` de carpetas de
-  uploads), `habbit_contenido_noticia()` y `habbit_badge_tipo_encuesta()` en `config/helpers.php`
+  Helpers que existen para no volver a duplicar, en `config/helpers.php`: `habbit_proteger_directorio()`,
+  `habbit_contenido_noticia()`, `habbit_badge_tipo_encuesta()`, `habbit_mes_label()` y los `habbit_sol_…()` de
+  las vistas de solicitudes (filtros y rango de la URL, filtro por fecha, badge de prioridad, comentarios,
+  documentos y datos comunes del panel). `UsuarioModel::guardarCampos()` arma los UPDATE de perfil y de usuario.
+  El bloque de `define('SMTP_…', getenv(…) ?: …)` de `config.php` se ve «duplicado» para Sonar pero se dejó
+  así a propósito: cada línea es un ajuste distinto y tocarlo implica tocar las credenciales de producción
 - **No probar formularios de configuración con POST vacíos** contra la BD real: aunque no cambien nada, registran
   la acción en `logs_auditoria` (pasó con `actualizar_config_financiera`, registro #115 del 02/10/2026)
 - `actualizarMora()` sí puede ir en una vista nueva (es recalculo en BD). **`habbit_notif_mora($fm)` no**:
@@ -1488,8 +1514,8 @@ falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
 - **Duplicados que quedan** (jscpd, 02/10/2026): las tres pantallas de `views/auth/` (login, recuperar,
   verificar_2fa) comparten encabezado y estilos; `contador/dashboard.php` repite internamente la config de
   sus dos gráficas y comparte bloques con `contador/reporte.php`; `apartamentos.php`/`parqueaderos.php`/
-  `dashboard.php` del admin comparten modales. Hay también una carpeta **`database/database/`** (copia de
-  `database/` que apareció el 02/10/2026, no versionada) que conviene borrar si no se usa
+  `dashboard.php` del admin comparten modales. (La carpeta `database/database/`, copia idéntica de `database/`
+  que entró en el commit «version 66», se borró el 02/10/2026; se recupera con `git checkout`.)
 - Pasarela de pagos en línea
 - **Pasar Brevo a un plan pago antes del lanzamiento real.** En modo prueba el gratuito (300 correos al día)
   basta; la facturación masiva de un conjunto real necesita ~1000 en un solo día
