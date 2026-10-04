@@ -437,6 +437,20 @@ $pageTitle = 'Parqueaderos – Habbit';
                         class="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-500 transition">Guardar</button>
             </div>
         </form>
+
+        <!-- Eliminar la zona con todos sus puestos: solo si ninguno está asignado (lo decide
+             ParqueaderoModel::eliminarZona() en el servidor). -->
+        <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php" class="mt-5 pt-4 border-t border-slate-100"
+              onsubmit="return confirm('¿Eliminar esta zona y TODOS sus puestos? Esta acción no se puede deshacer.')">
+            <input type="hidden" name="action"  value="eliminar_zona">
+            <input type="hidden" name="zona_id" id="elimZonaId">
+            <?= Auth::campoCsrf() ?>
+            <button type="submit" id="elimZonaBtn"
+                    class="w-full py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-medium hover:bg-red-50 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                <i class="fa-solid fa-trash mr-1.5"></i>Eliminar zona y sus puestos
+            </button>
+            <p id="elimZonaMotivo" class="text-xs text-slate-400 mt-2"></p>
+        </form>
     </div>
 </div>
 
@@ -763,6 +777,12 @@ function abrirEditarZona(id, nombre, tipo, total, ocupados) {
     inp.min   = ocupados;
     document.getElementById('editZonaInfoAsignados').textContent =
         `Actual: ${total} puestos · ${ocupados} asignados · ${total - ocupados} libres`;
+    // Eliminar: solo con todos los puestos libres. El servidor lo revalida.
+    document.getElementById('elimZonaId').value = id;
+    document.getElementById('elimZonaBtn').disabled = ocupados > 0;
+    document.getElementById('elimZonaMotivo').textContent = ocupados > 0
+        ? `No se puede eliminar: tiene ${ocupados} puesto(s) asignado(s). Libéralos primero.`
+        : 'Ningún puesto está asignado: se puede eliminar.';
     toggleModal('modalEditarZona');
 }
 

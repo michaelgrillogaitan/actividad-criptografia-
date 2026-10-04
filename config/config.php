@@ -836,4 +836,20 @@ habbit_migracion('v28', function (PDO $__pdo): void {
 // envía después de responderle al admin; lo que quede en 0 lo recoge cron/diario.php.
 habbit_migracion('v29', fn (PDO $__pdo) => habbit_agregar_columna($__pdo, 'facturas', 'notif_factura_enviada', "TINYINT(1) NULL DEFAULT NULL"));
 
+// ─── Migración v30: reparar solicitudes con el estado vacío ──────────────────
+// La v13 redefinía tickets.estado en cada sesión sin los valores de la v16, y con el
+// sql_mode no estricto eso dejaba en '' las solicitudes del Administrador que estaban en
+// en_revision / en_tramite / tramitado (ya tiene guarda, pero el daño pudo quedar en una
+// instalación que corrió la versión vieja). Se devuelven a un estado válido: las cerradas
+// a 'tramitado' (incluye los permisos de vehículo, que es el único que les pone
+// VehiculoController::resolver()); las abiertas a 'en_revision', porque ya no se puede
+// saber si iban en trámite y así al menos vuelven a la bandeja del admin.
+habbit_migracion('v30', function (PDO $__pdo): void {
+    $__pdo->exec(
+        "UPDATE tickets
+         SET estado = IF(cerrado_en IS NOT NULL, 'tramitado', 'en_revision')
+         WHERE estado = '' AND destino_rol = 'administrador'"
+    );
+});
+
 require_once __DIR__ . '/helpers.php';

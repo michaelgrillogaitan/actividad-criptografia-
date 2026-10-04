@@ -139,11 +139,112 @@ class ApartamentoModel extends BaseModel {
         $this->query("INSERT INTO apartamentos (torre_id, numero, area_m2) VALUES (?, ?, ?)",
             [$torreId, $numero, $area]);
     }
+
+    public function getApartamento(int $id): array|false {
+        return $this->query(
+            "SELECT a.id, a.numero, a.torre_id, t.nombre AS torre
+             FROM apartamentos a JOIN torres t ON t.id = a.torre_id WHERE a.id = ?",
+            [$id]
+        )->fetch();
+    }
+
+    /**
+     * Motivos por los que un apartamento NO se puede eliminar (arreglo vacío = sí se puede).
+     * Solo se borra una unidad que no tiene a nadie ni nada a su nombre: con titular vigente,
+     * facturas, solicitudes que la señalan o residentes activos hay historia que no se puede
+     * perder (y las llaves foráneas tampoco lo permitirían).
+     */
+    public function bloqueosApartamento(int $id): array {
+        $cuenta = fn(string $sql) => (int) $this->query($sql, [$id])->fetchColumn();
+        $motivos = [];
+        if ($cuenta("SELECT COUNT(*) FROM historial_propiedad hp JOIN usuarios u ON u.id = hp.usuario_id
+                     WHERE hp.apartamento_id = ? AND hp.fecha_fin IS NULL") > 0) {
+            $motivos[] = 'tiene un titular asignado';
+        }
+        if (($n = $cuenta("SELECT COUNT(*) FROM facturas WHERE apartamento_id = ?")) > 0) {
+            $motivos[] = "tiene {$n} factura(s)";
+        }
+        if (($n = $cuenta("SELECT COUNT(*) FROM tickets WHERE apartamento_id = ?")) > 0) {
+            $motivos[] = "{$n} solicitud(es) lo señalan como posible implicado";
+        }
+        if (($n = $cuenta("SELECT COUNT(*) FROM residentes_hogar WHERE apartamento_id = ? AND activo = 1")) > 0) {
+            $motivos[] = "tiene {$n} residente(s) del hogar";
+        }
+        return $motivos;
+    }
+
+    // Borra el apartamento y lo que quedaba colgando de él (historial ya cerrado y
+    // residentes inactivos). Llamar solo si bloqueosApartamento() devolvió vacío.
+    private function borrarApartamento(int $id): void {
+        $this->query("DELETE FROM residentes_hogar WHERE apartamento_id = ?", [$id]);
+        $this->query("DELETE FROM historial_propiedad WHERE apartamento_id = ?", [$id]);
+        $this->query("DELETE FROM apartamentos WHERE id = ?", [$id]);
+    }
+
+    /** Elimina un apartamento. Devuelve el mensaje de error, o null si se eliminó. */
+    public function eliminarApartamento(int $id): ?string {
+        $apto = $this->getApartamento($id);
+        if (!$apto) return 'El apartamento no existe.';
+        $motivos = $this->bloqueosApartamento($id);
+        if ($motivos) {
+            return "No se puede eliminar {$apto['torre']} – Apto {$apto['numero']}: " . implode(', ', $motivos) . '.';
+        }
+        $this->db->beginTransaction();
+        try {
+            $this->borrarApartamento($id);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            error_log('[Eliminar apartamento] ' . $e->getMessage());
+            return 'No se pudo eliminar el apartamento.';
+        }
+        return null;
+    }
+
+    /**
+     * Elimina una torre con todos sus apartamentos, solo si TODOS se pueden eliminar: basta
+     * uno con titular, facturas, solicitudes o residentes para que no se toque nada.
+     * Devuelve ['error' => string|null, 'apartamentos' => cuántos se borraron].
+     */
+    public function eliminarTorre(int $id): array {
+        $torre = $this->query("SELECT id, nombre FROM torres WHERE id = ?", [$id])->fetch();
+        if (!$torre) return ['error' => 'La torre no existe.', 'apartamentos' => 0];
+
+        $aptos = $this->query("SELECT id, numero FROM apartamentos WHERE torre_id = ? ORDER BY CAST(numero AS UNSIGNED), numero", [$id])->fetchAll();
+        $ocupados = [];
+        foreach ($aptos as $a) {
+            $motivos = $this->bloqueosApartamento((int) $a['id']);
+            if ($motivos) $ocupados[] = "Apto {$a['numero']} ({$motivos[0]})";
+        }
+        if ($ocupados) {
+            $lista = implode('; ', array_slice($ocupados, 0, 5)) . (count($ocupados) > 5 ? '; y ' . (count($ocupados) - 5) . ' más' : '');
+            return ['error' => "No se puede eliminar {$torre['nombre']}: " . count($ocupados) . " apartamento(s) tienen información asociada — {$lista}.", 'apartamentos' => 0];
+        }
+
+        $this->db->beginTransaction();
+        try {
+            foreach ($aptos as $a) { $this->borrarApartamento((int) $a['id']); }
+            // Una encuesta dirigida solo a esta torre se quedaría sin destinatarios: se cierra.
+            // (encuestas.torre_id es ON DELETE SET NULL.)
+            if ($this->tablaExiste('encuestas')) {
+                $this->query("UPDATE encuestas SET estado = 'cerrada' WHERE torre_id = ? AND estado <> 'cerrada'", [$id]);
+            }
+            $this->query("DELETE FROM torres WHERE id = ?", [$id]);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            error_log('[Eliminar torre] ' . $e->getMessage());
+            return ['error' => 'No se pudo eliminar la torre.', 'apartamentos' => 0];
+        }
+        return ['error' => null, 'apartamentos' => count($aptos), 'nombre' => $torre['nombre']];
+    }
 }
 
 $am = new ApartamentoModel();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$esCelador) {
+    // Los formularios ya enviaban el token, pero nadie lo verificaba.
+    Auth::verificarCsrf();
     $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
     if ($action === 'editar_torre') {
         $am->editarTorre(
@@ -164,6 +265,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$esCelador) {
             filter_input(INPUT_POST, 'numero', FILTER_SANITIZE_SPECIAL_CHARS),
             (float) filter_input(INPUT_POST, 'area', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION)
         );
+    } elseif ($action === 'eliminar_apto' || $action === 'eliminar_torre') {
+        // Eliminar es definitivo: el modelo se niega si la unidad tiene titular, facturas,
+        // solicitudes o residentes, y cada eliminación queda en la auditoría.
+        require_once __DIR__ . '/../../models/AuditoriaModel.php';
+        $auditoria = new AuditoriaModel();
+        if ($action === 'eliminar_apto') {
+            $aptoId = (int) filter_input(INPUT_POST, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT);
+            $apto   = $am->getApartamento($aptoId);
+            $error  = $am->eliminarApartamento($aptoId);
+            if ($error) {
+                $_SESSION['error'] = $error;
+            } else {
+                $auditoria->registrar((int) $_SESSION['usuario_id'], 'eliminar_apartamento', 'apartamentos', $aptoId, null, null,
+                    ['torre' => $apto['torre'], 'numero' => $apto['numero']]);
+                $_SESSION['success'] = "Se eliminó {$apto['torre']} – Apto {$apto['numero']}.";
+            }
+        } else {
+            $torreId = (int) filter_input(INPUT_POST, 'torre_id', FILTER_SANITIZE_NUMBER_INT);
+            $res     = $am->eliminarTorre($torreId);
+            if ($res['error']) {
+                $_SESSION['error'] = $res['error'];
+            } else {
+                $auditoria->registrar((int) $_SESSION['usuario_id'], 'eliminar_torre', 'torres', $torreId, null, null,
+                    ['torre' => $res['nombre'], 'apartamentos' => $res['apartamentos']]);
+                $_SESSION['success'] = "Se eliminó {$res['nombre']} con sus {$res['apartamentos']} apartamento(s).";
+            }
+        }
     }
     header('Location: apartamentos.php');
     exit;
@@ -218,6 +346,8 @@ $pageTitle = 'Apartamentos – Habbit';
         </button>
         <?php endif; ?>
     </div>
+
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <?php if ($esCelador): ?>
     <!-- Buscador celador -->
@@ -438,6 +568,22 @@ $pageTitle = 'Apartamentos – Habbit';
                 <div id="det-facturas-bloque"></div>
             </div>
 
+            <?php if (!$esCelador): ?>
+            <!-- Eliminar apartamento (solo administrador). El servidor es quien decide si se
+                 puede; aquí solo se adelanta el motivo para no mandar un intento inútil. -->
+            <form method="POST" class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3"
+                  onsubmit="return confirm('¿Eliminar este apartamento? Esta acción no se puede deshacer.')">
+                <input type="hidden" name="action" value="eliminar_apto">
+                <input type="hidden" name="apartamento_id" id="det-eliminar-id">
+                <?= Auth::campoCsrf() ?>
+                <p id="det-eliminar-motivo" class="text-xs text-slate-400 flex-1 min-w-[12rem]"></p>
+                <button type="submit" id="det-eliminar-btn"
+                        class="px-4 py-2 rounded-xl border border-red-200 text-red-600 text-sm font-medium hover:bg-red-50 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                    <i class="fa-solid fa-trash mr-1.5"></i>Eliminar apartamento
+                </button>
+            </form>
+            <?php endif; ?>
+
         </div>
     </div>
 </div>
@@ -481,6 +627,20 @@ $pageTitle = 'Apartamentos – Habbit';
                 </button>
             </div>
         </form>
+
+        <!-- Eliminar la torre con todos sus apartamentos: solo si ninguno tiene titular,
+             facturas, solicitudes ni residentes (lo decide eliminarTorre() en el servidor). -->
+        <form method="POST" class="mt-5 pt-4 border-t border-slate-100"
+              onsubmit="return confirm('¿Eliminar esta torre y TODOS sus apartamentos? Esta acción no se puede deshacer.')">
+            <input type="hidden" name="action"   value="eliminar_torre">
+            <input type="hidden" name="torre_id" id="elimTorreId">
+            <?= Auth::campoCsrf() ?>
+            <button type="submit"
+                    class="w-full py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-medium hover:bg-red-50 transition">
+                <i class="fa-solid fa-trash mr-1.5"></i>Eliminar torre y sus apartamentos
+            </button>
+            <p class="text-xs text-slate-400 mt-2">Solo se elimina si ningún apartamento tiene titular, facturas, solicitudes ni residentes.</p>
+        </form>
     </div>
 </div>
 
@@ -507,6 +667,20 @@ function abrirDetalle(id) {
     // Cabecera
     setTxt('det-titulo',    d.torre + ' – Apto ' + d.numero);
     setTxt('det-subtitulo', d.area ? d.area + ' m²' : '');
+
+    // Eliminar: solo una unidad vacía. El servidor lo revalida (bloqueosApartamento()).
+    const elimBtn = document.getElementById('det-eliminar-btn');
+    if (elimBtn) {
+        const motivo = d.titular ? 'tiene un titular asignado'
+                     : d.residentes.length ? 'tiene residentes del hogar registrados'
+                     : d.facturas.length ? 'tiene facturas'
+                     : '';
+        setVal('det-eliminar-id', id);
+        elimBtn.disabled = motivo !== '';
+        setTxt('det-eliminar-motivo', motivo
+            ? 'No se puede eliminar: ' + motivo + '.'
+            : 'Unidad vacía: se puede eliminar.');
+    }
 
     // ── Titular ──────────────────────────────────────────────────────
     const titBloque = document.getElementById('det-titular-bloque');
@@ -626,6 +800,7 @@ function abrirEditarTorre(id, nombre, pisos) {
     const el = document.getElementById('editTorreId');
     if (!el) return;
     el.value = id;
+    setVal('elimTorreId',        id);
     setVal('editTorreNombre',    nombre);
     setVal('editTorrePisos',     pisos);
     setVal('editTorreAptosPiso', 0);

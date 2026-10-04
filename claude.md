@@ -67,7 +67,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v29
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v30
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -219,7 +219,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 > el flag se marca **aunque la migración falle** (como antes), y cada cuerpo es ahora una función: sus
 > variables `$__…` son locales, así que una migración no puede usar las de otra.
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -254,6 +254,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `tickets` | `estado_admin ENUM('en_revision','en_tramite','tramitado') NULL` — ciclo propio del Admin sobre un caso escalado; `NULL` = nunca se designó al Admin | v21 |
 | *(tabla nueva)* `vehiculos_usuario` | Un vehículo por fila (`usuario_id`, `tipo`, `placa`). La migración traslada las placas que ya había en `usuarios.placa_vehiculo` | v20 |
 | `reservas` | `notif_vencimiento_enviada TINYINT(1) NULL` — tres estados en una columna: `NULL` = no la canceló el vencimiento · `0` = la canceló y falta avisar · `1` = ya se avisó | v19 |
+| `tickets` | *(solo datos)* repara las solicitudes del Administrador que quedaron con `estado = ''`: cerradas → `tramitado`, abiertas → `en_revision` | v30 |
 | `facturas` | `notif_factura_enviada TINYINT(1) NULL` — correo de factura nueva: `NULL` = no aplica · `0` = pendiente · `1` = enviado. Ver «Envíos después de responder» | v29 |
 | `parametros` | `valor_texto` pasa a `TEXT` + filas `conjunto_nit`, `conjunto_direccion`, `conjunto_telefono`, `conjunto_email`, `conjunto_info_legal` (datos de la factura, ver «Factura al pagar») | v28 |
 | `parametros` | `valor_texto VARCHAR(255) NULL` + fila `nombre_conjunto` — `valor` es DECIMAL y no sirve para texto, así que los parámetros de texto usan esta columna (para esas filas `valor` queda en 0 y se ignora) | v18 |
@@ -1105,9 +1106,10 @@ Accesible para roles `contador` y `administrador`.
 ### Conteo de apartamentos en los KPIs de cartera
 
 `FacturaModel::getEstadisticasCartera()` (alimenta «Apartamentos al día», el donut y los porcentajes de
-`administrador/facturas.php` y `contador/dashboard.php`) cuenta los apartamentos con **`JOIN torres`**. En la BD
-local hay **100 apartamentos huérfanos** (torres 1–5, que ya no existen) que inflaban el total a 103 cuando el
-real es 3. Cualquier conteo nuevo de apartamentos debe hacer ese mismo JOIN. Ver Pendientes.
+`administrador/facturas.php` y `contador/dashboard.php`) cuenta los apartamentos con **`JOIN torres`**. Ese JOIN
+se puso cuando la BD local tenía 100 apartamentos huérfanos (torres 1–5 borradas por fuera de la app) que inflaban
+el total; se limpiaron el 03/10/2026 y hoy la app ya no deja crear huérfanos (ver «Eliminar torres y
+apartamentos»), pero el JOIN se conserva como defensa.
 
 ### Formatos de exportación
 | Formato | Contenido |
@@ -1231,6 +1233,37 @@ El nombre del conjunto **lo edita el administrador** y se guarda en la BD: fila 
 
 ---
 
+## Eliminar torres y apartamentos (03/10/2026)
+
+El administrador puede eliminar desde `views/administrador/apartamentos.php` (la lógica vive en la clase local
+`ApartamentoModel` de esa vista, como el resto de torres y apartamentos):
+
+- **Un apartamento**: botón «Eliminar apartamento» al pie de su ventana de detalle (`action=eliminar_apto`).
+- **Una torre con todos sus apartamentos**: botón en el modal «Editar torre» (`action=eliminar_torre`).
+
+**Solo se elimina una unidad vacía.** `bloqueosApartamento()` devuelve los motivos que lo impiden: titular vigente,
+facturas (cualquiera, también pagadas o archivadas), solicitudes que la señalan como «posible implicado» o
+residentes del hogar activos. Con uno solo, no se borra nada y el admin ve el motivo. La torre exige que **todos**
+sus apartamentos pasen esa prueba; si uno falla no se toca ninguno. Para vaciar una unidad ocupada hay que retirar
+primero al titular en Usuarios; una unidad con facturas no se puede eliminar nunca, a propósito.
+
+- Al borrar se van también el historial de propiedad ya cerrado y los residentes inactivos de esa unidad, en una
+  transacción. Las encuestas dirigidas solo a la torre eliminada se **cierran** (`encuestas.torre_id` es
+  `ON DELETE SET NULL` y quedarían sin destinatarios).
+- Cada eliminación queda en `logs_auditoria` (`eliminar_apartamento` / `eliminar_torre`, con torre, número y
+  cuántos apartamentos se fueron).
+- El celador abre la misma vista pero no ve los botones, y el bloque POST entero se salta para él.
+- En la ventana de detalle el JS adelanta el motivo y deshabilita el botón, pero **quien decide es el servidor**:
+  `aptoData` solo trae las facturas recientes sin archivar.
+- De paso se añadió `Auth::verificarCsrf()` al POST de esa vista: crear y editar torre enviaban el token pero
+  nadie lo verificaba.
+
+> Las torres 1–5 de la BD local se habían borrado directamente en la base, dejando 100 apartamentos y 100 filas
+> de `historial_propiedad` apuntando a torres y usuarios inexistentes. Se borraron el 03/10/2026 (sin facturas,
+> solicitudes ni residentes). **Nunca borrar torres, apartamentos o usuarios directamente en phpMyAdmin**: usar la app.
+
+---
+
 ## Parqueaderos: asignación, sorteo total y reporte
 
 Dos botones en el encabezado de `views/administrador/parqueaderos.php` (solo administrador).
@@ -1259,6 +1292,19 @@ elige **torre** y **apartamento**, y el `<select>` de titulares se reduce a esa 
 > elige otro puesto**: no hay estado que arrastrar entre puestos. Es también la razón de que
 > `filtrarTitularesSpot()` se llame justo después de escribir el `innerHTML` — el `<select>` de titulares
 > nace vacío y lo llena esa primera llamada.
+
+### Eliminar una zona (03/10/2026)
+
+Botón «Eliminar zona y sus puestos» en el modal «Editar zona» → `action=eliminar_zona` →
+`ParqueaderoController::eliminarZona()` (solo administrador, con CSRF) → `ParqueaderoModel::eliminarZona()`.
+
+- **Solo si ningún puesto está asignado hoy.** Con uno solo asignado no se toca nada y el admin ve cuántos
+  tiene que liberar primero. El modal ya deshabilita el botón con ese motivo, pero decide el servidor.
+- **Con historial se desactiva; sin historial se borra.** Si algún puesto tuvo asignaciones en el pasado, la
+  zona y sus puestos pasan a `activo = 0` (lo que ya filtran todos los listados) y las asignaciones viejas se
+  conservan: `asignaciones_parqueadero` tiene llave foránea a `parqueaderos` y no dejaría borrarlos. Si nunca
+  hubo asignaciones, se borran las filas.
+- Queda en `logs_auditoria` como `eliminar_zona_parqueadero` (zona, puestos y si se conservó historial).
 
 ### Sorteo total
 
@@ -1333,7 +1379,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v29**)
+- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v30**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
   (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión
@@ -1641,6 +1687,13 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
   de acceso comparten `_cabecera.php` + `auth.css`, las dos gráficas del contador una sola función, y salieron a
   partials las tarjetas de cartera, la tabla «por concepto» y el bloque de residentes del hogar (`common.js`).
   Comprobado con capturas antes/después idénticas
+- **Datos limpios y borrado de torres y apartamentos (03/10/2026, v30)**: se borraron los 100 apartamentos huérfanos
+  de la BD local; la v30 repara sola, en cualquier instalación, las solicitudes que la v13 dejó con el estado vacío
+  (en local ya no había: los tickets #9 y #16 ya no existen); y el admin puede eliminar torres y apartamentos
+  vacíos desde la app. Ver «Eliminar torres y apartamentos». Los nombres tipo «Garc’a» **no son un fallo**: venían
+  así en el Excel importado
+- **Eliminar zonas de parqueo (03/10/2026)**: el admin elimina una zona con sus puestos desde «Editar zona», solo si
+  ningún puesto está asignado. Ver «Eliminar una zona»
 - **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
   (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
   pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos
@@ -1649,15 +1702,6 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
   apartamentos huérfanos; filtros de solicitudes y pantalla de encuestas usables en celular
 
 ### Pendientes
-- **Reparar los tickets #9 y #16** (permisos de vehículo) que dejó vacíos la v13: su valor era `tramitado`, que es
-  el único que pone `VehiculoController::resolver()`. SQL: `UPDATE tickets SET estado = 'tramitado' WHERE id IN (9, 16) AND estado = '';`
-- **Revisar producción (webdeluxe)**: el defecto de la v13 corría igual allí. Comprobar su `sql_mode` y si hay tickets
-  con `estado = ''` (`SELECT id, destino_rol, cerrado_en FROM tickets WHERE estado = '';`) antes de repararlos
-- **Limpiar los 100 apartamentos huérfanos** de la BD local (torres 1–5, ya inexistentes). Tienen 100 filas en
-  `historial_propiedad` que los vinculan a titulares (aparentemente inactivos), así que antes de borrar hay que
-  revisar esas filas. Mientras tanto, todo conteo de apartamentos debe hacer `JOIN torres`
-- **Nombres con codificación rota**: el usuario 102 tiene el apellido guardado como `Garc’a` (un `’`, `E2 80 99`,
-  donde iba la `í`). Probablemente viene de una importación desde Excel. Revisar si hay más y de dónde entran
 - **Duplicados que quedan** (03/10/2026): los buscadores de `apartamentos.php` y `parqueaderos.php` comparten el
   esqueleto (abrir/cerrar la lista de resultados) pero cada uno arma resultados distintos; `abrirDetalle()` de
   apartamentos y `abrirDetalleApto()` del inicio del admin pintan casi el mismo panel con ids distintos; y

@@ -42,6 +42,27 @@ class ParqueaderoController {
         exit;
     }
 
+    // Eliminar una zona con sus puestos (solo administrador). El modelo se niega si hay
+    // puestos asignados; cada eliminación queda en la auditoría.
+    public function eliminarZona(): void {
+        Auth::requerir('administrador');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { $this->mostrar(); return; }
+        Auth::verificarCsrf();
+
+        $id  = (int) filter_input(INPUT_POST, 'zona_id', FILTER_SANITIZE_NUMBER_INT);
+        $res = $this->pm->eliminarZona($id);
+        if ($res['error']) {
+            $_SESSION['error'] = $res['error'];
+        } else {
+            require_once __DIR__ . '/../models/AuditoriaModel.php';
+            (new AuditoriaModel())->registrar((int) $_SESSION['usuario_id'], 'eliminar_zona_parqueadero', 'zonas_parqueadero', $id, null, null,
+                ['zona' => $res['nombre'], 'puestos' => $res['puestos'], 'historial_conservado' => $res['conservada']]);
+            $_SESSION['success'] = "Se eliminó la zona «{$res['nombre']}» con sus {$res['puestos']} puesto(s).";
+        }
+        header('Location: ' . BASE_URL . 'views/administrador/parqueaderos.php');
+        exit;
+    }
+
     public function crearZona(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { $this->mostrar(); return; }

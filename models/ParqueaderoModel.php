@@ -90,6 +90,54 @@ class ParqueaderoModel extends BaseModel {
         }
     }
 
+    /**
+     * Elimina una zona de parqueo con todos sus puestos. Solo si ningún puesto está asignado
+     * hoy: hay que liberarlos antes, para no quitarle el parqueadero a un titular sin que el
+     * admin lo vea. Devuelve ['error' => string|null, 'nombre', 'puestos', 'conservada'].
+     *
+     * Si algún puesto tuvo asignaciones en el pasado, la zona no se borra de la tabla: se
+     * desactiva (activo = 0) junto con sus puestos, que es lo que ya filtran todos los
+     * listados. Así se conserva el historial de asignaciones (asignaciones_parqueadero tiene
+     * llave foránea a parqueaderos y no dejaría borrarlos). Sin historial, se borra de verdad.
+     */
+    public function eliminarZona(int $id): array {
+        $zona = $this->query("SELECT id, nombre FROM zonas_parqueadero WHERE id = ? AND activo = 1", [$id])->fetch();
+        if (!$zona) return ['error' => 'La zona no existe.'];
+
+        $puestos = (int) $this->query("SELECT COUNT(*) FROM parqueaderos WHERE zona_id = ? AND activo = 1", [$id])->fetchColumn();
+        $asignados = (int) $this->query(
+            "SELECT COUNT(*) FROM asignaciones_parqueadero ap
+             JOIN parqueaderos p ON p.id = ap.parqueadero_id
+             WHERE p.zona_id = ? AND ap.fecha_fin IS NULL",
+            [$id]
+        )->fetchColumn();
+        if ($asignados > 0) {
+            return ['error' => "No se puede eliminar la zona «{$zona['nombre']}»: tiene {$asignados} puesto(s) asignado(s). Libéralos primero."];
+        }
+        $historial = (int) $this->query(
+            "SELECT COUNT(*) FROM asignaciones_parqueadero ap
+             JOIN parqueaderos p ON p.id = ap.parqueadero_id WHERE p.zona_id = ?",
+            [$id]
+        )->fetchColumn();
+
+        $this->db->beginTransaction();
+        try {
+            if ($historial > 0) {
+                $this->query("UPDATE parqueaderos SET activo = 0 WHERE zona_id = ?", [$id]);
+                $this->query("UPDATE zonas_parqueadero SET activo = 0 WHERE id = ?", [$id]);
+            } else {
+                $this->query("DELETE FROM parqueaderos WHERE zona_id = ?", [$id]);
+                $this->query("DELETE FROM zonas_parqueadero WHERE id = ?", [$id]);
+            }
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            error_log('[Eliminar zona] ' . $e->getMessage());
+            return ['error' => 'No se pudo eliminar la zona.'];
+        }
+        return ['error' => null, 'nombre' => $zona['nombre'], 'puestos' => $puestos, 'conservada' => $historial > 0];
+    }
+
     public function crearZona(string $nombre, string $tipo, int $cantidad = 0): int {
         $this->query("INSERT INTO zonas_parqueadero (nombre, tipo) VALUES (?, ?)", [trim($nombre), $tipo]);
         $zonaId = (int) $this->db->lastInsertId();
