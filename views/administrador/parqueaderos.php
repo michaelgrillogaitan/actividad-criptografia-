@@ -59,6 +59,8 @@ $pageTitle = 'Parqueaderos – Habbit';
                 <i class="fa-solid fa-file-lines"></i> Reporte
             </a>
 
+            <?php // Sorteo total: solo si los dos sorteos por tipo (más abajo) están habilitados.
+            if ($pm->sorteoTotalHabilitado($stats)): ?>
             <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php"
                   onsubmit="return confirm('¿Ejecutar el SORTEO TOTAL de carros y motos? Se liberarán TODAS las asignaciones actuales de ambos tipos y se sortearán desde cero. Se publicará una única noticia con el resultado.')">
                 <input type="hidden" name="action" value="sortear_total">
@@ -68,6 +70,13 @@ $pageTitle = 'Parqueaderos – Habbit';
                     <i class="fa-solid fa-dice"></i> Sorteo total
                 </button>
             </form>
+            <?php else: ?>
+            <button type="button" disabled
+                    title="Disponible solo cuando los dos sorteos (carros y motos) están habilitados"
+                    class="bg-slate-100 text-slate-400 px-4 py-2.5 rounded-xl text-sm font-medium cursor-not-allowed flex items-center gap-2">
+                <i class="fa-solid fa-lock text-xs"></i> Sorteo total
+            </button>
+            <?php endif; ?>
 
             <button onclick="toggleModal('modalNuevaZona')"
                     class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
@@ -260,7 +269,9 @@ $pageTitle = 'Parqueaderos – Habbit';
             <button disabled
                     class="w-full py-2 rounded-xl bg-slate-100 text-slate-400 text-sm font-medium cursor-not-allowed flex items-center justify-center gap-2">
                 <i class="fa-solid fa-lock text-xs"></i>
-                Hay suficientes parqueaderos
+                <?= $s['total'] > 0
+                    ? 'Hay suficientes parqueaderos'
+                    : 'Crea primero una zona de ' . strtolower($cfg['label']) ?>
             </button>
             <?php else: ?>
             <form method="POST" action="<?= BASE_URL ?>routes/parqueaderos.php"
@@ -297,10 +308,12 @@ $pageTitle = 'Parqueaderos – Habbit';
             $ocupados = count(array_filter($z['parqueaderos'], fn($p) => !empty($p['asignacion_id'])));
             $esCarro  = $z['tipo'] === 'carro';
         ?>
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 hover:shadow-md hover:border-primary/40 transition group cursor-pointer"
-             role="button" tabindex="0"
-             onclick="abrirZona(<?= $z['id'] ?>)"
-             onkeydown="if(event.key==='Enter'||event.key===' ')abrirZona(<?= $z['id'] ?>)">
+        <div class="relative bg-white rounded-2xl shadow-sm border border-slate-100 p-5 hover:shadow-md hover:border-primary/40 transition group">
+            <!-- La tarjeta entera abre la zona: un botón nativo transparente la cubre (el de
+                 editar va por encima con z-10, porque un botón no puede ir dentro de otro). -->
+            <button type="button" onclick="abrirZona(<?= $z['id'] ?>)"
+                    class="absolute inset-0 w-full h-full rounded-2xl cursor-pointer"
+                    aria-label="Abrir zona <?= htmlspecialchars($z['nombre']) ?>"></button>
             <div class="flex items-center gap-3 mb-3">
                 <div class="w-10 h-10 rounded-xl <?= $esCarro ? 'bg-blue-50' : 'bg-indigo-50' ?> flex items-center justify-center">
                     <i class="fa-solid <?= $esCarro ? 'fa-car text-blue-500' : 'fa-motorcycle text-indigo-500' ?>"></i>
@@ -311,8 +324,8 @@ $pageTitle = 'Parqueaderos – Habbit';
                 </div>
                 <div class="flex items-center gap-1.5 flex-shrink-0">
                     <?php if (!$esCelador): ?>
-                    <button onclick="event.stopPropagation(); abrirEditarZona(<?= $z['id'] ?>, '<?= htmlspecialchars(addslashes($z['nombre'])) ?>', '<?= $z['tipo'] ?>', <?= count($z['parqueaderos']) ?>, <?= $ocupados ?>)"
-                            class="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition" title="Editar zona">
+                    <button type="button" onclick="abrirEditarZona(<?= $z['id'] ?>, '<?= htmlspecialchars(addslashes($z['nombre'])) ?>', '<?= $z['tipo'] ?>', <?= count($z['parqueaderos']) ?>, <?= $ocupados ?>)"
+                            class="relative z-10 p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition" title="Editar zona">
                         <i class="fa-solid fa-pen-to-square text-sm"></i>
                     </button>
                     <?php endif; ?>
@@ -787,7 +800,7 @@ function abrirEditarZona(id, nombre, tipo, total, ocupados) {
 }
 
 function prevZona(input) {
-    const n   = parseInt(input.value) || 0;
+    const n   = Number.parseInt(input.value, 10) || 0;
     const box = document.getElementById('prevZonaBox');
     if (n <= 0) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');

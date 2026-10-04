@@ -11,11 +11,10 @@ if (!function_exists('habbit_vista_fila_solicitud_inicio')) {
     function habbit_vista_fila_solicitud_inicio(array $t, array $td, string $prioBadge, string $prioLabel, string $estadoBadge, string $estadoLabel): void
     {
 ?>
+                            <?php // El clic en la fila lo atiende assets/js/solicitudes.js; con teclado se
+                                  // abre con el botón «Abrir» de la última celda, que es nativo. ?>
                             <tr class="hover:bg-slate-50/80 transition cursor-pointer ticket-row"
-                                data-ticket="<?= htmlspecialchars(json_encode($td), ENT_QUOTES) ?>"
-                                tabindex="0"
-                                onclick="abrirDetalle(JSON.parse(this.dataset.ticket), this)"
-                                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirDetalle(JSON.parse(this.dataset.ticket),this)}">
+                                data-ticket="<?= htmlspecialchars(json_encode($td), ENT_QUOTES) ?>">
                                 <td class="px-4 py-3 font-semibold text-primary text-sm">#<?= $t['id'] ?></td>
                                 <td class="px-4 py-3">
                                     <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">

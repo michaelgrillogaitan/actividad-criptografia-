@@ -485,22 +485,20 @@ $pageTitle = 'Apartamentos – Habbit';
                     ? 'bg-primary/10 border-primary/30 hover:bg-primary/20'
                     : 'bg-slate-50 border-slate-200 hover:bg-slate-100';
             ?>
-            <div class="<?= $bg ?> border rounded-xl p-3 text-center cursor-pointer transition group"
-                 role="button" tabindex="0"
-                 onclick="abrirDetalle(<?= $a['id'] ?>)"
-                 onkeydown="if(event.key==='Enter'||event.key===' ')abrirDetalle(<?= $a['id'] ?>)">
-                <p class="font-bold text-dark text-sm leading-tight"><?= htmlspecialchars($a['numero']) ?></p>
+            <button type="button" onclick="abrirDetalle(<?= $a['id'] ?>)"
+                    class="<?= $bg ?> border rounded-xl p-3 text-center cursor-pointer transition group w-full block">
+                <span class="block font-bold text-dark text-sm leading-tight"><?= htmlspecialchars($a['numero']) ?></span>
                 <?php if ($tieneResidente): ?>
-                <p class="text-primary text-[10px] truncate mt-0.5" title="<?= htmlspecialchars($a['nombre'] . ' ' . $a['apellido']) ?>">
+                <span class="block text-primary text-[10px] truncate mt-0.5" title="<?= htmlspecialchars($a['nombre'] . ' ' . $a['apellido']) ?>">
                     <?= htmlspecialchars($a['nombre']) ?>
-                </p>
+                </span>
                 <?php else: ?>
-                <p class="text-slate-400 text-[10px] mt-0.5">Vacío</p>
+                <span class="block text-slate-400 text-[10px] mt-0.5">Vacío</span>
                 <?php endif; ?>
                 <?php if ($tieneParqueo): ?>
                 <i class="fa-solid fa-square-parking text-primary text-[9px] mt-0.5 block"></i>
                 <?php endif; ?>
-            </div>
+            </button>
             <?php endforeach; ?>
             <?php if (empty($torre['apartamentos'])): ?>
             <div class="col-span-full text-center py-6 text-slate-400 text-sm">
@@ -768,8 +766,8 @@ function abrirEditarTorre(id, nombre, pisos) {
 }
 
 function actualizarPreviewEditarTorre() {
-    const pisos   = parseInt(document.getElementById('editTorrePisos')?.value ?? '0') || 0;
-    const porPiso = parseInt(document.getElementById('editTorreAptosPiso')?.value ?? '0') || 0;
+    const pisos   = Number.parseInt(document.getElementById('editTorrePisos')?.value ?? '0') || 0;
+    const porPiso = Number.parseInt(document.getElementById('editTorreAptosPiso')?.value ?? '0') || 0;
     const preview = document.getElementById('torre-edit-preview');
     if (porPiso === 0 || pisos === 0) { if (preview) preview.innerHTML = ''; return; }
     const total = pisos * porPiso;
@@ -786,8 +784,8 @@ function actualizarPreviewEditarTorre() {
 
 
 function actualizarPreviewTorre() {
-    const pisos   = parseInt(document.getElementById('torre-pisos')?.value ?? '0') || 0;
-    const porPiso = parseInt(document.getElementById('torre-aptos-piso')?.value ?? '0') || 0;
+    const pisos   = Number.parseInt(document.getElementById('torre-pisos')?.value ?? '0') || 0;
+    const porPiso = Number.parseInt(document.getElementById('torre-aptos-piso')?.value ?? '0') || 0;
     const preview = document.getElementById('torre-preview');
     if (porPiso === 0 || pisos === 0) { if (preview) preview.innerHTML = ''; return; }
     const total = pisos * porPiso;

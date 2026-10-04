@@ -200,6 +200,17 @@ class ParqueaderoModel extends BaseModel {
         );
     }
 
+    /**
+     * El sorteo total (carros y motos a la vez) solo se permite cuando los DOS sorteos por
+     * tipo están habilitados, es decir, cuando en ambos hay puestos creados y más titulares
+     * con vehículo que puestos. Si en uno alcanzan los puestos, sortearlo solo le quitaría el
+     * suyo a quien ya lo tiene; si en uno no hay zonas, no hay nada que sortear. Lo usan la vista (botón) y sortearTotal() (por si el POST llega directo).
+     */
+    public function sorteoTotalHabilitado(?array $stats = null): bool {
+        $stats ??= $this->getEstadisticas();
+        return !empty($stats['carro']['necesita_sorteo']) && !empty($stats['moto']['necesita_sorteo']);
+    }
+
     public function getEstadisticas(): array {
         $vacio = ['total' => 0, 'ocupados' => 0, 'libres' => 0, 'titulares_vehiculo' => 0, 'necesita_sorteo' => false];
         if (!$this->tablaExiste('zonas_parqueadero')) {
@@ -240,7 +251,9 @@ class ParqueaderoModel extends BaseModel {
                 'ocupados'           => $ocupados,
                 'libres'             => $total - $ocupados,
                 'titulares_vehiculo' => $titularesVehiculo,
-                'necesita_sorteo'    => $titularesVehiculo > $total,
+                // Hace falta sorteo cuando hay más titulares con ese vehículo que puestos... y hay
+                // puestos que sortear: sin ninguna zona creada de ese tipo no hay nada que repartir.
+                'necesita_sorteo'    => $total > 0 && $titularesVehiculo > $total,
             ];
         }
         return $stats;

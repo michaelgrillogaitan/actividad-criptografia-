@@ -60,7 +60,7 @@ habbit_vista_cabecera_auth($pageTitle);
                     </label>
                     <div class="relative">
                         <i class="fa-solid fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                        <input type="email" id="recuperar-email" name="email" required autofocus
+                        <input type="email" id="recuperar-email" name="email" required
                                class="input-field"
                                placeholder="tu@correo.com"
                                value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">

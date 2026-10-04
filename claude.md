@@ -679,9 +679,11 @@ marcaba entre el 6 % y el 16 % de cada una como duplicado). Lo común quedó en 
 - Cada vista conserva su `abrirDetalle()`, porque el panel cambia mucho por rol (estados, medidas, notas
   internas, escalar, permisos de vehículo), pero arma las secciones comunes llamando a las funciones `sol…`.
 - Se comprobó con Chrome headless que el HTML del detalle, el CSV, las opciones de apartamentos y el
-  formulario de filtros salen **idénticos** a antes en las tres vistas. Único cambio visible: la fila del
-  admin ahora hace `preventDefault()` al abrir con la barra espaciadora (antes además desplazaba la página),
-  como ya hacían las otras dos.
+  formulario de filtros salen **idénticos** a antes en las tres vistas.
+- **La fila ya no lleva `onclick` ni `tabindex`** (03/10/2026): el clic en cualquier parte de la fila lo atiende un
+  listener de `solicitudes.js` (ignora los clics en botones, enlaces y campos), que también cierra la ventana al
+  pulsar el fondo. Con teclado se abre con el botón «Abrir» de la última celda. Por eso `solicitudes.js` se carga
+  ahora con `?v=<filemtime>`: un navegador con la copia vieja se quedaría sin el clic de la fila.
 
 ### El detalle abre como ventana flotante
 
@@ -1316,6 +1318,14 @@ Botón «Eliminar zona y sus puestos» en el modal «Editar zona» → `action=e
 moto** y publica **una sola noticia y una sola circular** con los dos resultados. Ejecutar los dos sorteos
 por separado generaría dos avisos a todos los titulares; ese era el punto del botón.
 
+- **Solo se habilita cuando los dos sorteos por tipo están habilitados** (03/10/2026). Cada sorteo por tipo se
+  habilita cuando **hay puestos creados de ese tipo** y más titulares con ese vehículo que puestos
+  (`necesita_sorteo` de `getEstadisticas()`: `$total > 0 && $titularesVehiculo > $total`). Sin zonas no hay nada
+  que sortear y el botón dice «Crea primero una zona de carros/motos»; si alcanzan los puestos dice «Hay
+  suficientes parqueaderos», porque sortear solo le quitaría el suyo a quien ya lo tiene. `sortear()` revalida
+  la misma condición en el servidor. La regla vive en
+  `ParqueaderoModel::sorteoTotalHabilitado()`: la vista pinta el botón gris con candado cuando no se cumple, y
+  `sortearTotal()` la revalida y rechaza un POST directo sin tocar asignaciones ni publicar nada.
 - `publicarNoticiaSorteo()` cambió de firma: ahora recibe una **lista** de resultados
   (`publicarNoticiaSorteo([$res])` desde `sortear()`), arma un bloque por tipo con asignaciones y publica
   una única noticia. Un tipo sin asignados no aparece en el texto.
@@ -1450,6 +1460,17 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - **Probar correos sin enviarlos**: levantar un Brevo falso con `php -S 127.0.0.1:8099` que guarde el cuerpo, y
   en el script de prueba `define('BREVO_API_URL', …)` + `putenv('BREVO_API_KEY=fake')` **antes** de incluir
   `config.php`. En local `BREVO_API_KEY` está vacía y el envío iría por el SMTP de Gmail a correos reales
+- **Reglas de SonarQube que ya se limpiaron (03/10/2026) y hay que respetar en código nuevo**:
+  - **`Number.parseFloat()` / `Number.parseInt(x, 10)` / `Number.isNaN()`**, no las globales. Ojo con las fechas:
+    `Number.isNaN(fecha)` es siempre `false` (no convierte); se escribe `Number.isNaN(fecha.getTime())`.
+  - **Sin `autofocus`** en los formularios (se quitó de `recuperar.php` y `verificar_2fa.php`).
+  - **Nada de `onclick` en `<div>`, `<tr>`, `<td>` ni `role="button"`**: lo que se pulsa es un `<button type="button">`
+    (o un `<a>`). Dentro de un botón solo va contenido de frase: `<span class="block">`, no `<p>` ni `<div>`. Si
+    la tarjeta lleva otro botón dentro (zonas de parqueo: el lápiz), se cubre con un botón transparente
+    `absolute inset-0` y el botón interior va con `relative z-10`. Los clics «de comodidad» que no tienen
+    elemento nativo —toda la fila de una solicitud, el fondo de una ventana flotante— se atienden con
+    `addEventListener` en el JS, no con atributos; el acceso por teclado lo da el botón nativo que ya existe
+    (el «Abrir» de la fila, la X y Esc de la ventana).
 - **Código duplicado (SonarQube)**: el repo se analiza con **SonarQube Cloud, análisis automático**, que lee
   **`.sonarcloud.properties`** e ignora `sonar-project.properties` (ese solo sirve con SonarScanner; se
   mantienen los dos iguales). Ahí se sacan de la detección de duplicados los `.sql` de `database/`, que son
@@ -1706,6 +1727,13 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
 - **Últimos detalles (03/10/2026)**: «Deuda promedio en mora» ya solo cuenta la deuda vencida; y los buscadores
   de apartamentos y parqueaderos, más la tabla de facturas recientes de los dos paneles de detalle, salen de
   funciones compartidas en `common.js`
+- **Sorteos condicionados (03/10/2026)**: un sorteo por tipo se bloquea si no hay zonas de ese tipo creadas (o si
+  alcanzan los puestos), y el sorteo total solo se habilita si los de carros y motos están habilitados los dos.
+  Ver «Sorteo total»
+- **Limpieza de SonarQube (03/10/2026)**: `Number.parseFloat`/`parseInt`/`isNaN`, sin `autofocus`, y los nueve
+  elementos que se pulsaban sin ser nativos (tarjetas de apartamento, mapa del inicio, tarjeta de zona, zona de
+  evidencia del celador, selector de mes, fila de solicitudes y fondos de ventanas) pasaron a `<button>` o a
+  listeners de JS. Ver «Reglas de SonarQube»
 - **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
   (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
   pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos

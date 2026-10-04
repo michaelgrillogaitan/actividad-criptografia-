@@ -106,7 +106,7 @@ habbit_vista_cabecera_auth($pageTitle, false);
                         <input type="text" name="codigo" id="codigoInput"
                                class="digit-input" maxlength="6" pattern="[0-9]{6}"
                                inputmode="numeric" autocomplete="one-time-code"
-                               placeholder="000000" autofocus required>
+                               placeholder="000000" required>
                     </div>
 
                     <!-- Temporizador -->

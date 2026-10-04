@@ -79,6 +79,17 @@ function descargarCSV() {
 let activeRow = null;
 
 // Cierra la ventana flotante del detalle y devuelve el scroll al listado.
+// Clics del listado y de la ventana flotante. Van aquí y no como onclick en el <tr> o en el
+// fondo: no son elementos interactivos nativos. Quien use teclado abre la solicitud con el
+// botón «Abrir» de la fila y cierra con Esc o con la X.
+document.addEventListener('click', e => {
+    if (e.target.id === 'detailOverlay') { cerrarDetalle(); return; }   // clic fuera del recuadro
+    const fila = e.target.closest?.('tr.ticket-row');
+    // Un clic en un botón, enlace o campo dentro de la fila hace lo suyo, no abre el detalle.
+    if (!fila || e.target.closest('button, a, input, select, textarea, label')) return;
+    abrirDetalle(JSON.parse(fila.dataset.ticket), fila);
+});
+
 function cerrarDetalle() {
     document.getElementById('detailOverlay')?.classList.add('hidden');
     document.body.style.overflow = '';
@@ -95,7 +106,7 @@ const SOL_PRIO_LABEL = { urgente:'Urgente', media:'Media', baja:'Baja' };
 
 function solFmtFecha(dt) {
     const d = new Date(dt.replace(' ','T'));
-    if (isNaN(d)) return dt;
+    if (Number.isNaN(d.getTime())) return dt;
     const h = d.getHours(), am = h < 12 ? 'a.m.' : 'p.m.';
     const hh = h % 12 || 12, mm = String(d.getMinutes()).padStart(2,'0');
     return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ${hh}:${mm} ${am}`;

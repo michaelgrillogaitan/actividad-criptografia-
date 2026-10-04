@@ -241,7 +241,7 @@ function calcularTotal() {
     const caja    = document.getElementById('resumenCosto');
     if (!sel || !caja) return;
 
-    const precio = parseFloat(sel.selectedOptions[0]?.dataset.precio || 0);
+    const precio = Number.parseFloat(sel.selectedOptions[0]?.dataset.precio || 0);
     if (!precio || !inicio || !fin || fin <= inicio) {
         caja.classList.add('hidden');
         return;

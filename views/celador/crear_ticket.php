@@ -119,17 +119,14 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
             <label for="evidencia" class="block text-sm font-medium text-slate-700 mb-1.5">
                 Evidencia <span class="text-slate-400 font-normal">(foto o PDF, máx. 5 MB)</span>
             </label>
-            <div id="dropZone"
-                 class="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center cursor-pointer hover:border-primary/50 transition"
-                 role="button"
-                 tabindex="0"
-                 aria-label="Adjuntar evidencia: toca para seleccionar foto o archivo"
-                 onclick="document.getElementById('evidencia').click()"
-                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('evidencia').click()}">
+            <button type="button" id="dropZone"
+                    class="block w-full border-2 border-dashed border-slate-200 rounded-xl p-6 text-center cursor-pointer hover:border-primary/50 transition"
+                    aria-label="Adjuntar evidencia: toca para seleccionar foto o archivo"
+                    onclick="document.getElementById('evidencia').click()">
                 <i class="fa-solid fa-camera text-slate-300 text-3xl mb-2"></i>
-                <p class="text-slate-400 text-sm">Toca para tomar foto o adjuntar archivo</p>
-                <p id="fileName" class="text-primary text-sm font-medium mt-1 hidden"></p>
-            </div>
+                <span class="block text-slate-400 text-sm">Toca para tomar foto o adjuntar archivo</span>
+                <span id="fileName" class="block text-primary text-sm font-medium mt-1 hidden"></span>
+            </button>
             <input type="file" id="evidencia" name="evidencia"
                    accept="image/*,.pdf" capture="environment" class="hidden"
                    onchange="mostrarNombre(this)">

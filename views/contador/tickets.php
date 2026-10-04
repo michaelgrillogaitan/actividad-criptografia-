@@ -137,7 +137,7 @@ $pageTitle = 'Solicitudes – Contaduría';
 
 </main>
 
-<script src="<?= BASE_URL ?>assets/js/solicitudes.js"></script>
+<script src="<?= BASE_URL ?>assets/js/solicitudes.js?v=<?= @filemtime(ROOT_DIR . '/assets/js/solicitudes.js') ?>"></script>
 <script>
 const BASE_URL  = '<?= addslashes(BASE_URL) ?>';
 const CSRF_NAME = '_csrf';

@@ -15,7 +15,7 @@ if (!function_exists('habbit_vista_fila_solicitud_fin')) {
                                         <?= (int)date('H', strtotime($t['creado_en'])) < 12 ? 'a.m.' : 'p.m.' ?>
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-center" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()">
+                                <td class="px-4 py-3 text-center">
                                     <button type="button"
                                             onclick="abrirDetalle(JSON.parse(this.closest('tr').dataset.ticket), this.closest('tr'))"
                                             class="bg-slate-100 hover:bg-primary hover:text-white text-slate-600 text-xs font-semibold px-3 py-1.5 rounded-lg transition">

@@ -605,8 +605,7 @@ $pageTitle = 'Mi Perfil – Habbit';
     <?php if (!$puedeEditarVeh && !$permisoPendiente): ?>
     <!-- Modal flotante: solicitud de permiso de cambio de vehículo -->
     <div id="modalPermisoVeh"
-         class="hidden fixed inset-0 z-50 bg-slate-900/50 items-start justify-center p-4 sm:p-6 overflow-y-auto"
-         onclick="if (event.target === this) cerrarModalPermisoVeh()">
+         class="hidden fixed inset-0 z-50 bg-slate-900/50 items-start justify-center p-4 sm:p-6 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg my-auto p-6">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="font-bold text-dark text-lg">Permiso de cambio de vehículo</h3>
@@ -747,7 +746,7 @@ function repintarPlacas() {
     const bloques = tipo === 'ambos' ? ['carro', 'moto'] : [tipo];
     bloques.forEach(function (t) {
         const sel   = document.getElementById(t === 'carro' ? 'cantCarro' : 'cantMoto');
-        const total = Math.min(parseInt(sel?.value || '1', 10) || 1, MAX_VEH);
+        const total = Math.min(Number.parseInt(sel?.value || '1', 10) || 1, MAX_VEH);
         const etiq  = t === 'carro' ? 'Carro' : 'Moto';
 
         for (let i = 0; i < total; i++) {
@@ -775,6 +774,10 @@ function cerrarModalPermisoVeh() {
     document.body.style.overflow = '';
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModalPermisoVeh(); });
+// Clic en el fondo, fuera del recuadro (aquí y no como onclick en el <div>, que no es interactivo).
+document.getElementById('modalPermisoVeh')?.addEventListener('click', e => {
+    if (e.target === e.currentTarget) cerrarModalPermisoVeh();
+});
 
 // Las dos fotos son obligatorias; el required del input ya lo exige, pero además se
 // bloquea el botón al enviar para que un doble clic no genere dos solicitudes.

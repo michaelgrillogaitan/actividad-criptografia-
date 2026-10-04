@@ -138,6 +138,13 @@ class ParqueaderoController {
             header('Location: ' . BASE_URL . 'views/administrador/parqueaderos.php');
             exit;
         }
+        // Mismo criterio con que la vista habilita el botón, por si el POST llega directo.
+        if (empty($this->pm->getEstadisticas()[$tipo]['necesita_sorteo'])) {
+            $_SESSION['error'] = 'El sorteo de ' . ($tipo === 'carro' ? 'carros' : 'motos')
+                               . ' no está disponible: no hay zonas de ese tipo creadas o hay suficientes parqueaderos.';
+            header('Location: ' . BASE_URL . 'views/administrador/parqueaderos.php');
+            exit;
+        }
         $res = $this->pm->ejecutarSorteo($tipo, $_SESSION['usuario_id']);
         $_SESSION['sorteo_resultado'] = $res;
         $n = count($res['asignados']);
@@ -160,6 +167,14 @@ class ParqueaderoController {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
+
+        // La vista ya deshabilita el botón; esto cubre un POST directo o una pantalla vieja.
+        if (!$this->pm->sorteoTotalHabilitado()) {
+            $_SESSION['error'] = 'El sorteo total solo está disponible cuando hacen falta los dos sorteos (carros y motos). '
+                               . 'Hoy en al menos uno de los dos no hay zonas creadas o hay suficientes parqueaderos.';
+            header('Location: ' . BASE_URL . 'views/administrador/parqueaderos.php');
+            exit;
+        }
 
         $resultados = [];
         $asignados  = [];

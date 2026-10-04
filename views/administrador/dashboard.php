@@ -421,15 +421,13 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
                             default        => 'bg-slate-200',
                         };
                     ?>
-                    <div class="h-9 rounded-lg <?= $color ?> flex items-center justify-center cursor-pointer transition-transform hover:scale-110 hover:brightness-110"
-                         role="button" tabindex="0"
-                         onclick="abrirDetalleApto(<?= $apto['apartamento_id'] ?>)"
-                         onkeydown="if(event.key==='Enter'||event.key===' ')abrirDetalleApto(<?= $apto['apartamento_id'] ?>)"
-                         title="Apto <?= htmlspecialchars($apto['numero']) ?>">
+                    <button type="button" onclick="abrirDetalleApto(<?= $apto['apartamento_id'] ?>)"
+                            class="h-9 w-full rounded-lg <?= $color ?> flex items-center justify-center cursor-pointer transition-transform hover:scale-110 hover:brightness-110"
+                            title="Apto <?= htmlspecialchars($apto['numero']) ?>">
                         <span class="text-[10px] font-bold text-white drop-shadow-sm leading-none">
                             <?= htmlspecialchars($apto['numero']) ?>
                         </span>
-                    </div>
+                    </button>
                     <?php endforeach; ?>
                 </div>
             </div>

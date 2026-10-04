@@ -928,7 +928,7 @@ function abrirEditarFactura(f) {
     setVal('editPeriodo',     f.periodo.substring(0, 7));
     setVal('editFechaLimite', f.fecha_limite);
     setVal('editEstado',      f.estado);
-    setTxt('editCargoGestionDisplay', '$' + parseFloat(f.cargo_gestion).toLocaleString('es-CO'));
+    setTxt('editCargoGestionDisplay', '$' + Number.parseFloat(f.cargo_gestion).toLocaleString('es-CO'));
     setTxt('editFacturaResidente',    f.nombre + ' ' + f.apellido + ' · ' + f.torre + ' – Apto ' + f.apartamento);
     toggleModal('modalEditarFactura');
 }

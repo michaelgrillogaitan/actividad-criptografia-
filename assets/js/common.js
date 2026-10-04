@@ -65,7 +65,7 @@ function htmlFacturasRecientes(facturas) {
     const filas = facturas.map(f => {
         const badge   = colores[f.estado] ?? 'bg-slate-100 text-slate-600';
         const periodo = new Date(f.periodo + 'T12:00:00').toLocaleDateString('es-CO', { month: 'short', year: 'numeric' });
-        const mora    = parseFloat(f.mora_acumulada || 0);
+        const mora    = Number.parseFloat(f.mora_acumulada || 0);
         return `
             <tr class="border-b border-slate-50 last:border-0">
                 <td class="py-2.5 pr-3 pl-4 text-xs text-slate-600 max-w-[140px] truncate">${escHtml(f.concepto)}</td>
