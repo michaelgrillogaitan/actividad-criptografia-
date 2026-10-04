@@ -31,7 +31,7 @@ $gestion    = (float) ($cargo_gestion ?? 0);
 $url        = rtrim($base_url ?? '', '/') . '/views/titular/estado_cuenta.php';
 $horasLim   = (int) ($horas_limite ?? 24);
 $limiteFmt  = !empty($limite_pago)
-            ? date('d/m/Y  \l\s H:i', strtotime($limite_pago))
+            ? date('d/m/Y \a \l\a\s H:i', strtotime($limite_pago))
             : '';
 
 $horasTxt = rtrim(rtrim(number_format($horasNum, 1, ',', '.'), '0'), ',');

@@ -229,6 +229,27 @@ function habbit_mes_label(string $fecha): string
     return ($meses[(int) date('n', strtotime($fecha))] ?? '') . ' ' . date('Y', strtotime($fecha));
 }
 
+/**
+ * date() con los meses en español: «F» sale como «octubre» y «M» como «Oct». PHP los da en
+ * inglés («October», «Aug», «Dec») y no hay locale es_CO garantizado en el hosting.
+ * $fecha es lo que acepte strtotime(); sin ella, ahora.
+ */
+function habbit_fecha_es(string $formato, string $fecha = 'now'): string
+{
+    static $meses = [
+        'January' => 'enero', 'February' => 'febrero', 'March' => 'marzo', 'April' => 'abril',
+        'June' => 'junio', 'July' => 'julio', 'August' => 'agosto', 'September' => 'septiembre',
+        'October' => 'octubre', 'November' => 'noviembre', 'December' => 'diciembre', 'May' => 'mayo',
+        'Jan' => 'Ene', 'Apr' => 'Abr', 'Aug' => 'Ago', 'Dec' => 'Dic',
+    ];
+    $ts = strtotime($fecha);
+    if ($ts === false) return '';
+    // «May» es a la vez nombre completo y abreviatura: solo se traduce si el formato pide «F».
+    $mapa = $meses;
+    if (!str_contains($formato, 'F')) unset($mapa['May']);
+    return strtr(date($formato, $ts), $mapa);
+}
+
 /** Badge de prioridad de una solicitud: [clases, etiqueta]. */
 function habbit_sol_prioridad(string $prioridad): array
 {

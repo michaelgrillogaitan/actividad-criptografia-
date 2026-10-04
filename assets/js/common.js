@@ -25,6 +25,36 @@ function escHtml(str) {
 // Alias corto usado en algunos módulos
 const esc = escHtml;
 
+// Bloque «Residentes del hogar» del detalle de un apartamento (administrador/apartamentos.php
+// y administrador/dashboard.php). Devuelve el HTML: la lista, o el aviso si no hay ninguno.
+function htmlResidentesHogar(residentes, hayTitular) {
+    if (residentes.length === 0) {
+        return hayTitular
+            ? `<div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-start gap-3">
+                   <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5"></i>
+                   <div>
+                       <p class="text-sm font-semibold text-amber-700">Sin residentes registrados</p>
+                       <p class="text-xs text-amber-600 mt-0.5">El titular aún no ha registrado ningún habitante del hogar.</p>
+                   </div>
+               </div>`
+            : `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado.</p>`;
+    }
+    const filas = residentes.map(r => `
+        <div class="flex items-center gap-3 py-2.5 border-b border-slate-50 last:border-0">
+            <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold flex-shrink-0">
+                ${(r.nombre[0] + r.apellido[0]).toUpperCase()}
+            </div>
+            <div class="min-w-0 flex-1">
+                <p class="text-sm font-medium text-dark">${escHtml(r.nombre + ' ' + r.apellido)}</p>
+                <p class="text-xs text-slate-400">
+                    <i class="fa-solid fa-id-card mr-1"></i>${escHtml(r.documento_identidad)}
+                    ${r.telefono ? `<span class="ml-2"><i class="fa-solid fa-phone mr-1"></i>${escHtml(r.telefono)}</span>` : ''}
+                </p>
+            </div>
+        </div>`).join('');
+    return `<div class="bg-slate-50 rounded-xl px-4 divide-y divide-slate-100">${filas}</div>`;
+}
+
 function fmt(n) {
     return '$' + Number.parseFloat(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
 }

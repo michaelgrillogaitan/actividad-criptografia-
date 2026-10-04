@@ -21,59 +21,12 @@ $emailOculto   = substr($usuario2fa, 0, 2) . str_repeat('*', max(strlen($usuario
 $segsRestantes = max(0, (int)($_SESSION['_2fa_expira'] ?? 0) - time());
 
 $pageTitle = 'Verificación de acceso – Habbit';
+
+include_once __DIR__ . '/_cabecera.php';
+habbit_vista_cabecera_auth($pageTitle, false);
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($pageTitle) ?></title>
-    <link rel="icon" type="image/png" href="<?= BASE_URL ?>assets/logos/FAVICON.png?v=3">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        primary: '#38b6ff',
-                        success: '#3bc155',
-                        danger:  '#ef4444',
-                        warning: '#f59e0b',
-                        dark:    '#1e293b',
-                    }
-                }
-            }
-        }
-    </script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
-          integrity="sha512-Avb2QiuDEEvB4bZJYdft2mNjVShBftLdPG8FJ0V7irTLQ8Uo0qcPxh4Plq7G5tGm0rU+1SPhVotteLpBERwTkw=="
-          crossorigin="anonymous" referrerpolicy="no-referrer">
     <style>
-        body { font-family: 'Segoe UI', system-ui, sans-serif; }
-        .login-bg { background: linear-gradient(135deg, #e8f4fd 0%, #f0f8ff 40%, #e8f6f0 100%); }
-        .card-login {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(56,182,255,0.15), 0 4px 20px rgba(0,0,0,0.08);
-        }
-        .btn-primary {
-            background: linear-gradient(135deg, #38b6ff 0%, #1ea0f0 100%);
-            color: white;
-            width: 100%;
-            padding: 13px;
-            border-radius: 12px;
-            font-weight: 600;
-            font-size: 15px;
-            border: none;
-            cursor: pointer;
-            transition: opacity 0.2s, transform 0.1s;
-            box-shadow: 0 4px 15px rgba(56,182,255,0.4);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-        .btn-primary:hover { opacity: 0.92; transform: translateY(-1px); }
+        /* Lo común está en assets/css/auth.css */
         .digit-input {
             width: 100%;
             padding: 16px 12px;

@@ -214,7 +214,7 @@ $pageTitle = 'Mi Dashboard – Habbit';
                         <div class="w-2.5 h-2.5 rounded-full semaforo-<?= $f['semaforo'] ?>"></div>
                         <div>
                             <p class="text-sm font-medium text-dark"><?= htmlspecialchars($f['concepto']) ?></p>
-                            <p class="text-xs text-slate-400"><?= date('M Y', strtotime($f['periodo'])) ?></p>
+                            <p class="text-xs text-slate-400"><?= habbit_fecha_es('M Y', $f['periodo']) ?></p>
                         </div>
                     </div>
                     <p class="text-sm font-bold text-dark">$<?= number_format($f['total'], 0, ',', '.') ?></p>

@@ -72,7 +72,7 @@ $pageTitle = 'Panel Financiero – Habbit';
     <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
             <h1 class="text-2xl font-bold text-dark">Panel Financiero</h1>
-            <p class="text-slate-500 text-sm mt-0.5">Resumen de cartera al <?= date('d \d\e F \d\e Y') ?></p>
+            <p class="text-slate-500 text-sm mt-0.5">Resumen de cartera al <?= habbit_fecha_es('d \d\e F \d\e Y') ?></p>
         </div>
         <div class="flex gap-2 flex-wrap">
             <a href="reporte.php"
@@ -89,42 +89,7 @@ $pageTitle = 'Panel Financiero – Habbit';
     <!-- ═══ KPI CARDS (5) ═══ -->
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
 
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-            <div class="flex items-start justify-between mb-3">
-                <p class="text-sm text-slate-500 font-medium">Apartamentos al día</p>
-                <div class="w-9 h-9 bg-green-50 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-circle-check text-green-500"></i>
-                </div>
-            </div>
-            <p class="text-3xl font-black text-green-600 leading-none mb-1"><?= $cartera['al_dia'] ?></p>
-            <p class="text-xs text-slate-400">de <?= $cartera['total'] ?> apartamentos</p>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-            <div class="flex items-start justify-between mb-3">
-                <p class="text-sm text-slate-500 font-medium">Apartamentos en mora</p>
-                <div class="w-9 h-9 bg-red-50 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-triangle-exclamation text-red-500"></i>
-                </div>
-            </div>
-            <p class="text-3xl font-black text-red-600 leading-none mb-1"><?= $cartera['en_mora'] ?></p>
-            <p class="text-xs text-slate-400">
-                <?= $cartera['total'] > 0 ? round($cartera['en_mora'] / $cartera['total'] * 100, 1) : 0 ?>% del conjunto
-            </p>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-            <div class="flex items-start justify-between mb-3">
-                <p class="text-sm text-slate-500 font-medium">Apartamentos pendientes</p>
-                <div class="w-9 h-9 bg-yellow-50 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-clock text-warning"></i>
-                </div>
-            </div>
-            <p class="text-3xl font-black text-warning leading-none mb-1"><?= $cartera['pendiente'] ?></p>
-            <p class="text-xs text-slate-400">
-                <?= $cartera['total'] > 0 ? round($cartera['pendiente'] / $cartera['total'] * 100, 1) : 0 ?>% del conjunto
-            </p>
-        </div>
+        <?php include_once __DIR__ . '/../layouts/_kpis_cartera.php'; ?>
 
         <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
             <div class="flex items-start justify-between mb-3">
@@ -134,7 +99,7 @@ $pageTitle = 'Panel Financiero – Habbit';
                 </div>
             </div>
             <p class="text-2xl font-black text-dark leading-none mb-1">$<?= number_format($recaudado, 0, ',', '.') ?></p>
-            <p class="text-xs text-slate-400"><?= date('F Y') ?></p>
+            <p class="text-xs text-slate-400"><?= habbit_mes_label(date('Y-m-d')) ?></p>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
@@ -308,7 +273,7 @@ $pageTitle = 'Panel Financiero – Habbit';
         <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
             <div>
                 <h2 class="font-bold text-dark">Desglose por concepto</h2>
-                <p class="text-xs text-slate-400 mt-0.5">Año <?= date('Y') ?> · 1 ene → <?= date('d M') ?></p>
+                <p class="text-xs text-slate-400 mt-0.5">Año <?= date('Y') ?> · 1 ene → <?= habbit_fecha_es('d M') ?></p>
             </div>
             <div class="flex gap-2">
                 <a href="reporte.php"
@@ -322,72 +287,8 @@ $pageTitle = 'Panel Financiero – Habbit';
             </div>
         </div>
 
-        <?php if (empty($reporte)): ?>
-        <div class="text-center py-12">
-            <i class="fa-solid fa-inbox text-slate-200 text-4xl mb-3 block"></i>
-            <p class="text-slate-400 text-sm">Sin datos para el período.</p>
-        </div>
-        <?php else: ?>
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="bg-slate-50 text-slate-400 text-xs uppercase tracking-wide">
-                    <tr>
-                        <th class="px-5 py-3 text-left font-medium">Concepto</th>
-                        <th class="px-5 py-3 text-center font-medium">Facturas</th>
-                        <th class="px-5 py-3 text-right font-medium">Base</th>
-                        <th class="px-5 py-3 text-right font-medium">Mora</th>
-                        <th class="px-5 py-3 text-right font-medium">Total</th>
-                        <th class="px-5 py-3 text-right font-medium">% del total</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-50">
-                    <?php foreach ($reporte as $row):
-                        $pct = $totalReporte > 0 ? round($row['total_general'] / $totalReporte * 100, 1) : 0;
-                        $tipoBadge = match($row['tipo']) {
-                            'multa'       => 'bg-warning/10 text-warning',
-                            'parqueadero' => 'bg-indigo-50 text-indigo-600',
-                            default       => 'bg-slate-100 text-slate-600',
-                        };
-                    ?>
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-5 py-3.5">
-                            <p class="font-medium text-dark"><?= htmlspecialchars($row['concepto']) ?></p>
-                            <span class="<?= $tipoBadge ?> text-xs px-2 py-0.5 rounded-full font-medium capitalize">
-                                <?= $row['tipo'] ?>
-                            </span>
-                        </td>
-                        <td class="px-5 py-3.5 text-center">
-                            <span class="bg-slate-100 text-slate-600 text-xs font-bold px-2.5 py-1 rounded-full">
-                                <?= $row['cantidad'] ?>
-                            </span>
-                        </td>
-                        <td class="px-5 py-3.5 text-right text-slate-600">$<?= number_format($row['base'], 0, ',', '.') ?></td>
-                        <td class="px-5 py-3.5 text-right <?= $row['mora'] > 0 ? 'text-red-500 font-medium' : 'text-slate-300' ?>">
-                            $<?= number_format($row['mora'], 0, ',', '.') ?>
-                        </td>
-                        <td class="px-5 py-3.5 text-right font-bold text-dark">$<?= number_format($row['total_general'], 0, ',', '.') ?></td>
-                        <td class="px-5 py-3.5 text-right">
-                            <div class="flex items-center justify-end gap-2">
-                                <div class="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                    <div class="h-full bg-primary rounded-full" style="width:<?= $pct ?>%"></div>
-                                </div>
-                                <span class="text-xs text-slate-500 w-8 text-right"><?= $pct ?>%</span>
-                            </div>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-                <tfoot>
-                    <tr class="bg-slate-50 border-t-2 border-slate-200">
-                        <td class="px-5 py-3 font-bold text-dark" colspan="2">TOTAL <?= date('Y') ?></td>
-                        <td class="px-5 py-3 text-right font-bold text-dark">$<?= number_format(array_sum(array_column($reporte,'base')), 0, ',', '.') ?></td>
-                        <td class="px-5 py-3 text-right font-bold text-red-500">$<?= number_format(array_sum(array_column($reporte,'mora')), 0, ',', '.') ?></td>
-                        <td class="px-5 py-3 text-right font-bold text-dark" colspan="2">$<?= number_format($totalReporte, 0, ',', '.') ?></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-        <?php endif; ?>
+        <?php include_once __DIR__ . '/../layouts/_tabla_por_concepto.php';
+        habbit_vista_tabla_por_concepto($reporte, (float) $totalReporte, 'TOTAL ' . date('Y')); ?>
     </div>
 
     <!-- ═══ ACCESOS RÁPIDOS ═══ -->
@@ -447,29 +348,18 @@ document.getElementById('modalMorosidad')?.addEventListener('click', e => {
 
     const fmt = v => '$' + Number(v).toLocaleString('es-CO');
 
-    // ── Recaudo mensual ────────────────────────────────────────────
-    const ctxM = document.getElementById('chartMensual');
-    if (ctxM) {
-        new Chart(ctxM, {
+    // Las dos gráficas son barras con la misma configuración: solo cambian el lienzo, las
+    // etiquetas y las series ([nombre, datos, color]).
+    function graficaBarras(idLienzo, etiquetas, series) {
+        const lienzo = document.getElementById(idLienzo);
+        if (!lienzo) return;
+        new Chart(lienzo, {
             type: 'bar',
             data: {
-                labels: <?= $jsonMeses ?>,
-                datasets: [
-                    {
-                        label: 'Cobrado',
-                        data: <?= $jsonCobrado ?>,
-                        backgroundColor: '#38b6ff',
-                        borderRadius: 4,
-                        borderSkipped: false,
-                    },
-                    {
-                        label: 'Mora',
-                        data: <?= $jsonMora ?>,
-                        backgroundColor: '#f87171',
-                        borderRadius: 4,
-                        borderSkipped: false,
-                    }
-                ]
+                labels: etiquetas,
+                datasets: series.map(([label, data, backgroundColor]) => (
+                    { label, data, backgroundColor, borderRadius: 4, borderSkipped: false }
+                ))
             },
             options: {
                 responsive: true,
@@ -492,57 +382,18 @@ document.getElementById('modalMorosidad')?.addEventListener('click', e => {
         });
     }
 
+    // ── Recaudo mensual ────────────────────────────────────────────
+    graficaBarras('chartMensual', <?= $jsonMeses ?>, [
+        ['Cobrado', <?= $jsonCobrado ?>, '#38b6ff'],
+        ['Mora',    <?= $jsonMora ?>,    '#f87171'],
+    ]);
+
     // ── Mora por torre ─────────────────────────────────────────────
-    const ctxT = document.getElementById('chartTorres');
-    if (ctxT) {
-        new Chart(ctxT, {
-            type: 'bar',
-            data: {
-                labels: <?= $jsonTorres ?>,
-                datasets: [
-                    {
-                        label: 'Cobrado',
-                        data: <?= $jsonTorreCob ?>,
-                        backgroundColor: '#22c55e',
-                        borderRadius: 4,
-                        borderSkipped: false,
-                    },
-                    {
-                        label: 'Pendiente',
-                        data: <?= $jsonTorrePend ?>,
-                        backgroundColor: '#fbbf24',
-                        borderRadius: 4,
-                        borderSkipped: false,
-                    },
-                    {
-                        label: 'Mora',
-                        data: <?= $jsonTorreMora ?>,
-                        backgroundColor: '#f87171',
-                        borderRadius: 4,
-                        borderSkipped: false,
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + fmt(ctx.parsed.y) }
-                    }
-                },
-                scales: {
-                    x: { grid: { display: false }, border: { display: false }, stacked: false },
-                    y: {
-                        border: { display: false },
-                        grid: { color: '#f1f5f9' },
-                        ticks: { callback: v => '$' + (v >= 1e6 ? (v/1e6).toFixed(1)+'M' : (v/1e3).toFixed(0)+'k') }
-                    }
-                }
-            }
-        });
-    }
+    graficaBarras('chartTorres', <?= $jsonTorres ?>, [
+        ['Cobrado',   <?= $jsonTorreCob ?>,  '#22c55e'],
+        ['Pendiente', <?= $jsonTorrePend ?>, '#fbbf24'],
+        ['Mora',      <?= $jsonTorreMora ?>, '#f87171'],
+    ]);
 })();
 </script>
 

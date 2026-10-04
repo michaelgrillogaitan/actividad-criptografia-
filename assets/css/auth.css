@@ -1,0 +1,51 @@
+/* Estilos comunes de las pantallas de acceso (login, recuperar contraseña, verificación 2FA).
+   Lo propio de cada pantalla sigue en su <style>, que carga después y puede sobrescribir. */
+
+body { font-family: 'Segoe UI', system-ui, sans-serif; }
+
+.login-bg {
+    background: linear-gradient(135deg, #e8f4fd 0%, #f0f8ff 40%, #e8f6f0 100%);
+}
+
+.card-login {
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(56, 182, 255, 0.15), 0 4px 20px rgba(0,0,0,0.08);
+}
+
+.input-field {
+    width: 100%;
+    padding: 12px 12px 12px 42px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    font-size: 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+    background: #fafbfc;
+}
+.input-field:focus {
+    border-color: #38b6ff;
+    box-shadow: 0 0 0 3px rgba(56,182,255,0.15);
+    background: white;
+}
+.input-field::placeholder { color: #b0bec5; }
+
+.btn-primary {
+    background: linear-gradient(135deg, #38b6ff 0%, #1ea0f0 100%);
+    color: white;
+    width: 100%;
+    padding: 13px;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 15px;
+    border: none;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    box-shadow: 0 4px 15px rgba(56,182,255,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.btn-primary:hover { opacity: 0.92; transform: translateY(-1px); }
+.btn-primary:active { transform: translateY(0); }

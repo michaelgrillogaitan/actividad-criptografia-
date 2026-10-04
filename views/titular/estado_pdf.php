@@ -117,7 +117,7 @@ if (!empty($facturas)) {
                 };
             ?>
             <tr>
-                <td><?= date('M Y', strtotime($f['periodo'])) ?></td>
+                <td><?= habbit_fecha_es('M Y', $f['periodo']) ?></td>
                 <td><?= htmlspecialchars($f['concepto']) ?></td>
                 <td><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
                 <td><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>

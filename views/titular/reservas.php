@@ -161,7 +161,7 @@ $pageTitle   = 'Mis Reservas – Habbit';
                     <div class="flex items-start gap-4 px-5 py-4 hover:bg-slate-50 transition">
                         <!-- Icono fecha -->
                         <div class="w-12 h-12 rounded-xl bg-primary/10 flex flex-col items-center justify-center shrink-0 text-primary">
-                            <span class="text-xs font-bold leading-none"><?= date('M', strtotime($r['fecha_reserva'])) ?></span>
+                            <span class="text-xs font-bold leading-none"><?= habbit_fecha_es('M', $r['fecha_reserva']) ?></span>
                             <span class="text-lg font-extrabold leading-none"><?= date('d', strtotime($r['fecha_reserva'])) ?></span>
                         </div>
 
@@ -178,7 +178,7 @@ $pageTitle   = 'Mis Reservas – Habbit';
                             <?php if ($pendiente && !empty($r['limite_pago'])): ?>
                             <p class="text-[11px] text-amber-600 font-semibold mt-1.5">
                                 <i class="fa-solid fa-hourglass-half"></i>
-                                Paga antes del <?= date('d/m/Y  \l\s H:i', strtotime($r['limite_pago'])) ?>
+                                Paga antes del <?= date('d/m/Y \a \l\a\s H:i', strtotime($r['limite_pago'])) ?>
                                 o la reserva se cancelará sola.
                             </p>
                             <?php endif; ?>

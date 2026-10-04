@@ -105,7 +105,7 @@ $pageTitle = 'Reportes Financieros – Habbit';
             </button>
         </form>
         <p class="text-xs text-slate-400 mt-3">
-            Mostrando: <?= date('d M Y', strtotime($desde)) ?> → <?= date('d M Y', strtotime($hasta)) ?>
+            Mostrando: <?= habbit_fecha_es('d M Y', $desde) ?> → <?= habbit_fecha_es('d M Y', $hasta) ?>
             <?= $estado ? ' · solo <strong>'.htmlspecialchars($estado).'</strong>' : '' ?>
         </p>
     </div>
@@ -251,71 +251,8 @@ $pageTitle = 'Reportes Financieros – Habbit';
 
         <!-- ── TAB: POR CONCEPTO ── -->
         <?php if ($tab === 'concepto'): ?>
-        <?php if (empty($porConcepto)): ?>
-        <div class="text-center py-16">
-            <i class="fa-solid fa-chart-bar text-slate-200 text-5xl mb-3 block"></i>
-            <p class="text-slate-400">Sin datos para el período seleccionado.</p>
-        </div>
-        <?php else: ?>
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="bg-slate-50 text-slate-400 text-xs uppercase tracking-wide">
-                    <tr>
-                        <th class="px-5 py-3 text-left font-medium">Concepto</th>
-                        <th class="px-5 py-3 text-center font-medium">Facturas</th>
-                        <th class="px-5 py-3 text-right font-medium">Base</th>
-                        <th class="px-5 py-3 text-right font-medium">Mora</th>
-                        <th class="px-5 py-3 text-right font-medium">Total</th>
-                        <th class="px-5 py-3 text-right font-medium">% del total</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-50">
-                    <?php foreach ($porConcepto as $row):
-                        $pct       = $totalReporte > 0 ? round($row['total_general'] / $totalReporte * 100, 1) : 0;
-                        $tipoBadge = match($row['tipo']) {
-                            'multa'       => 'bg-warning/10 text-warning',
-                            'parqueadero' => 'bg-indigo-50 text-indigo-600',
-                            default       => 'bg-slate-100 text-slate-600',
-                        };
-                    ?>
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-5 py-3.5">
-                            <p class="font-medium text-dark"><?= htmlspecialchars($row['concepto']) ?></p>
-                            <span class="<?= $tipoBadge ?> text-xs px-2 py-0.5 rounded-full font-medium capitalize mt-0.5 inline-block">
-                                <?= $row['tipo'] ?>
-                            </span>
-                        </td>
-                        <td class="px-5 py-3.5 text-center">
-                            <span class="bg-slate-100 text-slate-600 text-xs font-bold px-2.5 py-1 rounded-full"><?= $row['cantidad'] ?></span>
-                        </td>
-                        <td class="px-5 py-3.5 text-right text-slate-600">$<?= number_format($row['base'], 0, ',', '.') ?></td>
-                        <td class="px-5 py-3.5 text-right <?= $row['mora'] > 0 ? 'text-danger font-medium' : 'text-slate-300' ?>">
-                            $<?= number_format($row['mora'], 0, ',', '.') ?>
-                        </td>
-                        <td class="px-5 py-3.5 text-right font-bold text-dark">$<?= number_format($row['total_general'], 0, ',', '.') ?></td>
-                        <td class="px-5 py-3.5 text-right">
-                            <div class="flex items-center justify-end gap-2">
-                                <div class="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                    <div class="h-full bg-primary rounded-full" style="width:<?= $pct ?>%"></div>
-                                </div>
-                                <span class="text-xs text-slate-500 w-8 text-right"><?= $pct ?>%</span>
-                            </div>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-                <tfoot>
-                    <tr class="bg-slate-50 border-t-2 border-slate-200">
-                        <td class="px-5 py-3.5 font-bold text-dark" colspan="2">TOTAL DEL PERÍODO</td>
-                        <td class="px-5 py-3.5 text-right font-bold text-dark">$<?= number_format(array_sum(array_column($porConcepto,'base')), 0, ',', '.') ?></td>
-                        <td class="px-5 py-3.5 text-right font-bold text-danger">$<?= number_format(array_sum(array_column($porConcepto,'mora')), 0, ',', '.') ?></td>
-                        <td class="px-5 py-3.5 text-right font-bold text-dark">$<?= number_format($totalReporte, 0, ',', '.') ?></td>
-                        <td></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-        <?php endif; ?>
+        <?php include_once __DIR__ . '/../layouts/_tabla_por_concepto.php';
+        habbit_vista_tabla_por_concepto($porConcepto, (float) $totalReporte, 'TOTAL DEL PERÍODO'); ?>
 
         <!-- ── TAB: POR TORRE ── -->
         <?php elseif ($tab === 'torre'): ?>
@@ -460,7 +397,7 @@ $pageTitle = 'Reportes Financieros – Habbit';
                                 <?= htmlspecialchars($f['concepto']) ?>
                             </span>
                         </td>
-                        <td class="px-4 py-3 text-slate-500 text-xs"><?= date('M Y', strtotime($f['periodo'])) ?></td>
+                        <td class="px-4 py-3 text-slate-500 text-xs"><?= habbit_fecha_es('M Y', $f['periodo']) ?></td>
                         <td class="px-4 py-3 text-slate-500 text-xs"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
                         <td class="px-4 py-3 text-xs <?= !empty($f['fecha_pago']) ? 'text-green-600 font-medium' : 'text-slate-300' ?>"><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
                         <td class="px-4 py-3 text-right font-bold text-dark">$<?= number_format($f['total'], 0, ',', '.') ?></td>

@@ -92,28 +92,32 @@ $totalDeuda = array_sum(array_map(
         <?php endforeach; ?>
     </div>
 
-    <!-- Tabla de facturas -->
+    <!-- Tabla de facturas. Celdas angostas (px-3) y la columna Descuento solo cuando el
+         descuento por pago puntual está encendido: así la columna Acción cabe sin deslizar. -->
+    <?php $hayDescuento = $diasDescuento > 0 && $montoDescuento > 0; ?>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
                     <tr>
-                        <th class="px-5 py-3 text-left font-medium">Estado</th>
-                        <th class="px-5 py-3 text-left font-medium">Concepto</th>
-                        <th class="px-5 py-3 text-left font-medium">Período</th>
-                        <th class="px-5 py-3 text-left font-medium">Vencimiento</th>
-                        <th class="px-5 py-3 text-left font-medium">Fecha de pago</th>
-                        <th class="px-5 py-3 text-right font-medium">Base</th>
-                        <th class="px-5 py-3 text-right font-medium">Mora</th>
-                        <th class="px-5 py-3 text-right font-medium">Total</th>
-                        <th class="px-5 py-3 text-right font-medium text-green-600">Descuento</th>
-                        <th class="px-5 py-3 text-center font-medium">Acción</th>
+                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium">Estado</th>
+                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium">Concepto</th>
+                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium hidden xl:table-cell">Período</th>
+                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium">Vencimiento</th>
+                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium">Fecha de pago</th>
+                        <th class="px-3 py-3 whitespace-nowrap text-right font-medium">Base</th>
+                        <th class="px-3 py-3 whitespace-nowrap text-right font-medium">Mora</th>
+                        <th class="px-3 py-3 whitespace-nowrap text-right font-medium">Total</th>
+                        <?php if ($hayDescuento): ?>
+                        <th class="px-3 py-3 whitespace-nowrap text-right font-medium text-green-600">Descuento</th>
+                        <?php endif; ?>
+                        <th class="px-3 py-3 whitespace-nowrap text-center font-medium sticky right-0 bg-slate-50">Acción</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-50">
                     <?php if (empty($facturasFiltradas)): ?>
                     <tr>
-                        <td colspan="10" class="px-5 py-12 text-center text-slate-400">
+                        <td colspan="<?= $hayDescuento ? 10 : 9 ?>" class="px-3 py-12 text-center text-slate-400">
                             <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>
                             No hay facturas para este filtro.
                         </td>
@@ -142,7 +146,7 @@ $totalDeuda = array_sum(array_map(
                     $totalConDescuento = (float)$f['total'] - $descuento;
                     ?>
                     <tr class="hover:bg-slate-50 transition">
-                        <td class="px-5 py-4">
+                        <td class="px-3 py-4 whitespace-nowrap">
                             <div class="flex items-center gap-2">
                                 <div class="w-2.5 h-2.5 rounded-full <?= $dot ?>"></div>
                                 <span class="<?= $badge ?> text-xs font-medium px-2 py-0.5 rounded-full capitalize">
@@ -150,23 +154,25 @@ $totalDeuda = array_sum(array_map(
                                 </span>
                             </div>
                         </td>
-                        <td class="px-5 py-4 font-medium text-dark"><?= htmlspecialchars($f['concepto']) ?></td>
-                        <td class="px-5 py-4 text-slate-500"><?= date('M Y', strtotime($f['periodo'])) ?></td>
-                        <td class="px-5 py-4 text-slate-500"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
-                        <td class="px-5 py-4 <?= !empty($f['fecha_pago']) ? 'text-green-600 font-medium' : 'text-slate-300' ?>"><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
-                        <td class="px-5 py-4 text-right">$<?= number_format($f['monto_base'], 0, ',', '.') ?></td>
-                        <td class="px-5 py-4 text-right <?= $f['mora_acumulada'] > 0 ? 'text-red-600 font-medium' : 'text-slate-400' ?>">
+                        <td class="px-3 py-4 font-medium text-dark"><?= htmlspecialchars($f['concepto']) ?></td>
+                        <td class="px-3 py-4 whitespace-nowrap text-slate-500 hidden xl:table-cell"><?= habbit_fecha_es('M Y', $f['periodo']) ?></td>
+                        <td class="px-3 py-4 whitespace-nowrap text-slate-500"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
+                        <td class="px-3 py-4 whitespace-nowrap <?= !empty($f['fecha_pago']) ? 'text-green-600 font-medium' : 'text-slate-300' ?>"><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
+                        <td class="px-3 py-4 whitespace-nowrap text-right">$<?= number_format($f['monto_base'], 0, ',', '.') ?></td>
+                        <td class="px-3 py-4 whitespace-nowrap text-right <?= $f['mora_acumulada'] > 0 ? 'text-red-600 font-medium' : 'text-slate-400' ?>">
                             $<?= number_format($f['mora_acumulada'], 0, ',', '.') ?>
                         </td>
-                        <td class="px-5 py-4 text-right font-bold text-dark">$<?= number_format($f['total'], 0, ',', '.') ?></td>
-                        <td class="px-5 py-4 text-right">
+                        <td class="px-3 py-4 whitespace-nowrap text-right font-bold text-dark">$<?= number_format($f['total'], 0, ',', '.') ?></td>
+                        <?php if ($hayDescuento): ?>
+                        <td class="px-3 py-4 whitespace-nowrap text-right">
                             <?php if ($descuento > 0): ?>
                             <span class="text-green-600 font-semibold text-sm">-$<?= number_format($descuento, 0, ',', '.') ?></span>
                             <?php else: ?>
                             <span class="text-slate-300 text-xs">—</span>
                             <?php endif; ?>
                         </td>
-                        <td class="px-5 py-4 text-center">
+                        <?php endif; ?>
+                        <td class="px-3 py-4 whitespace-nowrap text-center sticky right-0 bg-white">
                             <?php if ($f['estado'] !== 'pagado'): ?>
                             <button onclick="abrirFactura(<?= (int) $f['id'] ?>)"
                                     class="bg-primary hover:bg-blue-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition">

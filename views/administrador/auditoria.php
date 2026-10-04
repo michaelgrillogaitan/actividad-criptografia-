@@ -83,7 +83,7 @@ $pageTitle = 'Auditoría – Habbit';
                                 <p class="text-slate-400 mt-0.5">
                                     Alcance: <?= htmlspecialchars($extraJson['alcance']) ?>
                                     <?php if (!empty($extraJson['periodo'])): ?>
-                                    · <?= date('M Y', strtotime($extraJson['periodo'])) ?>
+                                    · <?= habbit_fecha_es('M Y', $extraJson['periodo']) ?>
                                     <?php endif; ?>
                                 </p>
                                 <?php endif; ?>
@@ -97,13 +97,13 @@ $pageTitle = 'Auditoría – Habbit';
                                         echo implode(' · ', $partes);
                                     ?>
                                     <?php if (!empty($extraJson['periodo'])): ?>
-                                    · <?= date('M Y', strtotime($extraJson['periodo'])) ?>
+                                    · <?= habbit_fecha_es('M Y', $extraJson['periodo']) ?>
                                     <?php endif; ?>
                                 </p>
                             <?php elseif ($esFactura): ?>
                                 <p class="font-medium text-blue-700"><?= htmlspecialchars($l['tabla_afectada'] ?? '—') ?></p>
                                 <?php if (!empty($extraJson['periodo'])): ?>
-                                <p class="text-slate-400 mt-0.5"><?= date('M Y', strtotime($extraJson['periodo'] . '-01')) ?></p>
+                                <p class="text-slate-400 mt-0.5"><?= habbit_fecha_es('M Y', $extraJson['periodo'] . '-01') ?></p>
                                 <?php endif; ?>
                             <?php else: ?>
                                 <span class="text-slate-400"><?= htmlspecialchars($l['tabla_afectada'] ?? '—') ?></span>

@@ -153,43 +153,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
 
     <!-- ═══ KPI CARDS ═══ -->
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-        <!-- Al día -->
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-            <div class="flex items-start justify-between mb-3">
-                <p class="text-sm text-slate-500 font-medium">Apartamentos al día</p>
-                <div class="w-9 h-9 bg-green-50 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-circle-check text-green-500"></i>
-                </div>
-            </div>
-            <p class="text-3xl font-black text-green-600 leading-none mb-1"><?= $cartera['al_dia'] ?></p>
-            <p class="text-xs text-slate-400">de <?= $cartera['total'] ?> apartamentos</p>
-        </div>
-        <!-- En mora -->
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-            <div class="flex items-start justify-between mb-3">
-                <p class="text-sm text-slate-500 font-medium">Apartamentos en mora</p>
-                <div class="w-9 h-9 bg-red-50 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-triangle-exclamation text-red-500"></i>
-                </div>
-            </div>
-            <p class="text-3xl font-black text-red-600 leading-none mb-1"><?= $cartera['en_mora'] ?></p>
-            <p class="text-xs text-slate-400">
-                <?= $cartera['total'] > 0 ? round($cartera['en_mora'] / $cartera['total'] * 100, 1) : 0 ?>% del conjunto
-            </p>
-        </div>
-        <!-- Pendientes -->
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-            <div class="flex items-start justify-between mb-3">
-                <p class="text-sm text-slate-500 font-medium">Apartamentos pendientes</p>
-                <div class="w-9 h-9 bg-yellow-50 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-clock text-warning"></i>
-                </div>
-            </div>
-            <p class="text-3xl font-black text-warning leading-none mb-1"><?= $cartera['pendiente'] ?></p>
-            <p class="text-xs text-slate-400">
-                <?= $cartera['total'] > 0 ? round($cartera['pendiente'] / $cartera['total'] * 100, 1) : 0 ?>% del conjunto
-            </p>
-        </div>
+        <?php include_once __DIR__ . '/../layouts/_kpis_cartera.php'; ?>
         <!-- Recaudado -->
         <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
             <div class="flex items-start justify-between mb-3">
@@ -199,7 +163,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 </div>
             </div>
             <p class="text-2xl font-black text-dark leading-none mb-1">$<?= number_format($recaudado, 0, ',', '.') ?></p>
-            <p class="text-xs text-slate-400"><?= date('F Y') ?></p>
+            <p class="text-xs text-slate-400"><?= habbit_mes_label(date('Y-m-d')) ?></p>
         </div>
         <!-- Mora total -->
         <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
@@ -581,7 +545,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                                 <?= htmlspecialchars($f['concepto']) ?>
                             </span>
                         </td>
-                        <td class="px-4 py-3 text-slate-500 text-xs"><?= date('M Y', strtotime($f['periodo'])) ?></td>
+                        <td class="px-4 py-3 text-slate-500 text-xs"><?= habbit_fecha_es('M Y', $f['periodo']) ?></td>
                         <td class="px-4 py-3 text-slate-500 text-xs"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
                         <td class="px-4 py-3 text-xs <?= !empty($f['fecha_pago']) ? 'text-green-600 font-medium' : 'text-slate-300' ?>"><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
                         <td class="px-4 py-3 text-right font-bold text-dark">$<?= number_format($f['total'],0,',','.') ?></td>

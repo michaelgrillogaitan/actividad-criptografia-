@@ -658,32 +658,7 @@ function abrirDetalleApto(id) {
     const resEl  = document.getElementById('da-residentes');
     const resCnt = document.getElementById('da-res-count');
     resCnt.textContent = d.residentes.length || '';
-    if (d.residentes.length === 0) {
-        resEl.innerHTML = d.titular
-            ? `<div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-start gap-3">
-                   <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5"></i>
-                   <div>
-                       <p class="text-sm font-semibold text-amber-700">Sin residentes registrados</p>
-                       <p class="text-xs text-amber-600 mt-0.5">El titular aún no ha registrado ningún habitante del hogar.</p>
-                   </div>
-               </div>`
-            : `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado.</p>`;
-    } else {
-        const filas = d.residentes.map(r => `
-            <div class="flex items-center gap-3 py-2.5 border-b border-slate-50 last:border-0">
-                <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold flex-shrink-0">
-                    ${(r.nombre[0]+r.apellido[0]).toUpperCase()}
-                </div>
-                <div class="min-w-0">
-                    <p class="text-sm font-medium text-dark">${esc(r.nombre+' '+r.apellido)}</p>
-                    <p class="text-xs text-slate-400">
-                        <i class="fa-solid fa-id-card mr-1"></i>${esc(r.documento_identidad)}
-                        ${r.telefono ? `<span class="ml-2"><i class="fa-solid fa-phone mr-1"></i>${esc(r.telefono)}</span>` : ''}
-                    </p>
-                </div>
-            </div>`).join('');
-        resEl.innerHTML = `<div class="bg-slate-50 rounded-xl px-4 divide-y divide-slate-100">${filas}</div>`;
-    }
+    resEl.innerHTML = htmlResidentesHogar(d.residentes, !!d.titular);   // assets/js/common.js
 
     // ── Facturas recientes ───────────────────────────────────────
     const facEl = document.getElementById('da-facturas');

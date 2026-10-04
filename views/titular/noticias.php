@@ -97,7 +97,7 @@ function renderContenidoNoticia(string $texto): string {
                         <p class="font-semibold text-dark text-sm truncate"><?= htmlspecialchars($n['titulo']) ?></p>
                         <p class="text-xs text-slate-400">
                             <?= htmlspecialchars($n['autor'] . ' ' . $n['autor_apellido']) ?>
-                            · <time><?= date('d \d\e F, Y', strtotime($n['creado_en'])) ?></time>
+                            · <time><?= habbit_fecha_es('d \d\e F, Y', $n['creado_en']) ?></time>
                         </p>
                     </div>
                 </div>

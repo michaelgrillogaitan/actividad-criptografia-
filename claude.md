@@ -93,7 +93,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   ├── /celador         → dashboard, crear_ticket, mis_tickets (ve los documentos
 │   │                       que le dirige el contador), reservas (verificar código)
 │   ├── /convivencia     → dashboard, tickets (solicitudes asignadas, con opción de escalar a Admin)
-│   ├── /auth            → login.php, recuperar.php, verificar_2fa.php
+│   ├── /auth            → login.php, recuperar.php, verificar_2fa.php; _cabecera.php (inicio del
+│   │                       documento común a las tres: metas, Tailwind, Font Awesome y auth.css)
 │   ├── /emails          → plantillas HTML de correo:
 │   │   ├── _layout.php                → Layout base de todos los correos
 │   │   ├── ticket_confirmacion.php    → Confirmación al titular/celador al crear ticket
@@ -128,6 +129,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── _fila_solicitud_inicio.php / _fila_solicitud_fin.php → Fila del listado (la vista
 │   │   │                                pone en medio sus columnas propias)
 │   │   ├── _resumen_morosidad.php     → Tarjeta «Resumen de morosidad» (facturas del admin + panel contador)
+│   │   ├── _kpis_cartera.php          → Tarjetas «al día / en mora / pendientes» de esas dos vistas (espera $cartera)
+│   │   ├── _tabla_por_concepto.php    → Tabla «Desglose por concepto» del panel y del reporte del contador
 │   │   ├── _estado_cartera.php        → Tarjeta «Estado actual de cartera» (donut + leyenda), mismas dos vistas
 │   │   ├── _reservas_proximas.php     → «Espacios Reservados» de las dos vistas de noticias
 │   │   ├── _documentos_titular.php    → Documentos que el contador dirige al autor (espera $docsTicket)
@@ -137,7 +140,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   └── perfil.php       → Perfil de usuario (datos, contraseña, vehículo). Lo abren los **cinco**
 │                         roles desde el enlace del sidebar; el bloque de vehículo solo lo ve el titular
 ├── /assets
-│   ├── /css             → dark.css y estilos globales; solicitudes.css (vistas de solicitudes del staff)
+│   ├── /css             → dark.css y estilos globales; solicitudes.css (vistas de solicitudes del staff);
+│   │                       auth.css (lo común de login, recuperar y verificar_2fa)
 │   ├── /js              → common.js (paginación y helpers globales) y solicitudes.js (vistas de solicitudes)
 │   ├── /img             → imágenes generales; incluye "loading.gif.gif" (animación de carga al iniciar sesión, usada en login.php)
 │   └── /logos           → FAVICON.png (solo icono): sidebar, login y favicon (`<link rel="icon">` en
@@ -449,6 +453,10 @@ mismo formulario de pago de siempre (`routes/facturas.php?action=pagar`).
   sale de `FacturaModel::getMontosPagados()` (último `pagos.monto_pagado`), porque `marcarPagado()` pone la mora en 0:
   si se pagó más que el total actual la diferencia se pinta como mora; si menos, como descuento. Una factura marcada a
   mano por el admin no tiene fila en `pagos` y muestra su total.
+- **Tabla del estado de cuenta**: celdas angostas (`px-3`, sin saltos de línea), la columna «Descuento» solo se
+  pinta si el descuento por pago puntual está encendido, «Período» se oculta por debajo de `xl`, y la columna
+  **«Acción» es `sticky right-0`**: el botón Pagar / Ver factura queda a la vista en cualquier ancho y lo que se
+  desliza es el resto
 - Al pie de **toda** factura (pagada o no) va `assets/img/servicios_habbit.png`, la pieza «Todo lo que Habbit aporta a
   tu conjunto». Está dentro del `.fac-doc`, así que también sale al imprimir. Pesa 3,7 MB: si se reemplaza, conviene
   comprimirla (el PHP de XAMPP no tiene GD).
@@ -1366,6 +1374,16 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
   `views/perfil.php`, que no incluía `convivencia` aunque el enlace le aparecía a todos.
 - **Nunca guardar un `.php` con BOM de UTF-8.** El BOM se emite como salida antes del `<!DOCTYPE`: el navegador se come solo el primero (el del archivo que entra primero), así que si la vista *y* `head.php` lo traen, el segundo queda como carácter real antes del doctype → el documento cae en **quirks mode** y el parser empuja el `<head>` entero dentro del `<body>`, con lo que el `<link rel="icon">` deja de contar y las medidas del layout cambian. Pasó con 27 archivos (vistas + `head.php` + `sidebar.php` + `index.php`): solo las páginas cuyo archivo no tenía BOM (llamados, chatbot, convivencia/tickets) mostraban el favicon y el menú con el tamaño correcto. Guardar siempre en «UTF-8 sin BOM»
 - `helpers.php` se incluye automáticamente desde `config.php`; no re-incluir manualmente
+- **Fechas con nombre de mes: `habbit_fecha_es($formato, $fecha)`**, nunca `date('… F …')` ni `date('… M …')`:
+  PHP da los meses en inglés («October», «Aug», «Dec») y el hosting no garantiza el locale `es_CO`. Mismo
+  formato que `date()`; «F» sale «octubre» y «M» sale «Oct». Para «Octubre 2026» sigue `habbit_mes_label()`
+- **En un formato de `date()`, «a las» se escribe `\a \l\a\s` y siempre entre comillas simples.** Entre comillas
+  dobles `\a` no es un escape de PHP pero algunos editores lo guardan como el carácter BEL (0x07): pasó en
+  `titular/reservas.php` y en el correo `reserva_pendiente_pago`, que mostraban «03/10/2026 l s 14:00»
+- **`assets/js/common.js` se carga con `?v=<filemtime>`** (`views/layouts/head.php`): al agregarle una función,
+  el navegador de quien ya tenía la copia vieja la recarga. Sin eso, una vista que use la función nueva falla
+  hasta que el usuario refresque a mano. Ahí vive `htmlResidentesHogar()`, que usan `administrador/apartamentos.php`
+  y `administrador/dashboard.php`
 - **Probar una vista como otro rol por HTTP** (sin pasar por el login ni el 2FA): crear la sesión desde PHP CLI con
   `session_save_path('C:/xampp/tmp')` + `session_id('algo')`, poner `usuario_id`, `usuario_rol`,
   `_csrf_token` y todos los `_migrated_vN = true`, y mandar la cookie `PHPSESSID=algo` con `curl`. Borrar
@@ -1618,6 +1636,11 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
 - **Funciones a medias cerradas (03/10/2026, v29)**: las encuestas programadas ya se publican solas en su fecha y
   se avisan por correo; el cobro masivo y el aviso manual de mora le responden al admin de inmediato y envían los
   correos después, con reintento por el cron de los que no salgan. Ver «Envíos después de responder»
+- **Pulido (03/10/2026)**: columna «Acción» del estado de cuenta siempre visible; meses en español en toda la app
+  (`habbit_fecha_es()`); «a las» reparado en reservas y en su correo; y menos código duplicado: las tres pantallas
+  de acceso comparten `_cabecera.php` + `auth.css`, las dos gráficas del contador una sola función, y salieron a
+  partials las tarjetas de cartera, la tabla «por concepto» y el bloque de residentes del hogar (`common.js`).
+  Comprobado con capturas antes/después idénticas
 - **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
   (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
   pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos
@@ -1635,14 +1658,14 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
   revisar esas filas. Mientras tanto, todo conteo de apartamentos debe hacer `JOIN torres`
 - **Nombres con codificación rota**: el usuario 102 tiene el apellido guardado como `Garc’a` (un `’`, `E2 80 99`,
   donde iba la `í`). Probablemente viene de una importación desde Excel. Revisar si hay más y de dónde entran
-- **Duplicados que quedan** (jscpd, 02/10/2026): las tres pantallas de `views/auth/` (login, recuperar,
-  verificar_2fa) comparten encabezado y estilos; `contador/dashboard.php` repite internamente la config de
-  sus dos gráficas y comparte bloques con `contador/reporte.php`; `apartamentos.php`/`parqueaderos.php`/
-  `dashboard.php` del admin comparten modales. (La carpeta `database/database/`, copia idéntica de `database/`
-  que entró en el commit «version 66», se borró el 02/10/2026; se recupera con `git checkout`.)
+- **Duplicados que quedan** (03/10/2026): los buscadores de `apartamentos.php` y `parqueaderos.php` comparten el
+  esqueleto (abrir/cerrar la lista de resultados) pero cada uno arma resultados distintos; `abrirDetalle()` de
+  apartamentos y `abrirDetalleApto()` del inicio del admin pintan casi el mismo panel con ids distintos; y
+  `contador/reporte.php` comparte dos bloques cortos con `administrador/facturas.php`. `npx jscpd` se queda colgado
+  en este equipo: para medir, comparar los archivos a mano o usar SonarQube
 - Pasarela de pagos en línea (el botón PSE de la factura hoy solo elige el método «pasarela»)
 - **Llenar los datos de la factura** (NIT, dirección, teléfono, email, información legal) en local y en producción:
   la migración v28 crea las filas vacías y la factura no pinta los datos que falten
-- **Comprimir `assets/img/servicios_habbit.png`** (3,7 MB), que se descarga al abrir cada factura
+- **Comprimir `assets/img/servicios_habbit.png`** (3,7 MB), que se descarga al abrir cada factura (lo hace Michael)
 - **Pasar Brevo a un plan pago antes del lanzamiento real.** En modo prueba el gratuito (300 correos al día)
   basta; la facturación masiva de un conjunto real necesita ~1000 en un solo día
