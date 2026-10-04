@@ -2,8 +2,12 @@
 /**
  * Cron diario de Habbit — ejecutar a las 7:00 am vía cPanel o task scheduler.
  *
- * cPanel → Cron Jobs:
- *   0 7 * * *   php /home/usuario/public_html/cron/diario.php >> /home/usuario/logs/habbit_cron.log 2>&1
+ * cPanel → Cron Jobs (camino normal, por línea de comandos):
+ *   0 7 * * *   /usr/local/bin/php /home/USUARIO/public_html/habbit/cron/diario.php >> /home/USUARIO/habbit_cron.log 2>&1
+ *
+ * Alternativa si el hosting no deja ejecutar php por línea de comandos: llamarlo por web
+ * con el token secreto CRON_TOKEN de config.php (vacío = la vía web queda cerrada):
+ *   0 7 * * *   curl -s "https://dominio/habbit/cron/diario.php?token=EL_TOKEN" >> /home/USUARIO/habbit_cron.log 2>&1
  *
  * XAMPP local (Windows Task Scheduler):
  *   C:\xampp\php\php.exe C:\xampp\htdocs\Kabash Retail_1\cron\diario.php
@@ -11,16 +15,21 @@
  * Tareas:
  *   1. Detecta facturas vencidas y actualiza estado a 'mora' + envía emails
  *   2. Envía recordatorios de pago a facturas que vencen en N días
+ *   3. Cancela las reservas que no se pagaron a tiempo y avisa al titular
+ *   4. Archiva las autorizaciones de vehículo resueltas hace más de 24 h
+ *   5. Envía los correos de factura que un cobro masivo dejó pendientes
+ *   6. Publica las encuestas programadas que llegan a su fecha y avisa a los titulares
+ *
+ * Al terminar deja la fecha y el resumen en parametros.cron_ultima_ejecucion, que el
+ * panel del administrador usa para avisar si el cron lleva más de un día sin correr.
  */
 
-// CLI no usa cookies de sesión; iniciamos sesión en archivo temporal para que
-// config.php pueda ejecutar las migraciones sin errores
+// CLI no usa cookies de sesión; config.php inicia la sesión en archivo temporal para
+// poder ejecutar las migraciones sin errores
 if (php_sapi_name() === 'cli') {
     ini_set('session.use_cookies', '0');
     ini_set('session.use_only_cookies', '0');
 }
-
-@session_start();
 
 $root = dirname(__DIR__);
 require_once $root . '/config/config.php';
@@ -28,6 +37,25 @@ require_once $root . '/config/database.php';
 require_once $root . '/models/BaseModel.php';
 require_once $root . '/models/FacturaModel.php';
 require_once $root . '/config/helpers.php';
+
+// Por web solo entra quien trae el token: sin esta guarda cualquiera podía disparar el
+// envío de correos abriendo la URL (el .htaccess deja pasar los .php).
+if (php_sapi_name() !== 'cli') {
+    $token = (string) ($_GET['token'] ?? '');
+    if (!defined('CRON_TOKEN') || CRON_TOKEN === '' || !hash_equals(CRON_TOKEN, $token)) {
+        http_response_code(403);
+        exit('Acceso denegado.');
+    }
+    header('Content-Type: text/plain; charset=utf-8');
+    ignore_user_abort(true);
+}
+set_time_limit(0);
+
+// Una sola ejecución a la vez: dos corridas simultáneas mandarían los mismos correos.
+$candado = fopen(sys_get_temp_dir() . '/habbit_cron_' . md5($root) . '.lock', 'c');
+if (!$candado || !flock($candado, LOCK_EX | LOCK_NB)) {
+    exit('[' . date('Y-m-d H:i:s') . "] Ya hay una ejecución del cron en curso; esta se omite.\n");
+}
 
 $fm = new FacturaModel();
 
@@ -92,3 +120,42 @@ echo '[' . date('Y-m-d H:i:s') . "] Avisos de reserva vencida enviados: {$avisos
 require_once $root . '/models/TicketModel.php';
 $archivadasVeh = (new TicketModel())->archivarPermisosVehiculoVencidos();
 echo '[' . date('Y-m-d H:i:s') . "] Autorizaciones de vehículo archivadas: {$archivadasVeh}.\n";
+
+// ── 5. Correos de factura que quedaron pendientes ─────────────────────────────
+// El cobro masivo envía sus correos justo después de responderle al admin; si ese envío
+// se cortó, aquí salen los que faltaron (los marca uno por uno, no se repiten).
+$facturasAvisadas = habbit_notif_facturas_nuevas($fm);
+echo '[' . date('Y-m-d H:i:s') . "] Correos de factura pendientes enviados: {$facturasAvisadas}.\n";
+
+// ── 6. Encuestas programadas ──────────────────────────────────────────────────
+// Se publican el día de su fecha de publicación y se avisa a sus titulares.
+require_once $root . '/models/EncuestaModel.php';
+$em         = new EncuestaModel();
+$publicadas = $em->activarProgramadas();
+foreach ($publicadas as $encuestaId) {
+    $avisados = habbit_notif_encuesta_nueva($em, $encuestaId);
+    echo '[' . date('Y-m-d H:i:s') . "] Encuesta #{$encuestaId} publicada; avisos enviados: {$avisados}.\n";
+}
+echo '[' . date('Y-m-d H:i:s') . '] Encuestas programadas publicadas: ' . count($publicadas) . ".\n";
+
+// ── Registro de la ejecución ──────────────────────────────────────────────────
+// Formato «AAAA-MM-DD HH:MM:SS | resumen». Lo lee habbit_cron_ultima_ejecucion().
+try {
+    $resumen = "mora: {$afectadas}, reservas canceladas: {$canceladas}, "
+             . "avisos de reserva: {$avisos}, permisos de vehículo archivados: {$archivadasVeh}, "
+             . "correos de factura pendientes: {$facturasAvisadas}, encuestas publicadas: " . count($publicadas);
+    Database::getConnection()->prepare(
+        "INSERT INTO parametros (clave, valor, valor_texto, descripcion)
+         VALUES ('cron_ultima_ejecucion', 0, ?, 'Última ejecución de cron/diario.php')
+         ON DUPLICATE KEY UPDATE valor_texto = VALUES(valor_texto)"
+    )->execute([date('Y-m-d H:i:s') . ' | ' . $resumen]);
+} catch (\Throwable $e) {
+    error_log('[Cron] No se pudo registrar la ejecución: ' . $e->getMessage());
+}
+echo '[' . date('Y-m-d H:i:s') . "] Cron diario terminado.\n";
+
+flock($candado, LOCK_UN);
+// La sesión solo existió para las migraciones de config.php: no dejar un archivo por día.
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_destroy();
+}

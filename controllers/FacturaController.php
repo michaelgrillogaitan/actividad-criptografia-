@@ -508,8 +508,12 @@ class FacturaController {
         $conceptoTipo   = $conceptoRow['tipo']   ?? '';
         $cargoGestion   = $this->facturas->getParametro('cargo_gestion_sistema');
 
-        $count   = 0;
-        $correos = [];   // salen todos juntos al terminar el bucle (ver enviarLote)
+        // Las facturas se crean en una sola transacción (con 1000 apartamentos, un commit
+        // por fila era lo lento) y quedan con su correo pendiente ('notificar').
+        $count = 0;
+        $ids   = [];
+        $db    = Database::getConnection();
+        $db->beginTransaction();
         foreach ($residentes as $res) {
             try {
                 $nId = $this->facturas->crear([
@@ -520,80 +524,12 @@ class FacturaController {
                     'monto_base'     => $monto,
                     'cargo_gestion'  => $cargoGestion,
                     'fecha_limite'   => $fechaLimite,
+                    'notificar'      => true,
                 ]);
                 $this->auditoria->registrar($_SESSION['usuario_id'], 'crear_cobro', 'facturas', $nId, null, $monto);
+                $ids[] = $nId;
                 $count++;
-
-                try {
-                    $db   = Database::getConnection();
-                    $stmt = $db->prepare(
-                        "SELECT u.email, u.nombre,
-                                a.numero AS apto_num, t.nombre AS torre_nombre
-                         FROM usuarios u
-                         JOIN apartamentos a ON a.id = ?
-                         JOIN torres t ON t.id = a.torre_id
-                         WHERE u.id = ?"
-                    );
-                    $stmt->execute([$res['apartamento_id'], $res['usuario_id']]);
-                    $info = $stmt->fetch(PDO::FETCH_ASSOC);
-                    if ($info && !empty($info['email'])) {
-                        // Descuento por pago puntual, si está activo: se lee de la factura recién
-                        // creada para que monto y fecha coincidan con lo que se aplicará al pagar.
-                        $facturaNueva = $this->facturas->getById($nId);
-                        $descuento    = $facturaNueva ? $this->facturas->getDescuentoPuntual($facturaNueva) : null;
-                        $datosDesc    = [
-                            'descuento_monto' => $descuento['monto'] ?? 0,
-                            'descuento_hasta' => $descuento ? date('Y-m-d H:i', $descuento['hasta']) : '',
-                        ];
-                        if ($conceptoTipo === 'multa') {
-                            $html   = EmailService::renderPlantilla('factura_multa', [
-                                'residente_nombre'    => $info['nombre'],
-                                'apartamento_torre'   => $info['torre_nombre'],
-                                'apartamento_numero'  => $info['apto_num'],
-                                'descripcion_multa'   => $conceptoNombre,
-                                'articulo_reglamento' => '',
-                                'fecha_infraccion'    => date('Y-m-d'),
-                                'monto'               => $monto,
-                                'total'               => $monto + $cargoGestion,
-                                'fecha_limite'        => $fechaLimite,
-                                'base_url'            => BASE_URL,
-                                'tiene_adjunto'       => false,
-                            ] + $datosDesc);
-                            $asunto = 'Notificación de multa – Habbit';
-                        } else {
-                            $html   = EmailService::renderPlantilla('factura_administracion', [
-                                'residente_nombre'   => $info['nombre'],
-                                'concepto_nombre'    => $conceptoNombre,
-                                'apartamento_torre'  => $info['torre_nombre'],
-                                'apartamento_numero' => $info['apto_num'],
-                                'periodo'            => $periodo,
-                                'monto_base'         => $monto,
-                                'cargo_gestion'      => $cargoGestion,
-                                'cargo_mora'         => 0,
-                                'total'              => $monto + $cargoGestion,
-                                'fecha_limite'       => $fechaLimite,
-                                'base_url'           => BASE_URL,
-                            ] + $datosDesc);
-                            $asunto = 'Nueva factura: ' . $conceptoNombre . ' – Habbit';
-                        }
-                        $correos[] = ['email' => $info['email'], 'asunto' => $asunto, 'html' => $html];
-                    }
-                } catch (\Throwable) {}
             } catch (PDOException) {}
-        }
-
-        // Antes se creaba un EmailService (y una conexión SMTP) por residente dentro del
-        // bucle. Ahora todos los correos salen al final en un solo lote: con Brevo son
-        // unas pocas peticiones HTTP para todo el conjunto, no una por apartamento.
-        if ($correos) {
-            try {
-                $enviados = (new EmailService())->enviarLote($correos);
-                if ($enviados < count($correos)) {
-                    error_log('[Cobro masivo] Se enviaron ' . $enviados . ' de ' . count($correos) . ' correos');
-                }
-            } catch (\Throwable $e) {
-                error_log('[Cobro masivo] ' . $e->getMessage());
-            }
         }
 
         if ($count > 0) {
@@ -607,9 +543,18 @@ class FacturaController {
                 ['alcance' => $alcance, 'periodo' => $periodo, 'total_usuarios' => $count]
             );
         }
+        $db->commit();
 
-        $_SESSION['success'] = "Cobro creado para {$count} residente(s) correctamente.";
-        header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+        $_SESSION['success'] = "Cobro creado para {$count} residente(s) correctamente."
+            . ($count > 0 ? ' Se está enviando la factura por correo.' : '');
+
+        // Antes los correos salían dentro del POST y el admin esperaba el lote entero. Ahora
+        // se le responde primero y se envía después; cada factura se marca al salir su correo,
+        // y las que no alcancen a salir las manda cron/diario.php (ver habbit_notif_facturas_nuevas).
+        habbit_responder_y_continuar(BASE_URL . 'views/administrador/facturas.php');
+        if ($ids) {
+            habbit_notif_facturas_nuevas($this->facturas, $ids);
+        }
         exit;
     }
 
@@ -622,54 +567,47 @@ class FacturaController {
         }
         Auth::verificarCsrf();
 
-        $usuarios  = $this->facturas->getUsuariosConFacturasMora();
-        $enviados  = 0;
+        $usuarios  = array_values(array_filter(
+            $this->facturas->getUsuariosConFacturasMora(),
+            fn($u) => !empty($u['email'])
+        ));
         $total     = count($usuarios);
-
-        if ($total > 0) {
-            try {
-                $correos = [];
-                foreach ($usuarios as $u) {
-                    if (empty($u['email'])) continue;
-                    $html = EmailService::renderPlantilla('mora_notificacion', [
-                        'residente_nombre' => $u['nombre'],
-                        'cantidad_mora'    => (int) $u['cantidad_mora'],
-                        'total_mora'       => (float) $u['total_mora'],
-                        'base_url'         => BASE_URL,
-                    ]);
-                    $correos[] = ['email' => $u['email'], 'asunto' => 'Aviso de cartera en mora – Habbit', 'html' => $html];
-                }
-                // Un solo lote en vez de un envío por moroso dentro del POST del admin
-                $enviados = (new EmailService())->enviarLote($correos);
-                if ($enviados < count($correos)) {
-                    error_log('[Mora] Se enviaron ' . $enviados . ' de ' . count($correos) . ' avisos');
-                }
-            } catch (\Throwable $e) {
-                error_log('[Mora] Error inesperado: ' . $e->getMessage());
-                $_SESSION['error'] = 'Error al procesar las notificaciones: ' . $e->getMessage();
-                header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
-                exit;
-            }
-        }
-
-        $this->auditoria->registrar(
-            $_SESSION['usuario_id'],
-            'notificar_mora',
-            'facturas',
-            null,
-            (float) $total,
-            (float) $enviados
-        );
+        $adminId   = (int) $_SESSION['usuario_id'];
 
         if ($total === 0) {
             $_SESSION['success'] = 'No hay residentes con mora activa y correo registrado para notificar.';
-        } elseif ($enviados === $total) {
-            $_SESSION['success'] = "Aviso de mora enviado a {$enviados} residente(s).";
-        } else {
-            $_SESSION['success'] = "Aviso enviado a {$enviados} de {$total} residente(s). Revisa el log de PHP para ver los fallos.";
+            header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+            exit;
         }
 
-        header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+        $_SESSION['success'] = "Se está enviando el aviso de mora a {$total} residente(s). "
+            . 'El resultado queda registrado en Auditoría.';
+
+        // Se responde primero y se envía después, para que el admin no espere el lote ni
+        // choque con el timeout. Lo enviado de verdad queda en la auditoría (valor nuevo).
+        habbit_responder_y_continuar(BASE_URL . 'views/administrador/facturas.php');
+
+        $enviados = 0;
+        try {
+            $correos = [];
+            foreach ($usuarios as $u) {
+                $html = EmailService::renderPlantilla('mora_notificacion', [
+                    'residente_nombre' => $u['nombre'],
+                    'cantidad_mora'    => (int) $u['cantidad_mora'],
+                    'total_mora'       => (float) $u['total_mora'],
+                    'base_url'         => BASE_URL,
+                ]);
+                $correos[] = ['email' => $u['email'], 'asunto' => 'Aviso de cartera en mora – Habbit', 'html' => $html];
+            }
+            $enviados = (new EmailService())->enviarLote($correos);
+            if ($enviados < count($correos)) {
+                error_log('[Mora] Se enviaron ' . $enviados . ' de ' . count($correos) . ' avisos');
+            }
+        } catch (\Throwable $e) {
+            error_log('[Mora] Error inesperado: ' . $e->getMessage());
+        }
+
+        $this->auditoria->registrar($adminId, 'notificar_mora', 'facturas', null, (float) $total, (float) $enviados);
         exit;
     }
 

@@ -156,9 +156,13 @@ class EncuestaModel extends BaseModel {
         $this->query("DELETE FROM opciones_encuesta WHERE id = ?", [$id]);
     }
 
+    // 'fecha_inicio' es opcional: solo llega al editar una encuesta programada (su fecha
+    // de publicación). Sin ella se conserva la que tenía.
     public function actualizar(int $id, array $d): void {
         $this->query(
-            "UPDATE encuestas SET titulo=?, pregunta=?, tipo=?, estado=?, destinatario=?, torre_id=?, fecha_cierre=? WHERE id=?",
+            "UPDATE encuestas SET titulo=?, pregunta=?, tipo=?, estado=?, destinatario=?, torre_id=?, fecha_cierre=?,
+                    fecha_inicio = COALESCE(?, fecha_inicio)
+             WHERE id=?",
             [
                 $d['titulo'],
                 $d['pregunta'],
@@ -167,9 +171,32 @@ class EncuestaModel extends BaseModel {
                 $d['destinatario'],
                 $d['torre_id'] ?: null,
                 $d['fecha_cierre'],
+                $d['fecha_inicio'] ?? null,
                 $id,
             ]
         );
+    }
+
+    /**
+     * Publica las encuestas programadas cuya fecha de publicación (fecha_inicio) ya llegó y
+     * devuelve sus ids, para que cron/diario.php avise a los titulares. Una programada que ya
+     * pasó su fecha de cierre no se publica: se cierra, porque nadie alcanzaría a responderla.
+     */
+    public function activarProgramadas(): array {
+        $this->query(
+            "UPDATE encuestas SET estado = 'cerrada'
+             WHERE estado = 'programada' AND fecha_cierre < CURDATE()"
+        );
+        $ids = $this->query(
+            "SELECT id FROM encuestas
+             WHERE estado = 'programada' AND (fecha_inicio IS NULL OR fecha_inicio <= CURDATE())"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        $ids = array_map('intval', $ids);
+        if ($ids) {
+            $marcas = implode(',', array_fill(0, count($ids), '?'));
+            $this->query("UPDATE encuestas SET estado = 'activa' WHERE id IN ($marcas) AND estado = 'programada'", $ids);
+        }
+        return $ids;
     }
 
     public function cerrar(int $id): void {

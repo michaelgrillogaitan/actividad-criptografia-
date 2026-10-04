@@ -286,10 +286,12 @@ class FacturaModel extends BaseModel {
         );
     }
 
+    // 'notificar' => true deja la factura con su correo pendiente (notif_factura_enviada = 0):
+    // lo envía habbit_notif_facturas_nuevas(). Sin esa clave queda en NULL (no aplica).
     public function crear(array $data): int {
         $this->query(
-            "INSERT INTO facturas (usuario_id, apartamento_id, concepto_id, periodo, monto_base, cargo_gestion, fecha_limite)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO facturas (usuario_id, apartamento_id, concepto_id, periodo, monto_base, cargo_gestion, fecha_limite, notif_factura_enviada)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $data['usuario_id'],
                 $data['apartamento_id'],
@@ -298,9 +300,43 @@ class FacturaModel extends BaseModel {
                 $data['monto_base'],
                 $data['cargo_gestion'],
                 $data['fecha_limite'],
+                !empty($data['notificar']) ? 0 : null,
             ]
         );
         return (int) $this->db->lastInsertId();
+    }
+
+    /**
+     * Facturas cuyo correo de «factura nueva» sigue pendiente, con lo que la plantilla necesita.
+     * $ids las limita a las recién creadas (envío inmediato tras el cobro); sin $ids las trae
+     * todas las que lleven más de $minutos esperando, que es lo que usa el cron: ese margen
+     * evita que el cron y el envío inmediato de un cobro en curso manden la misma dos veces.
+     */
+    public function getFacturasSinNotificar(?array $ids = null, int $minutos = 0): array {
+        $sql = "SELECT f.*, cc.nombre AS concepto, cc.tipo AS concepto_tipo,
+                       u.email, u.nombre AS residente_nombre,
+                       a.numero AS apto_num, t.nombre AS torre_nombre
+                FROM facturas f
+                JOIN usuarios u         ON u.id  = f.usuario_id
+                JOIN conceptos_cobro cc ON cc.id = f.concepto_id
+                JOIN apartamentos a     ON a.id  = f.apartamento_id
+                JOIN torres t           ON t.id  = a.torre_id
+                WHERE f.notif_factura_enviada = 0";
+        $params = [];
+        if ($ids !== null) {
+            $ids = array_values(array_filter(array_map('intval', $ids)));
+            if (!$ids) return [];
+            $sql   .= ' AND f.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+            $params = $ids;
+        } else {
+            $sql     .= ' AND f.creado_en <= DATE_SUB(NOW(), INTERVAL ? MINUTE)';
+            $params[] = $minutos;
+        }
+        return $this->query($sql, $params)->fetchAll();
+    }
+
+    public function marcarFacturaNotificada(int $facturaId): void {
+        $this->query("UPDATE facturas SET notif_factura_enviada = 1 WHERE id = ?", [$facturaId]);
     }
 
     public function getConceptoNombreById(int $id): string {

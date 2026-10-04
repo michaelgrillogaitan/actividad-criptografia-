@@ -178,6 +178,8 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                                     <?= date('d/m/Y', strtotime($e['fecha_cierre'])) ?>
                                     <?php if ($e['estado'] === 'activa'): ?>
                                     <br><span class="text-primary">(<?= max(0,(int)$e['dias_restantes']) ?> días)</span>
+                                    <?php elseif ($e['estado'] === 'programada' && !empty($e['fecha_inicio'])): ?>
+                                    <br><span class="text-amber-600">Se publica el <?= date('d/m/Y', strtotime($e['fecha_inicio'])) ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="px-4 py-3 text-center font-semibold text-dark"><?= (int)$e['total_votos'] ?></td>
@@ -408,6 +410,18 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                             </select>
                         </div>
 
+                        <?php if ($enc['estado'] === 'programada'): ?>
+                        <!-- Encuesta programada: su fecha de publicación se puede mover -->
+                        <div class="mb-4">
+                            <label for="editFechaInicio" class="text-xs text-slate-500 font-medium mb-1 block">Fecha de publicación *</label>
+                            <input type="date" id="editFechaInicio" name="fecha_inicio" required
+                                   min="<?= date('Y-m-d', strtotime('+1 day')) ?>"
+                                   value="<?= htmlspecialchars((string) $enc['fecha_inicio']) ?>"
+                                   class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
+                            <p class="text-[11px] text-slate-400 mt-1">Ese día se publica sola y se avisa por correo a los titulares.</p>
+                        </div>
+                        <?php endif; ?>
+
                         <!-- Fecha cierre + estado toggle -->
                         <div class="grid grid-cols-2 gap-3 mb-5">
                             <div>
@@ -525,12 +539,21 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                 </div>
                 <div>
                     <label for="modalEstado" class="text-xs text-slate-500 font-medium mb-1 block">Estado *</label>
-                    <select id="modalEstado" name="estado"
+                    <select id="modalEstado" name="estado" onchange="toggleFechaPublicacion()"
                             class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
                         <option value="activa">Activa</option>
                         <option value="programada">Programada</option>
                     </select>
                 </div>
+            </div>
+
+            <!-- Solo para «Programada»: el día en que el cron diario la publica y avisa -->
+            <div id="modalFechaInicioWrap" class="hidden">
+                <label for="modalFechaInicio" class="text-xs text-slate-500 font-medium mb-1 block">Fecha de publicación *</label>
+                <input type="date" id="modalFechaInicio" name="fecha_inicio"
+                       min="<?= date('Y-m-d', strtotime('+1 day')) ?>"
+                       class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <p class="text-[11px] text-slate-400 mt-1">Ese día se publica sola y se avisa por correo a los titulares.</p>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -626,6 +649,16 @@ function toggleModalTorre() {
 }
 
 /* ── Destinatario edición ── */
+// La fecha de publicación solo aplica (y solo es obligatoria) en «Programada».
+function toggleFechaPublicacion() {
+    const programada = document.getElementById('modalEstado')?.value === 'programada';
+    const campo = document.getElementById('modalFechaInicio');
+    document.getElementById('modalFechaInicioWrap')?.classList.toggle('hidden', !programada);
+    if (campo) {
+        campo.required = programada;
+        if (!programada) campo.value = '';
+    }
+}
 function toggleEditTorre() {
     var dest = document.getElementById('editDest')?.value;
     document.getElementById('editTorreWrap')?.classList.toggle('hidden', dest !== 'torre');

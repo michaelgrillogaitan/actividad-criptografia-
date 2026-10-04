@@ -16,6 +16,16 @@ define('BASE_URL',    'http://localhost/Kabash%20Retail_1/');
 define('ROOT_DIR',    __DIR__ . '/..');          // raíz del proyecto
 define('UPLOAD_DIR',  __DIR__ . '/../uploads/'); // destino de archivos subidos
 
+// ─── Zona horaria ─────────────────────────────────────────────────
+// Hora de Colombia en toda la app, sin depender del php.ini del servidor (XAMPP trae
+// Europe/Berlin). config/database.php pone la conexión MySQL en la misma zona.
+date_default_timezone_set('America/Bogota');
+
+// ─── Cron diario ──────────────────────────────────────────────────
+// Token para ejecutar cron/diario.php por web (?token=…). Vacío = solo por línea de
+// comandos. Es un secreto: en el repositorio queda vacío y solo se llena en producción.
+define('CRON_TOKEN', getenv('CRON_TOKEN') ?: '');
+
 // ─── Clase Auth ───────────────────────────────────────────────────
 require_once __DIR__ . '/auth.php';
 
@@ -819,5 +829,11 @@ habbit_migracion('v28', function (PDO $__pdo): void {
         $__stmt->execute([$__clave, $__desc]);
     }
 });
+
+// ─── Migración v29: correo de factura nueva pendiente de enviar ──────────────
+// Tres estados: NULL = no aplica (facturas viejas, reservas, factura individual) ·
+// 0 = cobro creado, falta su correo · 1 = correo enviado. El cobro masivo la deja en 0 y
+// envía después de responderle al admin; lo que quede en 0 lo recoge cron/diario.php.
+habbit_migracion('v29', fn (PDO $__pdo) => habbit_agregar_columna($__pdo, 'facturas', 'notif_factura_enviada', "TINYINT(1) NULL DEFAULT NULL"));
 
 require_once __DIR__ . '/helpers.php';

@@ -20,6 +20,7 @@ class EncuestaController {
         $destinatario= filter_input(INPUT_POST, 'destinatario',FILTER_SANITIZE_SPECIAL_CHARS) ?? 'todo';
         $torreId     = filter_input(INPUT_POST, 'torre_id',    FILTER_SANITIZE_NUMBER_INT)    ?: null;
         $fechaCierre = filter_input(INPUT_POST, 'fecha_cierre',FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
+        $fechaInicio = filter_input(INPUT_POST, 'fecha_inicio',FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
 
         $tiposValidos = ['opcion_multiple', 'si_no', 'calificacion'];
         $estadosValidos = ['activa', 'programada'];
@@ -33,6 +34,19 @@ class EncuestaController {
             exit;
         }
 
+        // Una programada necesita su fecha de publicación: el cron diario la activa ese día.
+        $hoy = date('Y-m-d');
+        if ($estado === 'programada') {
+            $error = self::errorFechaPublicacion($fechaInicio, $fechaCierre);
+            if ($error) {
+                $_SESSION['error'] = $error;
+                header('Location: ' . BASE_URL . 'views/administrador/encuestas.php');
+                exit;
+            }
+        } else {
+            $fechaInicio = $hoy;
+        }
+
         try {
             $id = $this->em->crear([
                 'titulo'       => $titulo,
@@ -41,7 +55,7 @@ class EncuestaController {
                 'estado'       => $estado,
                 'destinatario' => $destinatario,
                 'torre_id'     => $destinatario === 'torre' ? $torreId : null,
-                'fecha_inicio' => date('Y-m-d'),
+                'fecha_inicio' => $fechaInicio,
                 'fecha_cierre' => $fechaCierre,
             ]);
 
@@ -68,10 +82,12 @@ class EncuestaController {
             exit;
         }
 
-        // Una programada no se anuncia: aún no la pueden responder (nada la activa sola).
+        // Una programada no se anuncia ahora: la publica y la avisa cron/diario.php en su fecha.
         $notificar = $estado === 'activa';
-        $_SESSION['success'] = 'Encuesta creada exitosamente.'
-            . ($notificar ? ' Se está notificando por correo a los titulares.' : '');
+        $_SESSION['success'] = $notificar
+            ? 'Encuesta creada exitosamente. Se está notificando por correo a los titulares.'
+            : 'Encuesta programada: se publicará y se avisará a los titulares el '
+              . date('d/m/Y', strtotime($fechaInicio)) . '.';
 
         if (!$notificar) {
             header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $id);
@@ -80,52 +96,26 @@ class EncuestaController {
 
         // Igual que la circular de noticias: se manda el redirect al navegador ANTES de los
         // correos, para que el admin no se quede esperando el envío.
-        session_write_close();
-        while (ob_get_level() > 0) { ob_end_clean(); }
-        header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $id);
-        header('Connection: close');
-        header('Content-Length: 0');
-        flush();
-        ignore_user_abort(true);
-        set_time_limit(120);
-
-        $this->notificarNueva($id);
+        habbit_responder_y_continuar(BASE_URL . 'views/administrador/encuestas.php?ver=' . $id);
+        habbit_notif_encuesta_nueva($this->em, $id);
         exit;
     }
 
-    // Aviso de encuesta nueva a los titulares que la pueden responder. Mismo HTML para
-    // todos, así que se arma una vez y sale por enviarLote() (pocas peticiones a Brevo).
-    private function notificarNueva(int $encuestaId): void {
-        try {
-            require_once __DIR__ . '/../services/EmailService.php';
-            $encuesta = $this->em->getById($encuestaId);
-            if (!$encuesta) { return; }
-
-            $correos = $this->em->getDestinatarios($encuesta);
-            if (!$correos) { return; }
-
-            $alcance = 'Todo el conjunto';
-            if ($encuesta['destinatario'] === 'torre' && !empty($encuesta['torre_id'])) {
-                $torre   = Database::getConnection()->prepare("SELECT nombre FROM torres WHERE id = ?");
-                $torre->execute([(int) $encuesta['torre_id']]);
-                $alcance = $torre->fetchColumn() ?: 'Tu torre';
-            }
-
-            $html = EmailService::renderPlantilla('encuesta_nueva', [
-                'encuesta_id'  => $encuestaId,
-                'titulo'       => $encuesta['titulo'],
-                'pregunta'     => $encuesta['pregunta'],
-                'fecha_cierre' => $encuesta['fecha_cierre'],
-                'alcance'      => $alcance,
-                'base_url'     => BASE_URL,
-            ]);
-            $asunto = 'Nueva encuesta: ' . html_entity_decode($encuesta['titulo'], ENT_QUOTES, 'UTF-8') . ' – Habbit';
-
-            $mensajes = array_map(fn($email) => ['email' => $email, 'asunto' => $asunto, 'html' => $html], $correos);
-            (new EmailService())->enviarLote($mensajes);
-        } catch (\Throwable $e) {
-            error_log('[Encuesta nueva] ' . $e->getMessage());
+    // Valida la fecha de publicación de una encuesta programada. Devuelve el mensaje de
+    // error o null si sirve: tiene que ser una fecha real, posterior a hoy (para publicar
+    // hoy se crea «Activa») y no posterior al cierre.
+    private static function errorFechaPublicacion(string $fechaInicio, string $fechaCierre): ?string {
+        $f = DateTime::createFromFormat('Y-m-d', $fechaInicio);
+        if (!$f || $f->format('Y-m-d') !== $fechaInicio) {
+            return 'Una encuesta programada necesita su fecha de publicación.';
         }
+        if ($fechaInicio <= date('Y-m-d')) {
+            return 'La fecha de publicación debe ser posterior a hoy. Para publicarla hoy, créala como «Activa».';
+        }
+        if ($fechaInicio > $fechaCierre) {
+            return 'La fecha de publicación no puede ser posterior a la fecha de cierre.';
+        }
+        return null;
     }
 
     public function guardar(): void {
@@ -140,6 +130,7 @@ class EncuestaController {
         $torreId     = filter_input(INPUT_POST, 'torre_id',      FILTER_SANITIZE_NUMBER_INT)    ?: null;
         $fechaCierre = filter_input(INPUT_POST, 'fecha_cierre',  FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
         $estadoActiva= ($_POST['estado_activa'] ?? '0') === '1';
+        $fechaInicio = filter_input(INPUT_POST, 'fecha_inicio',  FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
 
         if (!$id || !$titulo || !$pregunta || !$fechaCierre) {
             $_SESSION['error'] = 'Datos incompletos.';
@@ -149,8 +140,20 @@ class EncuestaController {
 
         $encuesta = $this->em->getById($id);
         $nuevoEstado = $estadoActiva ? 'activa' : 'cerrada';
+        // Sigue programada: se puede mover su fecha de publicación (el formulario solo
+        // manda el campo en ese caso).
+        $nuevaFechaInicio = null;
         if ($encuesta && $encuesta['estado'] === 'programada' && $estadoActiva) {
             $nuevoEstado = 'programada';
+            if ($fechaInicio !== '') {
+                $error = self::errorFechaPublicacion($fechaInicio, $fechaCierre);
+                if ($error) {
+                    $_SESSION['error'] = $error;
+                    header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $id);
+                    exit;
+                }
+                $nuevaFechaInicio = $fechaInicio;
+            }
         }
 
         $this->em->actualizar($id, [
@@ -161,6 +164,7 @@ class EncuestaController {
             'destinatario' => $destinatario,
             'torre_id'     => $destinatario === 'torre' ? $torreId : null,
             'fecha_cierre' => $fechaCierre,
+            'fecha_inicio' => $nuevaFechaInicio,
         ]);
 
         $_SESSION['success'] = 'Encuesta actualizada correctamente.';

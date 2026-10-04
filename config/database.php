@@ -20,6 +20,10 @@ class Database {
                 PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci",
             ];
             self::$instance = new PDO($dsn, DB_USER, DB_PASS, $opciones);
+            // MySQL en la misma zona horaria que PHP (ver date_default_timezone_set en
+            // config.php): si el servidor del hosting está en otra, NOW()/CURDATE() y las
+            // fechas que PHP compara con time() quedarían desfasadas varias horas.
+            self::$instance->exec("SET time_zone = '" . date('P') . "'");
         }
         return self::$instance;
     }

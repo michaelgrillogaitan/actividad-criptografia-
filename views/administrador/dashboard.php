@@ -110,6 +110,24 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
     </div>
     <?php endif; ?>
 
+    <?php
+    // El cron diario es el único camino de los avisos de mora y los recordatorios de pago:
+    // si lleva más de 36 h sin correr (o nunca corrió), se avisa aquí.
+    $cronUltimo = habbit_cron_ultima_ejecucion();
+    if (!$cronUltimo || time() - $cronUltimo['fecha'] > 36 * 3600): ?>
+    <div class="mb-5 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 flex items-start gap-2 text-sm">
+        <i class="fa-solid fa-clock-rotate-left mt-0.5"></i>
+        <p>
+            <b>Las tareas automáticas diarias no se están ejecutando.</b>
+            <?= $cronUltimo
+                ? 'La última vez fue el ' . date('d/m/Y \a \l\a\s g:i a', $cronUltimo['fecha']) . '.'
+                : 'Todavía no se han ejecutado nunca.' ?>
+            Mientras tanto no salen los avisos de mora, los recordatorios de pago ni los avisos de
+            reservas canceladas por falta de pago. Hay que programar el cron diario en el hosting.
+        </p>
+    </div>
+    <?php endif; ?>
+
     <!-- ── Encabezado ── -->
     <div class="flex items-start justify-between mb-6 gap-4">
         <div>

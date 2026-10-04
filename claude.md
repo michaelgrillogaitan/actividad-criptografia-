@@ -67,7 +67,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v28
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v29
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -215,7 +215,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 > el flag se marca **aunque la migración falle** (como antes), y cada cuerpo es ahora una función: sus
 > variables `$__…` son locales, así que una migración no puede usar las de otra.
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -250,6 +250,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `tickets` | `estado_admin ENUM('en_revision','en_tramite','tramitado') NULL` — ciclo propio del Admin sobre un caso escalado; `NULL` = nunca se designó al Admin | v21 |
 | *(tabla nueva)* `vehiculos_usuario` | Un vehículo por fila (`usuario_id`, `tipo`, `placa`). La migración traslada las placas que ya había en `usuarios.placa_vehiculo` | v20 |
 | `reservas` | `notif_vencimiento_enviada TINYINT(1) NULL` — tres estados en una columna: `NULL` = no la canceló el vencimiento · `0` = la canceló y falta avisar · `1` = ya se avisó | v19 |
+| `facturas` | `notif_factura_enviada TINYINT(1) NULL` — correo de factura nueva: `NULL` = no aplica · `0` = pendiente · `1` = enviado. Ver «Envíos después de responder» | v29 |
 | `parametros` | `valor_texto` pasa a `TEXT` + filas `conjunto_nit`, `conjunto_direccion`, `conjunto_telefono`, `conjunto_email`, `conjunto_info_legal` (datos de la factura, ver «Factura al pagar») | v28 |
 | `parametros` | `valor_texto VARCHAR(255) NULL` + fila `nombre_conjunto` — `valor` es DECIMAL y no sirve para texto, así que los parámetros de texto usan esta columna (para esas filas `valor` queda en 0 y se ignora) | v18 |
 
@@ -892,6 +893,12 @@ porque las dos vistas de noticias declaran cada una su clase local).
   notificaciones, que también está limitado al titular.
 - Selección via `elegirOpcion()` en JS (NO `peer-checked:` de Tailwind)
 - **Aviso por correo al crear** una encuesta activa: ver la fila `encuesta_nueva` en «Notificaciones implementadas»
+- **Encuestas programadas**: al crear como «Programada» el formulario pide la **fecha de publicación**
+  (`encuestas.fecha_inicio`, obligatoria, posterior a hoy y no posterior al cierre; `errorFechaPublicacion()`).
+  `cron/diario.php` la pasa a `activa` ese día con `EncuestaModel::activarProgramadas()` y avisa con
+  `habbit_notif_encuesta_nueva()`. Una programada cuyo cierre ya pasó se cierra sin publicarse. Mientras siga
+  programada, la fecha se puede mover desde el panel de edición, y el listado muestra «Se publica el …».
+  Solo el cron las publica: si no corre, se quedan programadas (el panel del admin avisa cuando el cron falla)
 - **Layout de `administrador/encuestas.php`**: tabla y panel de detalle van en fila solo desde `lg`. En celular el
   panel (`w-full lg:w-[420px]`) va **arriba** de la tabla cuando hay una encuesta abierta (`order-first
   lg:order-none`) y se oculta si no la hay (`hidden lg:block`). Antes el panel tenía 420 px fijos con
@@ -936,7 +943,7 @@ $mailer->enviar('destino@email.com', 'Asunto', $html);
 | Llamado de atención emitido | Titular | `llamado_atencion` |
 | Cambio de vehículo aprobado o denegado | Titular | `vehiculo_permiso` (el aprobado lleva el código) |
 | Noticia publicada | Titulares con `notif_noticias = 1` | `noticia_circular` |
-| Encuesta creada como **activa** (una programada no se anuncia) | Titulares con `notif_noticias = 1`; si es por torre, solo los de esa torre (`EncuestaModel::getDestinatarios()`, misma regla que `getActivasParaTitular()`). Sale después del redirect, por `enviarLote()` | `encuesta_nueva` |
+| Encuesta creada como **activa**, o programada que llega a su fecha (la publica y avisa el cron) | Titulares con `notif_noticias = 1`; si es por torre, solo los de esa torre (`EncuestaModel::getDestinatarios()`, misma regla que `getActivasParaTitular()`). Sale después del redirect, por `enviarLote()` | `encuesta_nueva` |
 | Recuperación de contraseña | Usuario solicitante | `recuperar_contrasena` |
 | Inicio de sesión de administrador / ingeniero (2FA) | El propio usuario | `codigo_2fa` |
 | Cambio de contraseña sin la actual | El propio usuario | `codigo_verificacion` |
@@ -945,12 +952,31 @@ $mailer->enviar('destino@email.com', 'Asunto', $html);
 
 Script standalone que se ejecuta vía cPanel cron o Windows Task Scheduler:
 ```
-# cPanel — Cron Jobs (7am diario):
-0 7 * * *   php /home/usuario/public_html/cron/diario.php >> /home/usuario/logs/habbit_cron.log 2>&1
+# cPanel — Cron Jobs (7am diario), por línea de comandos:
+0 7 * * *   /usr/local/bin/php /home/USUARIO/public_html/habbit/cron/diario.php >> /home/USUARIO/habbit_cron.log 2>&1
+
+# Alternativa por web, si el hosting no deja ejecutar php en el cron (token = CRON_TOKEN):
+0 7 * * *   curl -s "https://webdeluxe.co/habbit/cron/diario.php?token=EL_TOKEN" >> /home/USUARIO/habbit_cron.log 2>&1
 ```
+- **Por web solo entra con el token** `CRON_TOKEN` de `config.php` (`hash_equals`); sin él responde 403. Antes
+  cualquiera podía dispararlo abriendo la URL. En el repositorio la constante queda **vacía** (vía web cerrada);
+  el valor real vive solo en el `config.php` de la copia de despliegue, como las claves de Brevo.
+- **Candado** (`flock` sobre un archivo en el directorio temporal): si ya hay una ejecución en curso, la segunda
+  se omite, para no mandar los mismos correos dos veces.
+- Al terminar guarda «fecha | resumen» en `parametros.cron_ultima_ejecucion` (`valor_texto`). Lo lee
+  `habbit_cron_ultima_ejecucion()`, y `administrador/dashboard.php` muestra un **aviso ámbar si lleva más de 36 h
+  sin correr** (o nunca corrió). En local ese aviso sale siempre, porque ahí no hay cron programado.
+- **Zona horaria**: `config.php` fija `America/Bogota` y `database.php` pone la conexión MySQL en la misma
+  (`SET time_zone`). Antes dependía del servidor: en XAMPP PHP estaba en `Europe/Berlin` y MySQL en Bogotá, 7 h
+  de diferencia en todo lo que compara `time()` con fechas de la BD (descuento puntual, plazos).
+- Para probarlo en local sin enviar correos reales, usar el Brevo falso (ver «Probar correos sin enviarlos») con
+  un script que defina `BREVO_API_URL` y haga `require` de `cron/diario.php`.
+
 Tareas: (1) `actualizarMora()` + `habbit_notif_mora()`, (2) `habbit_recordatorio_pago()` con días leídos de
 `parametros.dias_recordatorio_pago` (default 5), (3) `ReservaModel::cancelarVencidas()` y el aviso de las
-reservas que canceló (ver «Plazo de 24 h para pagar»), (4) `archivarPermisosVehiculoVencidos()`.
+reservas que canceló (ver «Plazo de 24 h para pagar»), (4) `archivarPermisosVehiculoVencidos()`,
+(5) `habbit_notif_facturas_nuevas()` para los correos de factura que un cobro dejó pendientes y
+(6) `EncuestaModel::activarProgramadas()` + `habbit_notif_encuesta_nueva()` por cada encuesta que publica.
 
 Los recordatorios usan `notif_recordatorio_enviada = 1` para no reenviar el mismo día.
 
@@ -976,6 +1002,26 @@ reenviaba a todos los que ya habían recibido el aviso. `marcarMoraNotificada()`
 pero ya no se usa.
 
 `habbit_recordatorio_pago()` sigue el mismo criterio: marca factura por factura al enviarla.
+
+### Envíos después de responder (03/10/2026)
+
+El cobro masivo, el aviso manual de mora y el aviso de encuesta nueva **responden primero al navegador y
+envían después**, con `habbit_responder_y_continuar($url)` (`config/helpers.php`): cierra la sesión, manda el
+redirect, llama a `fastcgi_finish_request()` si existe y deja el script corriendo sin límite de tiempo. Lo que
+venga después de llamarla ya no puede escribir en `$_SESSION`: los mensajes van **antes**.
+
+- **Cobro masivo** (`crearCobro()`): crea todas las facturas en **una transacción** con `'notificar' => true`
+  (`notif_factura_enviada = 0`), responde, y llama a `habbit_notif_facturas_nuevas($fm, $ids)`, que arma el
+  correo desde la BD y marca cada factura al salir el suyo (`$alEnviar` de `enviarLote()`). Si el envío se
+  corta, las que quedaron en `0` las manda el cron al día siguiente. El cron solo toma las que llevan **más de
+  30 min** pendientes, para no chocar con un envío en curso.
+- **Aviso manual de mora** (`notificarMora()`): el mensaje al admin ya no dice cuántos se enviaron (aún no se
+  sabe); el resultado real queda en `logs_auditoria` (`notificar_mora`: total → enviados).
+- `FacturaModel::crear()` sin `'notificar'` deja la columna en `NULL`: las facturas de reservas y la factura
+  individual (`crearFactura()`) no entran en esta cola.
+- Probado por HTTP con un Brevo falso que tarda 4 s: el admin recibió el redirect en 0,02 s y la factura pasó
+  de `0` a `1` al terminar el envío. La circular de noticias (`views/administrador/noticias.php`) conserva su
+  copia en línea del mismo patrón.
 
 ### Configuración SMTP (`config/config.php`)
 ```php
@@ -1279,7 +1325,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v28**)
+- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v29**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
   (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión
@@ -1365,7 +1411,7 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 El proyecto de trabajo sigue siendo `C:\xampp\htdocs\Kabash Retail_1` (con git y credenciales locales).
 Aparte existe **`C:\xampp\htdocs\habbit`**, una copia lista para subir al hosting: los mismos archivos
 pero **sin** `.git/`, `.gitignore`, `.gitattributes` ni `chatbot/node_modules/` (esos 65 MB de Node legacy
-no se usan), y con las credenciales de producción ya puestas. Al 02/10/2026 son 2036 archivos y pesa 22 MB (sincronizada ese día con el proyecto).
+no se usan), y con las credenciales de producción ya puestas. Al 02/10/2026 eran 2036 archivos y 22 MB. El 03/10/2026 se le llevaron los cambios de la factura (v28 incluida).
 
 > Al tocar código en el proyecto principal, la copia **no** se actualiza sola. Hay que volver a copiarla
 > (excluyendo lo de arriba) y reaplicar el bloque de configuración de producción, o copiar solo los
@@ -1441,7 +1487,9 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 3. Dar permisos de escritura a `uploads/`, `uploads/documentos/` y `chatbot/data/` (chmod 755)
 4. Verificar PHP >= 8.1 en cPanel → MultiPHP, y en **MultiPHP INI Editor** `upload_max_filesize = 10M`,
    `post_max_size = 64M`, `max_file_uploads = 20` (el `php_value` del `.htaccess` puede no aplicar con PHP-FPM)
-5. Configurar el cron diario (ver «Cron diario»), ajustando el usuario de cPanel en la ruta
+5. ~~Configurar el cron diario (ver «Cron diario»)~~ — hecho el 03/10/2026. En una instalación nueva hay que
+   repetirlo, ajustando el usuario de cPanel en la ruta, y comprobar al día siguiente que el aviso ámbar del panel
+   del admin desapareció
 6. Iniciar sesión como admin → Chatbot → Subir el PDF del manual
 
 > La BD `webdeluxe_wp516` (antes `webdeluxe_wp570`, cambiada el 30/09/2026) es la de un WordPress: sus
@@ -1465,7 +1513,7 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 
 **Fase**: **Modo prueba** (desde el 30/09/2026): funcionalidades core completas y desplegadas en webdeluxe.co
 solo para pruebas, todavía sin lanzamiento a un conjunto real. **Antes del lanzamiento a 600–1000 apartamentos**
-falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
+falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes). El cron ya está programado.
 
 ### Completados
 - Autenticación y 5 roles (titular, administrador, contador, celador, convivencia)
@@ -1557,6 +1605,19 @@ falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
 - **Reducción de código duplicado (02/10/2026)**, a partir de un análisis de SonarQube: migraciones con
   `habbit_migracion()`, código común de las vistas de solicitudes en `solicitudes.js`/`.css` y partials,
   menú del sidebar en forma corta, helpers para noticias y para proteger carpetas. jscpd: 6,98 % → 4,26 %
+- **Factura al pagar (03/10/2026, v28)**: «Pagar» abre la factura en formato documento (con botón PSE visual) y las
+  pagadas tienen «Ver factura» con el sello «Pagado»; al pie, la pieza `servicios_habbit.png`. El admin carga NIT,
+  dirección, teléfono, email e información legal en «Identidad del conjunto». `registrarPago()` ya no deja pagar
+  facturas ajenas. Ver «Factura al pagar»
+- **Cron diario listo para producción (03/10/2026)**: acceso web solo con `CRON_TOKEN`, candado contra ejecuciones
+  simultáneas, registro de la última ejecución con aviso en el panel del admin, y zona horaria `America/Bogota`
+  fijada en PHP y MySQL. Ver «Cron diario»
+- **Cron diario programado en cPanel (03/10/2026)**: lo dejó programado Michael. Si el aviso ámbar del panel del
+  admin («Las tareas automáticas diarias no se están ejecutando») vuelve a aparecer en producción, el cron dejó de
+  correr: revisar cPanel → Cron Jobs y `habbit_cron.log`
+- **Funciones a medias cerradas (03/10/2026, v29)**: las encuestas programadas ya se publican solas en su fecha y
+  se avisan por correo; el cobro masivo y el aviso manual de mora le responden al admin de inmediato y envían los
+  correos después, con reintento por el cron de los que no salgan. Ver «Envíos después de responder»
 - **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
   (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
   pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos
@@ -1574,20 +1635,14 @@ falta configurar el cron y pasar Brevo a un plan pago (ver Pendientes).
   revisar esas filas. Mientras tanto, todo conteo de apartamentos debe hacer `JOIN torres`
 - **Nombres con codificación rota**: el usuario 102 tiene el apellido guardado como `Garc’a` (un `’`, `E2 80 99`,
   donde iba la `í`). Probablemente viene de una importación desde Excel. Revisar si hay más y de dónde entran
-- **Encuestas programadas**: nada las pasa a `activa` cuando llega su fecha, así que nunca se publican ni se
-  notifican. Si se usan, hace falta activarlas en el cron (y disparar ahí el aviso `encuesta_nueva`)
 - **Duplicados que quedan** (jscpd, 02/10/2026): las tres pantallas de `views/auth/` (login, recuperar,
   verificar_2fa) comparten encabezado y estilos; `contador/dashboard.php` repite internamente la config de
   sus dos gráficas y comparte bloques con `contador/reporte.php`; `apartamentos.php`/`parqueaderos.php`/
   `dashboard.php` del admin comparten modales. (La carpeta `database/database/`, copia idéntica de `database/`
   que entró en el commit «version 66», se borró el 02/10/2026; se recupera con `git checkout`.)
-- Pasarela de pagos en línea
+- Pasarela de pagos en línea (el botón PSE de la factura hoy solo elige el método «pasarela»)
+- **Llenar los datos de la factura** (NIT, dirección, teléfono, email, información legal) en local y en producción:
+  la migración v28 crea las filas vacías y la factura no pinta los datos que falten
+- **Comprimir `assets/img/servicios_habbit.png`** (3,7 MB), que se descarga al abrir cada factura
 - **Pasar Brevo a un plan pago antes del lanzamiento real.** En modo prueba el gratuito (300 correos al día)
   basta; la facturación masiva de un conjunto real necesita ~1000 en un solo día
-- El cobro masivo (`crearCobro()`) y el aviso manual de mora (`notificarMora()`) **siguen corriendo dentro del
-  POST del admin**, pero ya no mandan correo por correo: acumulan y salen con `enviarLote()`, unas pocas
-  peticiones a Brevo para todo el conjunto. Si con 1000 apartamentos aún se acercara al timeout (crear 1000
-  facturas y renderizar 1000 plantillas), el paso siguiente sería una cola que procese el cron
-- **Configurar el cron diario en cPanel.** Desde que los avisos de mora salieron de las vistas, `cron/diario.php`
-  es el **único** camino por el que se envían mora y recordatorios: si no queda programado, no sale ninguno.
-  Es el paso 5 del checklist de despliegue y sigue sin hacerse

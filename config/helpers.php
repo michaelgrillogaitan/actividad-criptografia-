@@ -149,6 +149,26 @@ function habbit_datos_conjunto(): array
 }
 
 /**
+ * Última ejecución de cron/diario.php: ['fecha' => timestamp, 'resumen' => string], o null
+ * si nunca ha corrido. El cron la guarda en parametros.cron_ultima_ejecucion al terminar.
+ */
+function habbit_cron_ultima_ejecucion(): ?array
+{
+    try {
+        require_once ROOT_DIR . '/config/database.php';
+        $valor = Database::getConnection()
+            ->query("SELECT valor_texto FROM parametros WHERE clave = 'cron_ultima_ejecucion'")
+            ->fetchColumn();
+        if (!is_string($valor) || $valor === '') return null;
+        [$fecha, $resumen] = array_pad(explode(' | ', $valor, 2), 2, '');
+        $ts = strtotime($fecha);
+        return $ts ? ['fecha' => $ts, 'resumen' => $resumen] : null;
+    } catch (\Throwable $e) {
+        return null;
+    }
+}
+
+/**
  * URL del logo que el administrador subió para el conjunto, o null si aún no hay ninguno.
  * El archivo vive en uploads/logo_conjunto.<ext>, lo escribe routes/admin.php?action=subir_logo,
  * que borra las extensiones anteriores al subir: por eso solo puede existir una a la vez.
@@ -376,6 +396,149 @@ function habbit_notif_mora(FacturaModel $fm): void
         }
     } catch (\Throwable $e) {
         error_log('[Mora auto] ' . $e->getMessage());
+    }
+}
+
+/**
+ * Manda el redirect al navegador y deja el script corriendo, para hacer después lo que
+ * tarda (un lote de correos) sin tener al usuario esperando ni chocar con el timeout.
+ * Lo que venga después de llamarla ya no puede escribir en la sesión ni en la respuesta:
+ * los mensajes de $_SESSION hay que ponerlos ANTES.
+ */
+function habbit_responder_y_continuar(string $url): void
+{
+    session_write_close();
+    while (ob_get_level() > 0) { ob_end_clean(); }
+    header('Location: ' . $url);
+    header('Connection: close');
+    header('Content-Length: 0');
+    flush();
+    // Con PHP-FPM (el hosting) esto es lo que de verdad suelta la conexión.
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    }
+    ignore_user_abort(true);
+    set_time_limit(0);
+}
+
+/**
+ * Envía el correo de «factura nueva» (o de multa) de las facturas que lo tienen pendiente
+ * (facturas.notif_factura_enviada = 0) y marca cada una al salir su correo.
+ *
+ * Con $ids: las de un cobro recién creado (FacturaController::crearCobro(), ya respondido
+ * el navegador). Sin $ids: las que quedaron pendientes de corridas anteriores, desde
+ * cron/diario.php. Devuelve cuántos correos salieron.
+ */
+function habbit_notif_facturas_nuevas(FacturaModel $fm, ?array $ids = null): int
+{
+    // 30 min de margen para el cron: no pisar el envío inmediato de un cobro en curso.
+    $facturas = $fm->getFacturasSinNotificar($ids, 30);
+    if (empty($facturas)) return 0;
+
+    require_once ROOT_DIR . '/services/EmailService.php';
+
+    try {
+        $correos = [];
+        foreach ($facturas as $f) {
+            if (empty($f['email'])) {
+                // Sin correo no hay nada que enviar; se marca para no reintentarlo cada día.
+                $fm->marcarFacturaNotificada((int) $f['id']);
+                continue;
+            }
+            // Mismo cálculo que se aplicará al pagar, para que monto y fecha coincidan.
+            $descuento = $fm->getDescuentoPuntual($f);
+            $datosDesc = [
+                'descuento_monto' => $descuento['monto'] ?? 0,
+                'descuento_hasta' => $descuento ? date('Y-m-d H:i', $descuento['hasta']) : '',
+            ];
+            if ($f['concepto_tipo'] === 'multa') {
+                $html   = EmailService::renderPlantilla('factura_multa', [
+                    'residente_nombre'    => $f['residente_nombre'],
+                    'apartamento_torre'   => $f['torre_nombre'],
+                    'apartamento_numero'  => $f['apto_num'],
+                    'descripcion_multa'   => $f['concepto'],
+                    'articulo_reglamento' => '',
+                    'fecha_infraccion'    => date('Y-m-d', strtotime($f['creado_en'])),
+                    'monto'               => (float) $f['monto_base'],
+                    'total'               => (float) $f['monto_base'] + (float) $f['cargo_gestion'],
+                    'fecha_limite'        => $f['fecha_limite'],
+                    'base_url'            => BASE_URL,
+                    'tiene_adjunto'       => false,
+                ] + $datosDesc);
+                $asunto = 'Notificación de multa – Habbit';
+            } else {
+                $html   = EmailService::renderPlantilla('factura_administracion', [
+                    'residente_nombre'   => $f['residente_nombre'],
+                    'concepto_nombre'    => $f['concepto'],
+                    'apartamento_torre'  => $f['torre_nombre'],
+                    'apartamento_numero' => $f['apto_num'],
+                    'periodo'            => $f['periodo'],
+                    'monto_base'         => (float) $f['monto_base'],
+                    'cargo_gestion'      => (float) $f['cargo_gestion'],
+                    'cargo_mora'         => 0,
+                    'total'              => (float) $f['monto_base'] + (float) $f['cargo_gestion'],
+                    'fecha_limite'       => $f['fecha_limite'],
+                    'base_url'           => BASE_URL,
+                ] + $datosDesc);
+                $asunto = 'Nueva factura: ' . $f['concepto'] . ' – Habbit';
+            }
+            // La clave es el id de la factura: es lo que recibe el callback de abajo
+            $correos[(int) $f['id']] = ['email' => $f['email'], 'asunto' => $asunto, 'html' => $html];
+        }
+        // Se marca factura por factura al salir su correo: si el proceso se corta, el cron
+        // del día siguiente manda solo las que faltaron.
+        $enviados = (new EmailService())->enviarLote(
+            $correos,
+            fn($facturaId) => $fm->marcarFacturaNotificada((int) $facturaId)
+        );
+        if ($enviados < count($correos)) {
+            error_log('[Factura nueva] Se enviaron ' . $enviados . ' de ' . count($correos) . ' correos');
+        }
+        return $enviados;
+    } catch (\Throwable $e) {
+        error_log('[Factura nueva] ' . $e->getMessage());
+        return 0;
+    }
+}
+
+/**
+ * Aviso de encuesta nueva a los titulares que la pueden responder. Mismo HTML para todos,
+ * así que se arma una vez y sale por enviarLote(). Lo usan EncuestaController::crear()
+ * (encuesta activa) y cron/diario.php (encuesta programada que llega a su fecha).
+ * Devuelve cuántos correos salieron.
+ */
+function habbit_notif_encuesta_nueva(EncuestaModel $em, int $encuestaId): int
+{
+    try {
+        require_once ROOT_DIR . '/services/EmailService.php';
+        $encuesta = $em->getById($encuestaId);
+        if (!$encuesta) { return 0; }
+
+        $correos = $em->getDestinatarios($encuesta);
+        if (!$correos) { return 0; }
+
+        $alcance = 'Todo el conjunto';
+        if ($encuesta['destinatario'] === 'torre' && !empty($encuesta['torre_id'])) {
+            $torre   = Database::getConnection()->prepare("SELECT nombre FROM torres WHERE id = ?");
+            $torre->execute([(int) $encuesta['torre_id']]);
+            $alcance = $torre->fetchColumn() ?: 'Tu torre';
+        }
+
+        $html = EmailService::renderPlantilla('encuesta_nueva', [
+            'encuesta_id'  => $encuestaId,
+            'titulo'       => $encuesta['titulo'],
+            'pregunta'     => $encuesta['pregunta'],
+            'fecha_cierre' => $encuesta['fecha_cierre'],
+            'alcance'      => $alcance,
+            'base_url'     => BASE_URL,
+        ]);
+        $asunto = 'Nueva encuesta: ' . html_entity_decode($encuesta['titulo'], ENT_QUOTES, 'UTF-8') . ' – Habbit';
+
+        $mensajes = array_map(fn($email) => ['email' => $email, 'asunto' => $asunto, 'html' => $html], $correos);
+        return (new EmailService())->enviarLote($mensajes);
+    } catch (\Throwable $e) {
+        error_log('[Encuesta nueva] ' . $e->getMessage());
+        return 0;
     }
 }
 

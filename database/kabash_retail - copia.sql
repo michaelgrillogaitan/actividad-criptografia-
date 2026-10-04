@@ -37,7 +37,7 @@ DROP TABLE IF EXISTS medidas_ticket;
 DROP TABLE IF EXISTS comentarios_ticket;
 DROP TABLE IF EXISTS tickets;
 DROP TABLE IF EXISTS categorias_ticket;
-DROP TABLE IF EXISTS adjuntos_noticia;
+DROP TABLE IF EXISTS adjuntos_noticia;
 DROP TABLE IF EXISTS noticias;
 DROP TABLE IF EXISTS pagos;
 DROP TABLE IF EXISTS facturas;
@@ -286,6 +286,8 @@ CREATE TABLE facturas (
     status_archivado          TINYINT(1)    NOT NULL DEFAULT 0,
     notif_mora_enviada        TINYINT(1)    NOT NULL DEFAULT 0,
     notif_recordatorio_enviada TINYINT(1)   NOT NULL DEFAULT 0,
+    -- NULL = no aplica · 0 = falta el correo de factura nueva · 1 = enviado (v29)
+    notif_factura_enviada      TINYINT(1)   NULL DEFAULT NULL,
     generada_auto             TINYINT(1)    NOT NULL DEFAULT 0,
     creado_en        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     actualizado_en   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
