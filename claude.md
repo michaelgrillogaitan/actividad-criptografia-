@@ -486,6 +486,12 @@ Como casi toda la app usa `Auth::requerir('administrador')` (o listas que incluy
 ### Solo se crea por base de datos, nunca por la app
 - `UsuarioController::crear()` y `actualizar()` rechazan (con `UsuarioModel::esRolIngeniero($rolId)`) cualquier intento de asignar ese rol vía POST, sin importar el origen del request — la interfaz jamás puede crear ni convertir a nadie en `ingeniero`.
 - `database/kabash_retail.sql` y `database/kabash_retail - copia.sql` **sí siembran directamente** el único usuario con este rol (sección 12 del script, `rol_id = 6`, correo `michaelgrillito.apg12@gmail.com`) — es una decisión deliberada porque son instalaciones personales de Michael, no una plantilla genérica para terceros. La fila del rol en `roles` existe para integridad referencial; el usuario semilla existe porque así lo pidió explícitamente el dueño del proyecto.
+- **El usuario semilla se crea sin contraseña** (03/10/2026): `password_hash = '!'`, que no es un hash válido, así
+  que nadie entra con él hasta ponerle una. Antes los scripts traían el hash de una contraseña temporal conocida
+  (y la contraseña misma en un comentario), visibles en el repositorio. Tras importar: «¿Olvidaste tu contraseña?»
+  con ese correo (necesita el correo configurado), o un `UPDATE` con un hash generado en el equipo. **Ningún hash
+  ni contraseña va en un archivo del repositorio.** El historial de git sigue teniendo el hash viejo: por eso
+  cualquier instalación que aún use esa contraseña temporal debe cambiarla.
 - Para convertir a `ingeniero` cualquier otra cuenta ya existente: `UPDATE usuarios SET rol_id = (SELECT id FROM roles WHERE nombre='ingeniero') WHERE id = ?;` directo en la BD.
 
 ### 2FA igual que administrador
@@ -1471,6 +1477,8 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
   - **Toda `<table>` con `<th>`**: en una tabla de dos columnas tipo «rótulo / valor» (los totales de la factura) el
     rótulo es `<th scope="row">`, con `font-normal` si no va en negrita. Las tablas de los correos (`views/emails/`)
     van dentro de texto PHP y Sonar no las analiza: no se tocaron.
+  - **Sin hashes de contraseña ni contraseñas en el código**, tampoco en los `.sql` de instalación (ver «Solo se
+    crea por base de datos»).
   - **Sin `md5()` ni `sha1()`**, ni siquiera para algo inofensivo como un nombre de archivo: `hash('sha256', …)`
     (el candado de `cron/diario.php`).
   - **Lo que venga de fuera no entra crudo a `error_log()`**: en `EmailService` pasa por `paraLog()`, que quita
@@ -1761,6 +1769,25 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
   salen de `common.js`; y `contador/reporte.php` comparte con `administrador/facturas.php` el encabezado de la tabla
   de detalle (11 líneas) y el arranque de página. `npx jscpd` se queda colgado en este equipo: para medir, comparar
   los archivos a mano o usar SonarQube
+- **Cambiar la contraseña del usuario ingeniero** en local y en producción si sigue siendo la temporal que traían
+  los scripts de instalación (en local seguía siéndolo el 03/10/2026). Estuvo en el repositorio y sigue en su
+  historial
+- **Requisitos legales (anotado el 03/10/2026; nada de esto existe todavía en el código)**. Antes de operar con
+  un conjunto real:
+  - **Política de privacidad** (Ley 1581 de 2012): página con el texto, enlazada desde el login y desde dentro de
+    la app.
+  - **Consentimiento de tratamiento de datos**: pantalla al entrar que el usuario debe aceptar antes de usar la
+    plataforma, guardando quién aceptó, cuándo y qué versión del texto; si el texto cambia, se vuelve a pedir.
+  - **Términos y condiciones**: página propia, con su aceptación registrada igual.
+  - **Banner de cookies**: informativo, porque la app solo usa la cookie de sesión (necesaria para funcionar).
+  - Para construirlo faltan dos cosas de Michael: los **datos de la empresa** (razón social, NIT, dirección, correo
+    para reclamos) y **decidir quién es el responsable de los datos** (Habbit, cada conjunto, o el conjunto como
+    responsable y Habbit como encargado). Claude puede redactar los textos como borrador, pero **un abogado debe
+    revisarlos** antes de usarlos.
+  - Otros puntos legales por revisar con abogado/contador: que la tasa de mora configurada respete el tope de la
+    Ley 675 de 2001 (1,5 veces el interés bancario corriente; hoy el admin la edita a mano), si el documento que
+    la app llama «factura» debe llamarse «cuenta de cobro» (no es factura electrónica DIAN), y que el «costo de
+    gestión» por transacción esté informado y autorizado.
 - Pasarela de pagos en línea (el botón PSE de la factura hoy solo elige el método «pasarela»)
 - **Llenar los datos de la factura** (NIT, dirección, teléfono, email, información legal) en local y en producción:
   la migración v28 crea las filas vacías y la factura no pinta los datos que falten

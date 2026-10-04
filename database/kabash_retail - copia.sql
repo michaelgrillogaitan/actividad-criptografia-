@@ -687,13 +687,18 @@ ALTER TABLE pagos ADD INDEX idx_p_fecha   (fecha_pago);
 -- =============================================================
 --  12. USUARIO INICIAL (rol interno "ingeniero", NO administrador)
 --  Correo: michaelgrillito.apg12@gmail.com
---  IMPORTANTE: reemplaza este hash antes de ir a producción real.
---  Genera uno nuevo con PHP: echo password_hash('TuContraseña', PASSWORD_BCRYPT);
+--  El usuario se crea SIN contraseña utilizable: '!' no es un hash válido, así que nadie
+--  puede iniciar sesión con él hasta que se le ponga una. Este script no trae ninguna
+--  contraseña ni ningún hash (antes traía una temporal conocida, visible en el repositorio).
+--  Para ponerle contraseña después de importar, cualquiera de las dos:
+--    a) En el login → «¿Olvidaste tu contraseña?» con este correo: llega una clave temporal
+--       (necesita el envío de correo ya configurado).
+--    b) Generar un hash en tu equipo y guardarlo a mano, sin dejarlo en ningún archivo:
+--         php -r "echo password_hash('TuContraseña', PASSWORD_DEFAULT);"
+--         UPDATE usuarios SET password_hash = '<el hash>' WHERE email = 'michaelgrillito.apg12@gmail.com';
 -- =============================================================
--- Contraseña temporal: Habbit2026!  (cámbiala apenas inicies sesión)
 INSERT INTO usuarios (rol_id, nombre, apellido, email, documento_identidad, password_hash)
-VALUES (6, 'Super', 'Admin', 'michaelgrillito.apg12@gmail.com', '000000000',
-        '$2y$10$zSJS4PL0xT4qVNdMMY4aheJCokv0gAXo199Wwj3pboE6gfLV3pt9G');
+VALUES (6, 'Super', 'Admin', 'michaelgrillito.apg12@gmail.com', '000000000', '!');
 -- rol_id = 6 → "ingeniero" (ver INSERT INTO roles más arriba). Este es el único
 -- usuario que este script crea con ese rol — es intencional y exclusivo de
 -- esta instalación personal, no una plantilla para terceros.
