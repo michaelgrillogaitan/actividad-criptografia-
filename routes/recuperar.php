@@ -21,7 +21,7 @@ if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
 $db   = Database::getConnection();
 $stmt = $db->prepare(
-    "SELECT id, nombre, apellido FROM usuarios WHERE email = ? AND activo = 1 LIMIT 1"
+    "SELECT id, nombre, apellido, email FROM usuarios WHERE email = ? AND activo = 1 LIMIT 1"
 );
 $stmt->execute([$email]);
 $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -51,7 +51,8 @@ try {
         'password_temp'    => $tempPass,
         'base_url'         => BASE_URL,
     ]);
-    $mailer->enviar($email, 'Recuperación de contraseña – Habbit', $html);
+    // Se envía a la dirección guardada en la cuenta, no al texto que llegó del formulario.
+    $mailer->enviar($usuario['email'], 'Recuperación de contraseña – Habbit', $html);
 } catch (\Throwable) {}
 
 $_SESSION['success'] = 'Te enviamos una contraseña temporal. Revisa tu correo e ingresa con ella; luego cámbiala desde tu perfil.';

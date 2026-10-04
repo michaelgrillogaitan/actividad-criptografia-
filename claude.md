@@ -1463,6 +1463,12 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - **Reglas de SonarQube que ya se limpiaron (03/10/2026) y hay que respetar en código nuevo**:
   - **`Number.parseFloat()` / `Number.parseInt(x, 10)` / `Number.isNaN()`**, no las globales. Ojo con las fechas:
     `Number.isNaN(fecha)` es siempre `false` (no convierte); se escribe `Number.isNaN(fecha.getTime())`.
+  - **Sin `md5()` ni `sha1()`**, ni siquiera para algo inofensivo como un nombre de archivo: `hash('sha256', …)`
+    (el candado de `cron/diario.php`).
+  - **Lo que venga de fuera no entra crudo a `error_log()`**: en `EmailService` pasa por `paraLog()`, que quita
+    saltos de línea y caracteres de control y corta a 500 caracteres (direcciones de correo, respuestas de Brevo,
+    mensajes de excepción). `routes/recuperar.php` envía a la dirección **guardada en la cuenta**, no al texto
+    que llegó del formulario.
   - **Sin `autofocus`** en los formularios (se quitó de `recuperar.php` y `verificar_2fa.php`).
   - **Nada de `onclick` en `<div>`, `<tr>`, `<td>` ni `role="button"`**: lo que se pulsa es un `<button type="button">`
     (o un `<a>`). Dentro de un botón solo va contenido de frase: `<span class="block">`, no `<p>` ni `<div>`. Si

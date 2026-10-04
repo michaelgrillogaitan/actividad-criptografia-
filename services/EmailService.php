@@ -147,10 +147,10 @@ class EmailService
             return true;
 
         } catch (PHPMailerException $e) {
-            error_log('[EmailService] Error SMTP → ' . $destinatario . ': ' . $e->getMessage());
+            error_log('[EmailService] Error SMTP → ' . self::paraLog($destinatario) . ': ' . self::paraLog($e->getMessage()));
             return false;
         } catch (\Throwable $e) {
-            error_log('[EmailService] Error inesperado → ' . $destinatario . ': ' . $e->getMessage());
+            error_log('[EmailService] Error inesperado → ' . self::paraLog($destinatario) . ': ' . self::paraLog($e->getMessage()));
             return false;
         }
     }
@@ -196,7 +196,7 @@ class EmailService
                 $enviados += $this->enviarTandaBrevo($tanda, $alEnviar);
             }
         } catch (\Throwable $e) {
-            error_log('[EmailService] Error en el envío por lote: ' . $e->getMessage());
+            error_log('[EmailService] Error en el envío por lote: ' . self::paraLog($e->getMessage()));
         }
         return $enviados;
     }
@@ -288,11 +288,24 @@ class EmailService
     }
 
     /**
+     * Deja un texto apto para una línea del log: sin saltos de línea ni otros caracteres de
+     * control, y acotado a 500 caracteres. Las direcciones de correo y las respuestas de
+     * Brevo vienen de fuera; con un salto de línea dentro alguien podría fabricar entradas
+     * falsas en el log (inyección de registros).
+     */
+    private static function paraLog(string $texto): string
+    {
+        $limpio = str_replace(["\r", "\n"], ' ', $texto);
+        return substr((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $limpio), 0, 500);
+    }
+
+    /**
      * Hace la llamada HTTP a Brevo y devuelve el código de respuesta (0 si no hubo
      * respuesta). El remitente se añade aquí, así que ningún payload lo trae.
      */
     private function enviarBrevo(array $payload, string $contexto): int
     {
+        $contexto = self::paraLog($contexto);
         $payload['sender'] = ['email' => SMTP_FROM, 'name' => SMTP_FROM_NAME];
 
         try {
@@ -324,12 +337,12 @@ class EmailService
 
             if (!self::esExito($codigo)) {
                 error_log('[EmailService] Brevo HTTP ' . $codigo . ' → ' . $contexto . ': '
-                    . ($error !== '' ? $error : substr((string) $respuesta, 0, 500)));
+                    . self::paraLog($error !== '' ? $error : (string) $respuesta));
             }
             return $codigo;
 
         } catch (\Throwable $e) {
-            error_log('[EmailService] Error inesperado (Brevo) → ' . $contexto . ': ' . $e->getMessage());
+            error_log('[EmailService] Error inesperado (Brevo) → ' . $contexto . ': ' . self::paraLog($e->getMessage()));
             return 0;
         }
     }

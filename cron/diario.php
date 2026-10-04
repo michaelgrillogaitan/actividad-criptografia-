@@ -52,7 +52,9 @@ if (php_sapi_name() !== 'cli') {
 set_time_limit(0);
 
 // Una sola ejecución a la vez: dos corridas simultáneas mandarían los mismos correos.
-$candado = fopen(sys_get_temp_dir() . '/habbit_cron_' . md5($root) . '.lock', 'c');
+// El hash solo arma un nombre de archivo distinto por instalación (no protege nada), pero
+// se usa SHA-256 para no dejar un algoritmo débil en el código.
+$candado = fopen(sys_get_temp_dir() . '/habbit_cron_' . substr(hash('sha256', $root), 0, 32) . '.lock', 'c');
 if (!$candado || !flock($candado, LOCK_EX | LOCK_NB)) {
     exit('[' . date('Y-m-d H:i:s') . "] Ya hay una ejecución del cron en curso; esta se omite.\n");
 }
