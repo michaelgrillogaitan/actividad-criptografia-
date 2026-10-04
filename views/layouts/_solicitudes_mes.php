@@ -11,6 +11,7 @@
                     <span><?= htmlspecialchars($mesLabel) ?></span>
                     <i class="fa-solid fa-chevron-down text-slate-400 text-xs"></i>
                 </button>
+                <label for="mesInput" class="sr-only">Mes del reporte</label>
                 <input type="month" id="mesInput" tabindex="-1" aria-hidden="true"
                        value="<?= date('Y-m', strtotime($fechaDesde)) ?>"
                        class="absolute inset-0 w-full h-full opacity-0 pointer-events-none"

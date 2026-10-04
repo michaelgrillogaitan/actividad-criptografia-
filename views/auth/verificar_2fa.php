@@ -149,7 +149,7 @@ habbit_vista_cabecera_auth($pageTitle, false);
     <script>
     // Auto-submit al completar 6 dígitos
     document.getElementById('codigoInput').addEventListener('input', function () {
-        this.value = this.value.replace(/\D/g, '').slice(0, 6);
+        this.value = this.value.replaceAll(/\D/g, '').slice(0, 6);
         if (this.value.length === 6) {
             document.getElementById('form2fa').submit();
         }

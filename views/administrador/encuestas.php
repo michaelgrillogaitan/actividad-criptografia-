@@ -734,7 +734,7 @@ function descargarCSV() {
     var lines = [['Código','Título','Estado','Cierre','Votos','Tipo']];
     rows.forEach(function(r) {
         var cells = Array.from(r.querySelectorAll('td')).map(function(td) {
-            return '"' + td.innerText.replace(/"/g,'""').replace(/\n/g,' ').trim() + '"';
+            return '"' + td.innerText.replaceAll('"','""').replaceAll('\n',' ').trim() + '"';
         });
         if (cells.length) lines.push(cells);
     });

@@ -335,7 +335,7 @@ function abrirDetalle(t, rowEl) {
                 <input type="hidden" name="action"    value="comentario_interno">
                 <input type="hidden" name="ticket_id" value="${t.id}">
                 <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
-                <textarea name="comentario" rows="2" required placeholder="Escribe una nota interna sobre el caso…"
+                <textarea name="comentario" rows="2" required aria-label="Nota interna" placeholder="Escribe una nota interna sobre el caso…"
                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40"></textarea>
                 <button type="submit"
                         class="mt-1.5 w-full py-2 rounded-xl bg-slate-700 hover:bg-dark text-white text-xs font-semibold transition">
@@ -414,7 +414,7 @@ function abrirDetalle(t, rowEl) {
                 <input type="hidden" name="action"    value="resolver">
                 <input type="hidden" name="ticket_id" value="${t.id}">
                 <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
-                <textarea name="respuesta" rows="3" placeholder="Respuesta para el titular…"
+                <textarea name="respuesta" rows="3" aria-label="Respuesta para el titular" placeholder="Respuesta para el titular…"
                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40"></textarea>
                 <div class="flex gap-2 mt-2">
                     <button type="submit" name="decision" value="aprobado"
@@ -457,7 +457,7 @@ function abrirDetalle(t, rowEl) {
                 <input type="hidden" name="action"    value="responder">
                 <input type="hidden" name="ticket_id" value="${t.id}">
                 <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
-                <textarea name="comentario" required maxlength="500" rows="3"
+                <textarea name="comentario" required maxlength="500" rows="3" aria-label="Respuesta a quien radicó la solicitud"
                           placeholder="Escribe tu respuesta aquí..."
                           class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none placeholder:text-slate-300"></textarea>
                 <button type="submit"
@@ -476,7 +476,7 @@ function abrirDetalle(t, rowEl) {
                 <input type="hidden" name="action"    value="actualizar_estado">
                 <input type="hidden" name="ticket_id" value="${t.id}">
                 <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
-                <select name="estado"
+                <select name="estado" aria-label="Estado de la solicitud"
                         class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     ${estadoOpts}
                 </select>

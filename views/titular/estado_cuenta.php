@@ -213,8 +213,8 @@ $totalDeuda = array_sum(array_map(
     .fac-instante { color:#0b7a3b !important; }
     .fac-doc table { border-collapse:separate; border-spacing:0; width:100%; }
     .fac-doc td, .fac-doc th { padding:.7rem 1rem; }
-    .fac-sep td { border-top:3px solid #fff; }
-    .fac-sep td + td { border-left:3px solid #fff; }
+    .fac-sep td, .fac-sep th { border-top:3px solid #fff; }
+    .fac-sep th + td { border-left:3px solid #fff; }
     @media print {
         body * { visibility:hidden !important; }
         #modalPago, #modalPago .fac-doc:not(.hidden), #modalPago .fac-doc:not(.hidden) * { visibility:visible !important; }
@@ -363,12 +363,13 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
                     de pago, permitiendo al usuario visualizar el estado de su cuenta en tiempo real para
                     evitar reprocesos, reclamos, documentación y filas innecesarias.
                 </p>
+                <?php // Totales: cada fila lleva su rótulo como encabezado de fila (<th scope="row">). ?>
                 <table class="order-1 sm:order-2">
-                    <tr class="fac-gris fac-sep"><td class="text-center font-bold">Subtotal</td><td class="text-center font-bold w-40"><?= $fmtFac($subtotal) ?></td></tr>
-                    <tr class="fac-gris fac-sep"><td class="text-center">*Costo Gestión Transacción</td><td class="text-center"><?= $fmtFac($f['cargo_gestion']) ?></td></tr>
-                    <tr class="fac-gris fac-sep"><td class="text-center font-bold">Total</td><td class="text-center font-bold"><?= $fmtFac($totalFac) ?></td></tr>
+                    <tr class="fac-gris fac-sep"><th scope="row" class="text-center font-bold">Subtotal</th><td class="text-center font-bold w-40"><?= $fmtFac($subtotal) ?></td></tr>
+                    <tr class="fac-gris fac-sep"><th scope="row" class="text-center font-normal">*Costo Gestión Transacción</th><td class="text-center"><?= $fmtFac($f['cargo_gestion']) ?></td></tr>
+                    <tr class="fac-gris fac-sep"><th scope="row" class="text-center font-bold">Total</th><td class="text-center font-bold"><?= $fmtFac($totalFac) ?></td></tr>
                     <?php if ($descFac > 0): ?>
-                    <tr class="fac-verde fac-sep"><td class="text-center font-bold">Total con descuento por pronto pago</td><td class="text-center font-bold"><?= $fmtFac($totalFac - $descFac) ?></td></tr>
+                    <tr class="fac-verde fac-sep"><th scope="row" class="text-center font-bold">Total con descuento por pronto pago</th><td class="text-center font-bold"><?= $fmtFac($totalFac - $descFac) ?></td></tr>
                     <?php endif; ?>
                 </table>
             </div>

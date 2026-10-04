@@ -1463,6 +1463,14 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - **Reglas de SonarQube que ya se limpiaron (03/10/2026) y hay que respetar en código nuevo**:
   - **`Number.parseFloat()` / `Number.parseInt(x, 10)` / `Number.isNaN()`**, no las globales. Ojo con las fechas:
     `Number.isNaN(fecha)` es siempre `false` (no convierte); se escribe `Number.isNaN(fecha.getTime())`.
+  - **`replaceAll()` en vez de `replace()` con expresión regular global**: `texto.replaceAll('"', '""')` para un
+    carácter fijo, `texto.replaceAll(/\D/g, '')` cuando hace falta el patrón. Dentro de un atributo `oninput="…"`
+    se deja la forma con expresión regular: unas comillas dobles cerrarían el atributo.
+  - **Todo campo con su etiqueta**: `<label for="…">` (con `class="sr-only"` si no debe verse, como el selector de
+    mes) o `aria-label` en los campos que arma el JS (respuesta, nota interna, estado y documento de las solicitudes).
+  - **Toda `<table>` con `<th>`**: en una tabla de dos columnas tipo «rótulo / valor» (los totales de la factura) el
+    rótulo es `<th scope="row">`, con `font-normal` si no va en negrita. Las tablas de los correos (`views/emails/`)
+    van dentro de texto PHP y Sonar no las analiza: no se tocaron.
   - **Sin `md5()` ni `sha1()`**, ni siquiera para algo inofensivo como un nombre de archivo: `hash('sha256', …)`
     (el candado de `cron/diario.php`).
   - **Lo que venga de fuera no entra crudo a `error_log()`**: en `EmailService` pasa por `paraLog()`, que quita

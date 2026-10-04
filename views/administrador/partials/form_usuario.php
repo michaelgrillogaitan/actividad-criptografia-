@@ -24,7 +24,7 @@ if (!function_exists('habbit_vista_form_usuario')) {
 <div>
     <label for="<?= $fp ?>_documento" class="block text-xs font-medium text-slate-600 mb-1">Documento de identidad <span class="text-red-400 asterisco-doc">*</span></label>
     <input type="text" id="<?= $fp ?>_documento" name="documento_identidad" maxlength="10"
-           inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)"
+           inputmode="numeric" oninput="this.value=this.value.replaceAll(/\D/g,'').slice(0,10)"
            placeholder="Número de cédula o documento"
            class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
 </div>
@@ -40,7 +40,7 @@ if (!function_exists('habbit_vista_form_usuario')) {
         <label for="<?= $fp ?>_telefono" class="block text-xs font-medium text-slate-600 mb-1">Teléfono <span class="text-red-400 asterisco-tel">*</span></label>
         <input type="tel" id="<?= $fp ?>_telefono" name="telefono" maxlength="10"
                inputmode="numeric" placeholder="3XXXXXXXXX"
-               oninput="this.value=this.value.replace(/\D/g,'').slice(0,10);if(this.value&&this.value[0]!='3')this.value=('3'+this.value).slice(0,10)"
+               oninput="this.value=this.value.replaceAll(/\D/g,'').slice(0,10);if(this.value&&this.value[0]!='3')this.value=('3'+this.value).slice(0,10)"
                class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
     </div>
     <div>

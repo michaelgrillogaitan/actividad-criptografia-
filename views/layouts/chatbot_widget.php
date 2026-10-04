@@ -182,10 +182,10 @@ $avatarBot = '<div class="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 mt-
         // Convertir saltos de línea y listas básicas del bot
         const formattedText = isBot
             ? text
-                .replace(/\n{2,}/g, '</p><p class="mt-2">')
-                .replace(/\n/g, '<br>')
-                .replace(/^\* (.+)$/gm, '<li class="ml-4 list-disc">$1</li>')
-                .replace(/^(\d+)\. (.+)$/gm, '<li class="ml-4 list-decimal">$2</li>')
+                .replaceAll(/\n{2,}/g, '</p><p class="mt-2">')
+                .replaceAll('\n', '<br>')
+                .replaceAll(/^\* (.+)$/gm, '<li class="ml-4 list-disc">$1</li>')
+                .replaceAll(/^(\d+)\. (.+)$/gm, '<li class="ml-4 list-decimal">$2</li>')
             : escapeHtml(text);
 
         const bubble = document.createElement('div');
@@ -221,7 +221,7 @@ $avatarBot = '<div class="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 mt-
     }
 
     function escapeHtml(str) {
-        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        return str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
     }
 
     // ── Enviar mensaje ────────────────────────────────────────────────────────

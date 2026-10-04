@@ -61,7 +61,7 @@ function descargarCSV() {
         lines.push([
             t.id,
             `"${t.categoria}"`,
-            `"${t.titulo.replace(/"/g,'""')}"`,
+            `"${t.titulo.replaceAll('"','""')}"`,
             `"${t.creador}"`,
             t.prioridad,
             t.estado,
@@ -152,7 +152,7 @@ function solHtmlDocumentos(t, puedeAdjuntar, textos) {
             <input type="hidden" name="action"    value="subir_documento">
             <input type="hidden" name="ticket_id" value="${t.id}">
             <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
-            <input type="file" name="documento" required
+            <input type="file" name="documento" required aria-label="Documento a adjuntar"
                    accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                    class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0
                           file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-600 hover:file:bg-slate-200
