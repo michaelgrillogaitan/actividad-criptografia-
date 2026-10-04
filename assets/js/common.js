@@ -55,6 +55,83 @@ function htmlResidentesHogar(residentes, hayTitular) {
     return `<div class="bg-slate-50 rounded-xl px-4 divide-y divide-slate-100">${filas}</div>`;
 }
 
+// Tabla «Facturas recientes» del detalle de un apartamento (mismas dos vistas que
+// htmlResidentesHogar). Devuelve el HTML: la tabla, o el aviso si no hay ninguna.
+function htmlFacturasRecientes(facturas) {
+    if (facturas.length === 0) {
+        return `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin facturas registradas</p>`;
+    }
+    const colores = { pagado: 'bg-green-100 text-green-700', pendiente: 'bg-yellow-100 text-yellow-700', mora: 'bg-red-100 text-red-700' };
+    const filas = facturas.map(f => {
+        const badge   = colores[f.estado] ?? 'bg-slate-100 text-slate-600';
+        const periodo = new Date(f.periodo + 'T12:00:00').toLocaleDateString('es-CO', { month: 'short', year: 'numeric' });
+        const mora    = parseFloat(f.mora_acumulada || 0);
+        return `
+            <tr class="border-b border-slate-50 last:border-0">
+                <td class="py-2.5 pr-3 pl-4 text-xs text-slate-600 max-w-[140px] truncate">${escHtml(f.concepto)}</td>
+                <td class="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">${periodo}</td>
+                <td class="py-2.5 pr-3 text-xs font-semibold text-dark whitespace-nowrap text-right">${fmt(f.total)}</td>
+                <td class="py-2.5 pr-3 text-xs text-right ${mora > 0 ? 'text-red-500 font-medium' : 'text-slate-300'} whitespace-nowrap">${mora > 0 ? fmt(mora) : '—'}</td>
+                <td class="py-2.5 text-right">
+                    <span class="${badge} text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize whitespace-nowrap">${f.estado}</span>
+                </td>
+            </tr>`;
+    }).join('');
+    return `
+        <div class="bg-slate-50 rounded-xl overflow-hidden">
+            <table class="w-full text-left">
+                <thead>
+                    <tr class="text-[10px] uppercase tracking-wide text-slate-400 border-b border-slate-200">
+                        <th class="px-4 pt-2.5 pb-1.5 font-medium">Concepto</th>
+                        <th class="pt-2.5 pb-1.5 pr-3 font-medium">Período</th>
+                        <th class="pt-2.5 pb-1.5 pr-3 font-medium text-right">Total</th>
+                        <th class="pt-2.5 pb-1.5 pr-3 font-medium text-right">Mora</th>
+                        <th class="pt-2.5 pb-1.5 font-medium text-right pr-4">Estado</th>
+                    </tr>
+                </thead>
+                <tbody class="px-4">${filas}</tbody>
+            </table>
+            <div class="px-4 pb-2.5"></div>
+        </div>`;
+}
+
+// Buscador con lista desplegable de resultados (administrador/apartamentos.php y
+// administrador/parqueaderos.php). Cada vista pone lo suyo:
+//   buscar(q) → arreglo de resultados para el texto q (ya en minúsculas); se muestran 12.
+//   fila(r)   → { alAbrir: 'código del onclick', fondo: 'clase del recuadro del ícono',
+//                 icono: 'clases del <i>', cuerpo: 'HTML de las dos líneas de texto' }
+// Este archivo se carga con defer: llamarla dentro de DOMContentLoaded, no al vuelo.
+function buscadorDesplegable(idInput, idCaja, buscar, fila) {
+    const inp = document.getElementById(idInput);
+    const box = document.getElementById(idCaja);
+    if (!inp || !box) return;
+
+    inp.addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        if (!q) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+
+        const hits = buscar(q).slice(0, 12);
+        box.innerHTML = !hits.length
+            ? '<p class="text-sm text-slate-400 text-center py-5">Sin resultados</p>'
+            : hits.map(r => {
+                const f = fila(r);
+                return `
+                <button onclick="${f.alAbrir}; document.getElementById('${idCaja}').classList.add('hidden')"
+                        class="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-slate-50 border-b border-slate-50 last:border-0 transition">
+                    <div class="w-8 h-8 rounded-lg ${f.fondo} flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid ${f.icono} text-xs"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">${f.cuerpo}</div>
+                </button>`;
+            }).join('');
+        box.classList.remove('hidden');
+    });
+
+    document.addEventListener('click', e => {
+        if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.add('hidden');
+    });
+}
+
 function fmt(n) {
     return '$' + Number.parseFloat(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
 }

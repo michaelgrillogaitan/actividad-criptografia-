@@ -583,12 +583,6 @@ const vehiculoInfo = {
 };
 const spotColor = { carro: 'bg-blue-50 text-blue-600', moto: 'bg-indigo-50 text-indigo-600' };
 const spotIcon  = { carro: 'fa-car', moto: 'fa-motorcycle' };
-const estadoBadge = {
-    pagado:   'bg-green-100 text-green-700',
-    pendiente:'bg-yellow-100 text-yellow-700',
-    mora:     'bg-red-100 text-red-700',
-};
-
 function abrirDetalleApto(id) {
     const d = aptoMapDash[id];
     if (!d) return;
@@ -662,38 +656,7 @@ function abrirDetalleApto(id) {
 
     // ── Facturas recientes ───────────────────────────────────────
     const facEl = document.getElementById('da-facturas');
-    if (d.facturas.length === 0) {
-        facEl.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin facturas registradas.</p>`;
-    } else {
-        const filas = d.facturas.map(f => {
-            const b   = estadoBadge[f.estado] ?? 'bg-slate-100 text-slate-600';
-            const per = new Date(f.periodo+'T12:00:00').toLocaleDateString('es-CO',{month:'short',year:'numeric'});
-            const mora = parseFloat(f.mora_acumulada||0);
-            return `<tr class="border-b border-slate-50 last:border-0">
-                <td class="py-2 pr-2 text-xs text-slate-600 max-w-[130px] truncate pl-4">${esc(f.concepto)}</td>
-                <td class="py-2 pr-2 text-xs text-slate-400 whitespace-nowrap">${per}</td>
-                <td class="py-2 pr-2 text-xs font-semibold text-dark text-right whitespace-nowrap">${fmt(f.total)}</td>
-                <td class="py-2 pr-2 text-xs text-right whitespace-nowrap ${mora>0?'text-red-500 font-medium':'text-slate-300'}">${mora>0?fmt(mora):'—'}</td>
-                <td class="py-2 pr-4 text-right">
-                    <span class="${b} text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize">${f.estado}</span>
-                </td>
-            </tr>`;
-        }).join('');
-        facEl.innerHTML = `
-            <div class="bg-slate-50 rounded-xl overflow-hidden">
-                <table class="w-full">
-                    <thead><tr class="text-[10px] uppercase tracking-wide text-slate-400 border-b border-slate-200">
-                        <th class="px-4 pt-2 pb-1.5 font-medium text-left">Concepto</th>
-                        <th class="pt-2 pb-1.5 pr-2 font-medium text-left">Período</th>
-                        <th class="pt-2 pb-1.5 pr-2 font-medium text-right">Total</th>
-                        <th class="pt-2 pb-1.5 pr-2 font-medium text-right">Mora</th>
-                        <th class="pt-2 pb-1.5 pr-4 font-medium text-right">Estado</th>
-                    </tr></thead>
-                    <tbody>${filas}</tbody>
-                </table>
-                <div class="pb-2"></div>
-            </div>`;
-    }
+    facEl.innerHTML = htmlFacturasRecientes(d.facturas);   // assets/js/common.js
 
     // Deuda en mora destacada — limpiar banner anterior antes de insertar
     facEl.parentElement.querySelectorAll('.da-deuda-banner').forEach(el => el.remove());

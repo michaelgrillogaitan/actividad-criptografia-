@@ -654,12 +654,6 @@ const parqueoLabel = {
     ambos:   { texto: 'Carro y moto',  clase: 'bg-indigo-50 text-indigo-600', icon: 'fa-square-parking' },
 };
 
-const estadoBadge = {
-    pagado:   'bg-green-100 text-green-700',
-    pendiente:'bg-yellow-100 text-yellow-700',
-    mora:     'bg-red-100 text-red-700',
-};
-
 function abrirDetalle(id) {
     const d = aptoData[id];
     if (!d) return;
@@ -755,43 +749,7 @@ function abrirDetalle(id) {
 
     // ── Facturas recientes ───────────────────────────────────────────
     const facBloque = document.getElementById('det-facturas-bloque');
-    if (d.facturas.length === 0) {
-        facBloque.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin facturas registradas</p>`;
-    } else {
-        const filas = d.facturas.map(f => {
-            const badge   = estadoBadge[f.estado] ?? 'bg-slate-100 text-slate-600';
-            const periodo = new Date(f.periodo + 'T12:00:00').toLocaleDateString('es-CO', { month: 'short', year: 'numeric' });
-            const mora    = parseFloat(f.mora_acumulada || 0);
-            return `
-                <tr class="border-b border-slate-50 last:border-0">
-                    <td class="py-2.5 pr-3 text-xs text-slate-600 max-w-[140px] truncate">${escHtml(f.concepto)}</td>
-                    <td class="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">${periodo}</td>
-                    <td class="py-2.5 pr-3 text-xs font-semibold text-dark whitespace-nowrap text-right">${fmt(f.total)}</td>
-                    <td class="py-2.5 pr-3 text-xs text-right ${mora > 0 ? 'text-red-500 font-medium' : 'text-slate-300'} whitespace-nowrap">${mora > 0 ? fmt(mora) : '—'}</td>
-                    <td class="py-2.5 text-right">
-                        <span class="${badge} text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize whitespace-nowrap">${f.estado}</span>
-                    </td>
-                </tr>`;
-        }).join('');
-        facBloque.innerHTML = `
-            <div class="bg-slate-50 rounded-xl overflow-hidden">
-                <table class="w-full text-left">
-                    <thead>
-                        <tr class="text-[10px] uppercase tracking-wide text-slate-400 border-b border-slate-200">
-                            <th class="px-4 pt-2.5 pb-1.5 font-medium">Concepto</th>
-                            <th class="pt-2.5 pb-1.5 pr-3 font-medium">Período</th>
-                            <th class="pt-2.5 pb-1.5 pr-3 font-medium text-right">Total</th>
-                            <th class="pt-2.5 pb-1.5 pr-3 font-medium text-right">Mora</th>
-                            <th class="pt-2.5 pb-1.5 font-medium text-right pr-4">Estado</th>
-                        </tr>
-                    </thead>
-                    <tbody class="px-4">${filas}</tbody>
-                </table>
-                <div class="px-4 pb-2.5"></div>
-            </div>`;
-        // Indenta las celdas de la tabla con padding izquierdo en la primera columna
-        facBloque.querySelectorAll('tbody td:first-child').forEach(td => td.classList.add('pl-4'));
-    }
+    facBloque.innerHTML = htmlFacturasRecientes(d.facturas);   // assets/js/common.js
 
     document.getElementById('modalDetalle')?.classList.remove('hidden');
 }
@@ -852,52 +810,26 @@ document.addEventListener('click', e => {
 });
 
 // ── Buscador celador (Torres) ─────────────────────────────────────────────
-(function () {
-    const inp = document.getElementById('buscadorTorres');
-    const box = document.getElementById('buscadorTorresResultados');
-    if (!inp || !box) return;
-
-    inp.addEventListener('input', function () {
-        const q = this.value.trim().toLowerCase();
-        if (!q) { box.innerHTML = ''; box.classList.add('hidden'); return; }
-
-        const hits = [];
-        for (const [id, a] of Object.entries(aptoData)) {
-            const nombre = (a.titular?.nombre ?? '').toLowerCase();
-            const torre  = (a.torre  ?? '').toLowerCase();
-            const num    = (a.numero ?? '').toLowerCase();
-            if (torre.includes(q) || num.includes(q) || nombre.includes(q)) {
-                hits.push({id, ...a});
-                if (hits.length >= 12) break;
-            }
-        }
-
-        if (!hits.length) {
-            box.innerHTML = '<p class="text-sm text-slate-400 text-center py-5">Sin resultados</p>';
-        } else {
-            box.innerHTML = hits.map(a => {
-                const titNombre = a.titular ? escHtml(a.titular.nombre) : '<span class="text-slate-400">Sin titular</span>';
-                const placa = a.titular?.placa ? `<span class="text-[10px] font-mono bg-slate-100 px-1.5 py-0.5 rounded-full ml-1">${escHtml(a.titular.placa)}</span>` : '';
-                return `
-                <button onclick="abrirDetalle(${a.id}); document.getElementById('buscadorTorresResultados').classList.add('hidden')"
-                        class="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-slate-50 border-b border-slate-50 last:border-0 transition">
-                    <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                        <i class="fa-solid fa-door-open text-primary text-xs"></i>
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <p class="text-sm font-semibold text-dark leading-tight">${escHtml(a.torre)} – Apto ${escHtml(a.numero)}</p>
-                        <p class="text-xs text-slate-500 truncate">${titNombre}${placa}</p>
-                    </div>
-                </button>`;
-            }).join('');
-        }
-        box.classList.remove('hidden');
-    });
-
-    document.addEventListener('click', e => {
-        if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.add('hidden');
-    });
-})();
+// Buscador de apartamentos por torre, número o titular (esqueleto en assets/js/common.js)
+document.addEventListener('DOMContentLoaded', () => buscadorDesplegable(
+    'buscadorTorres', 'buscadorTorresResultados',
+    q => Object.entries(aptoData)
+        .filter(([, a]) => (a.torre ?? '').toLowerCase().includes(q)
+                        || (a.numero ?? '').toLowerCase().includes(q)
+                        || (a.titular?.nombre ?? '').toLowerCase().includes(q))
+        .map(([id, a]) => ({id, ...a})),
+    a => {
+        const titNombre = a.titular ? escHtml(a.titular.nombre) : '<span class="text-slate-400">Sin titular</span>';
+        const placa = a.titular?.placa ? `<span class="text-[10px] font-mono bg-slate-100 px-1.5 py-0.5 rounded-full ml-1">${escHtml(a.titular.placa)}</span>` : '';
+        return {
+            alAbrir: `abrirDetalle(${a.id})`,
+            fondo:   'bg-primary/10',
+            icono:   'fa-door-open text-primary',
+            cuerpo:  `<p class="text-sm font-semibold text-dark leading-tight">${escHtml(a.torre)} – Apto ${escHtml(a.numero)}</p>
+                      <p class="text-xs text-slate-500 truncate">${titNombre}${placa}</p>`,
+        };
+    }
+));
 </script>
 
 </div></body></html>

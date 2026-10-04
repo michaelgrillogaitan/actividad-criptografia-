@@ -13,7 +13,7 @@ $filasMorosidad = [
 if (!empty($resumenConPendientes)) {
     $filasMorosidad[] = ['fa-clock', 'Apartamentos pendientes', $cartera['pendiente']];
 }
-$filasMorosidad[] = ['fa-circle-dollar-to-slot', 'Mora promedio', '$' . number_format($moraPromedio, 0, ',', '.')];
+$filasMorosidad[] = ['fa-circle-dollar-to-slot', 'Deuda promedio en mora', '$' . number_format($moraPromedio, 0, ',', '.')];
 $filasMorosidad[] = ['fa-arrow-trend-up', 'Mayor deuda', $mayorDeuda
     ? '$' . number_format($mayorDeuda['deuda_total'], 0, ',', '.') . ' (' . $mayorDeuda['torre'] . ' ' . $mayorDeuda['apto'] . ')'
     : '—'];

@@ -806,67 +806,32 @@ document.getElementById('modalZona')?.addEventListener('click', function(e) {
 });
 
 // ── Buscador celador (Parqueaderos) ───────────────────────────────────────
-(function () {
-    const inp = document.getElementById('buscadorParqueaderos');
-    const box = document.getElementById('buscadorParqResultados');
-    if (!inp || !box) return;
-
-    inp.addEventListener('input', function () {
-        const q = this.value.trim().toLowerCase();
-        if (!q) { box.innerHTML = ''; box.classList.add('hidden'); return; }
-
-        const hits = [];
-        for (const [zonaId, z] of Object.entries(zonasData)) {
-            const esCarro = z.tipo === 'carro';
-            for (const spot of z.spots) {
-                const num   = (spot.numero ?? '').toLowerCase();
-                const placa = (spot.placa  ?? '').toLowerCase();
-                if (num.includes(q) || placa.includes(q)) {
-                    hits.push({zonaId, zonaNombre: z.nombre, tipo: z.tipo, esCarro, ...spot});
-                    if (hits.length >= 12) break;
-                }
-            }
-            if (hits.length >= 12) break;
-        }
-
-        if (!hits.length) {
-            box.innerHTML = '<p class="text-sm text-slate-400 text-center py-5">Sin resultados</p>';
-        } else {
-            box.innerHTML = hits.map(h => {
-                const ocupado   = !!h.asignacion_id;
-                const titular   = ocupado ? escHtml((h.nombre ?? '') + ' ' + (h.apellido ?? '')).trim() : 'Libre';
-                const placaBadge = h.placa
-                    ? `<span class="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">${escHtml(h.placa)}</span>`
-                    : '';
-                const iconColor = h.esCarro ? 'text-blue-500' : 'text-indigo-500';
-                const iconName  = h.esCarro ? 'fa-car' : 'fa-motorcycle';
-                const estadoBg  = ocupado ? 'bg-primary/10' : 'bg-green-50';
-                const estadoTxt = ocupado ? 'text-primary' : 'text-green-600';
-                return `
-                <button onclick="abrirZona(${h.zonaId}); document.getElementById('buscadorParqResultados').classList.add('hidden')"
-                        class="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-slate-50 border-b border-slate-50 last:border-0 transition">
-                    <div class="w-8 h-8 rounded-lg ${estadoBg} flex items-center justify-center flex-shrink-0">
-                        <i class="fa-solid ${iconName} ${iconColor} text-xs"></i>
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <p class="text-sm font-semibold text-dark leading-tight">
-                            ${escHtml(h.zonaNombre)} · Puesto <span class="font-mono">${escHtml(h.numero)}</span>
-                        </p>
-                        <p class="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
-                            <span class="${estadoTxt} font-medium">${titular}</span>
-                            ${placaBadge}
-                        </p>
-                    </div>
-                </button>`;
-            }).join('');
-        }
-        box.classList.remove('hidden');
-    });
-
-    document.addEventListener('click', e => {
-        if (!inp.contains(e.target) && !box.contains(e.target)) box.classList.add('hidden');
-    });
-})();
+// Buscador de puestos por número o placa (esqueleto en assets/js/common.js)
+document.addEventListener('DOMContentLoaded', () => buscadorDesplegable(
+    'buscadorParqueaderos', 'buscadorParqResultados',
+    q => Object.entries(zonasData).flatMap(([zonaId, z]) => z.spots
+        .filter(spot => (spot.numero ?? '').toLowerCase().includes(q) || (spot.placa ?? '').toLowerCase().includes(q))
+        .map(spot => ({zonaId, zonaNombre: z.nombre, tipo: z.tipo, esCarro: z.tipo === 'carro', ...spot}))),
+    h => {
+        const ocupado    = !!h.asignacion_id;
+        const titular    = ocupado ? escHtml((h.nombre ?? '') + ' ' + (h.apellido ?? '')).trim() : 'Libre';
+        const placaBadge = h.placa
+            ? `<span class="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">${escHtml(h.placa)}</span>`
+            : '';
+        return {
+            alAbrir: `abrirZona(${h.zonaId})`,
+            fondo:   ocupado ? 'bg-primary/10' : 'bg-green-50',
+            icono:   h.esCarro ? 'fa-car text-blue-500' : 'fa-motorcycle text-indigo-500',
+            cuerpo:  `<p class="text-sm font-semibold text-dark leading-tight">
+                          ${escHtml(h.zonaNombre)} · Puesto <span class="font-mono">${escHtml(h.numero)}</span>
+                      </p>
+                      <p class="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+                          <span class="${ocupado ? 'text-primary' : 'text-green-600'} font-medium">${titular}</span>
+                          ${placaBadge}
+                      </p>`,
+        };
+    }
+));
 </script>
 
 </div></body></html>

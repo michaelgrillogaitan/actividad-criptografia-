@@ -1111,6 +1111,10 @@ se puso cuando la BD local tenía 100 apartamentos huérfanos (torres 1–5 borr
 el total; se limpiaron el 03/10/2026 y hoy la app ya no deja crear huérfanos (ver «Eliminar torres y
 apartamentos»), pero el JOIN se conserva como defensa.
 
+**«Deuda promedio en mora»** (antes «Mora promedio») del resumen de morosidad: `getMoraPromedio()` promedia la deuda
+**vencida** por apartamento en mora. Antes sumaba también las facturas pendientes sin vencer y mostraba $304.000
+con 0 apartamentos en mora. «Mayor deuda» sí incluye pendientes, a propósito: es deuda total, no mora.
+
 ### Formatos de exportación
 | Formato | Contenido |
 |---|---|
@@ -1428,8 +1432,13 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
   `titular/reservas.php` y en el correo `reserva_pendiente_pago`, que mostraban «03/10/2026 l s 14:00»
 - **`assets/js/common.js` se carga con `?v=<filemtime>`** (`views/layouts/head.php`): al agregarle una función,
   el navegador de quien ya tenía la copia vieja la recarga. Sin eso, una vista que use la función nueva falla
-  hasta que el usuario refresque a mano. Ahí vive `htmlResidentesHogar()`, que usan `administrador/apartamentos.php`
-  y `administrador/dashboard.php`
+  hasta que el usuario refresque a mano. Ahí viven `htmlResidentesHogar()` y `htmlFacturasRecientes()` (los dos
+  paneles de detalle de apartamento: `administrador/apartamentos.php` y `administrador/dashboard.php`) y
+  `buscadorDesplegable()` (los buscadores de apartamentos y de parqueaderos). **El archivo se carga con `defer`**:
+  una función suya se puede usar dentro de un `onclick` o de otra función, pero una llamada suelta en el
+  `<script>` de la vista corre antes de que exista — va dentro de `DOMContentLoaded`, como los dos buscadores
+- **Los buscadores de `apartamentos.php` y `parqueaderos.php` solo los ve el celador** (van dentro de
+  `if ($esCelador)`). Probarlos como administrador no encuentra el `<input>` y parece que no funcionan
 - **Probar una vista como otro rol por HTTP** (sin pasar por el login ni el 2FA): crear la sesión desde PHP CLI con
   `session_save_path('C:/xampp/tmp')` + `session_id('algo')`, poner `usuario_id`, `usuario_rol`,
   `_csrf_token` y todos los `_migrated_vN = true`, y mandar la cookie `PHPSESSID=algo` con `curl`. Borrar
@@ -1694,6 +1703,9 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
   así en el Excel importado
 - **Eliminar zonas de parqueo (03/10/2026)**: el admin elimina una zona con sus puestos desde «Editar zona», solo si
   ningún puesto está asignado. Ver «Eliminar una zona»
+- **Últimos detalles (03/10/2026)**: «Deuda promedio en mora» ya solo cuenta la deuda vencida; y los buscadores
+  de apartamentos y parqueaderos, más la tabla de facturas recientes de los dos paneles de detalle, salen de
+  funciones compartidas en `common.js`
 - **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
   (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
   pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos
@@ -1702,11 +1714,11 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
   apartamentos huérfanos; filtros de solicitudes y pantalla de encuestas usables en celular
 
 ### Pendientes
-- **Duplicados que quedan** (03/10/2026): los buscadores de `apartamentos.php` y `parqueaderos.php` comparten el
-  esqueleto (abrir/cerrar la lista de resultados) pero cada uno arma resultados distintos; `abrirDetalle()` de
-  apartamentos y `abrirDetalleApto()` del inicio del admin pintan casi el mismo panel con ids distintos; y
-  `contador/reporte.php` comparte dos bloques cortos con `administrador/facturas.php`. `npx jscpd` se queda colgado
-  en este equipo: para medir, comparar los archivos a mano o usar SonarQube
+- **Duplicados que quedan** (03/10/2026): `abrirDetalle()` de apartamentos y `abrirDetalleApto()` del inicio del
+  admin siguen siendo dos funciones (ids y datos distintos), aunque sus bloques de residentes y de facturas ya
+  salen de `common.js`; y `contador/reporte.php` comparte con `administrador/facturas.php` el encabezado de la tabla
+  de detalle (11 líneas) y el arranque de página. `npx jscpd` se queda colgado en este equipo: para medir, comparar
+  los archivos a mano o usar SonarQube
 - Pasarela de pagos en línea (el botón PSE de la factura hoy solo elige el método «pasarela»)
 - **Llenar los datos de la factura** (NIT, dirección, teléfono, email, información legal) en local y en producción:
   la migración v28 crea las filas vacías y la factura no pinta los datos que falten

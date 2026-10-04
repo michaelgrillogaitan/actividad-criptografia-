@@ -597,12 +597,17 @@ class FacturaModel extends BaseModel {
         )->fetchColumn();
     }
 
+    // Deuda vencida promedio por apartamento en mora (la fila «Deuda promedio en mora» del
+    // resumen de morosidad). Antes promediaba también las facturas pendientes sin vencer, y
+    // mostraba un valor aunque no hubiera nadie en mora.
     public function getMoraPromedio(): float {
         return (float)$this->query(
             "SELECT COALESCE(AVG(deuda), 0) FROM (
-                SELECT SUM(total) AS deuda FROM facturas
-                WHERE estado IN ('pendiente','mora') AND status_archivado = 0
-                GROUP BY apartamento_id
+                SELECT SUM(f.total) AS deuda FROM facturas f
+                JOIN apartamentos a ON a.id = f.apartamento_id
+                JOIN torres t       ON t.id = a.torre_id
+                WHERE f.estado = 'mora' AND f.status_archivado = 0
+                GROUP BY f.apartamento_id
              ) t"
         )->fetchColumn();
     }
