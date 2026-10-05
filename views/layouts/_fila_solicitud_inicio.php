@@ -34,6 +34,21 @@ if (!function_exists('habbit_vista_fila_solicitud_inicio')) {
                                         <?= htmlspecialchars(($t['creador_torre'] ?? '') . ' · Apto ' . $t['creador_apto']) ?>
                                     </span>
                                     <?php endif; ?>
+                                    <?php // Antecedentes de quien radicó (los mismos del detalle): llamados de atención
+                                          // vigentes, solo si es titular, y solicitudes radicadas en total.
+                                    $ant = habbit_sol_antecedentes((int) ($t['creado_por'] ?? 0));
+                                    $nSol = $ant['solicitudes']; ?>
+                                    <span class="block text-[11px] mt-0.5 whitespace-nowrap">
+                                        <?php if (($t['creador_rol'] ?? '') === 'titular'): ?>
+                                        <?php if ($ant['llamados'] > 0): ?>
+                                        <span class="text-red-600 font-semibold"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i><?= $ant['llamados'] ?> <?= $ant['llamados'] === 1 ? 'llamado' : 'llamados' ?></span>
+                                        <?php else: ?>
+                                        <span class="text-slate-400">Sin llamados</span>
+                                        <?php endif; ?>
+                                        <span class="text-slate-300">·</span>
+                                        <?php endif; ?>
+                                        <span class="text-slate-400"><?= $nSol ?> <?= $nSol === 1 ? 'solicitud' : 'solicitudes' ?></span>
+                                    </span>
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     <span class="<?= $prioBadge ?> text-xs font-semibold px-2.5 py-1 rounded-full">

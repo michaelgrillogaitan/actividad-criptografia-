@@ -293,8 +293,43 @@ function habbit_sol_documentos(array $documentos, callable $borrar): array
 }
 
 /** Datos comunes de una solicitud para el panel de detalle (cada vista agrega los suyos). */
+/**
+ * Antecedentes de quien radicó una solicitud, para el recuadro «Datos del solicitante» del
+ * detalle: cuántas solicitudes ha radicado en total (archivadas incluidas, y contando la que
+ * se está viendo) y cuántos llamados de atención tiene (vigentes y en total).
+ *
+ * La primera llamada carga los conteos de todos los usuarios con dos consultas agrupadas y
+ * los deja en memoria: el listado llama a esta función una vez por fila.
+ */
+function habbit_sol_antecedentes(int $usuarioId): array
+{
+    static $solicitudes = null, $llamados = null;
+    if ($solicitudes === null) {
+        $solicitudes = $llamados = [];
+        try {
+            require_once ROOT_DIR . '/config/database.php';
+            $db = Database::getConnection();
+            $solicitudes = $db->query("SELECT creado_por, COUNT(*) FROM tickets GROUP BY creado_por")
+                              ->fetchAll(PDO::FETCH_KEY_PAIR);
+            foreach ($db->query("SELECT usuario_id, SUM(activo = 1) AS vigentes, COUNT(*) AS total
+                                 FROM llamados_atencion GROUP BY usuario_id") as $f) {
+                $llamados[(int) $f['usuario_id']] = [(int) $f['vigentes'], (int) $f['total']];
+            }
+        } catch (\Throwable $e) {
+            // Sin la tabla de llamados (instalación muy vieja) se muestran en cero.
+        }
+    }
+    [$vigentes, $total] = $llamados[$usuarioId] ?? [0, 0];
+    return [
+        'solicitudes'      => (int) ($solicitudes[$usuarioId] ?? 0),
+        'llamados'         => $vigentes,
+        'llamados_total'   => $total,
+    ];
+}
+
 function habbit_sol_datos(array $t): array
 {
+    $antecedentes = habbit_sol_antecedentes((int) ($t['creado_por'] ?? 0));
     return [
         'id'          => $t['id'],
         'titulo'      => $t['titulo'],
@@ -304,6 +339,12 @@ function habbit_sol_datos(array $t): array
         'categoria'   => $t['categoria'],
         'evidencia'   => $t['evidencia_url'] ?? '',
         'creador'     => $t['creador_nombre'] . ' ' . $t['creador_apellido'],
+        // Antecedentes del solicitante (ver habbit_sol_antecedentes). Los llamados de atención
+        // solo existen para titulares: con otro rol el panel no pinta esa casilla.
+        'creador_rol'            => $t['creador_rol'] ?? '',
+        'creador_solicitudes'    => $antecedentes['solicitudes'],
+        'creador_llamados'       => $antecedentes['llamados'],
+        'creador_llamados_total' => $antecedentes['llamados_total'],
         // Apartamento señalado como posible implicado (lo pone el celador; opcional).
         'implicado'   => trim((string)($t['implicado_torre'] ?? '')
                        . (!empty($t['implicado_apto']) ? ' - Apto ' . $t['implicado_apto'] : '')),

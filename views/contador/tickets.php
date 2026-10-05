@@ -220,6 +220,8 @@ function abrirDetalle(t, rowEl) {
             <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-3">Historial de la solicitud</p>
             <div class="space-y-3">${histItems}</div>
         </div>
+
+        ${solHtmlDescargarCaso(t)}
     </div>`;
 }
 

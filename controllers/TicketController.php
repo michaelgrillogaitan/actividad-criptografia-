@@ -357,7 +357,7 @@ class TicketController {
         exit;
     }
 
-    /**
+    /**
      * Nota interna sobre una solicitud. Solo administrador y convivencia
      * (más ingeniero, que opera como administrador) pueden escribirlas y leerlas.
      *
@@ -594,6 +594,41 @@ class TicketController {
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, no-store');
         readfile($ruta);
+        exit;
+    }
+
+    /**
+     * Caso imprimible: la solicitud completa en una hoja para imprimir o guardar como PDF
+     * (botón «Descargar caso» del detalle). Solo el staff, y solo sobre una solicitud que le
+     * aparece en su listado: mismo criterio que puedeVerDocumentos(). Cada rol ve en la hoja
+     * lo mismo que ve en pantalla: las notas internas y los comprobantes internos solo
+     * administrador y convivencia; las medidas, solo el administrador.
+     */
+    public function descargarCaso(): void {
+        Auth::requerir(['administrador', 'convivencia', 'contador']);
+
+        $rol  = $this->rolStaff();
+        $id   = (int) filter_input(INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT);
+        $caso = $id ? $this->tickets->getCaso($id) : false;
+        if (!$caso || !$this->puedeVerDocumentos($caso, $rol)) {
+            header('HTTP/1.1 403 Forbidden');
+            exit('No tienes acceso a esta solicitud.');
+        }
+
+        $verInternos  = in_array($rol, ['administrador', 'convivencia'], true);
+        $comentarios  = $this->tickets->getComentariosPorTickets([$id], $verInternos)[$id] ?? [];
+        $documentos   = $this->tickets->getDocumentosPorTickets([$id])[$id] ?? [];
+        $medidas      = $rol === 'administrador' ? ($this->tickets->getMedidasPorTickets([$id])[$id] ?? []) : null;
+        $antecedentes = habbit_sol_antecedentes((int) $caso['creado_por']);
+        $rolCaso      = $rol;
+
+        // Queda en la auditoría quién descargó qué caso: la hoja lleva datos personales.
+        require_once __DIR__ . '/../models/AuditoriaModel.php';
+        (new AuditoriaModel())->registrar((int) $_SESSION['usuario_id'], 'descargar_caso', 'tickets', $id);
+
+        while (ob_get_level() > 0) { ob_end_clean(); }
+        header('Cache-Control: private, no-store');
+        include_once __DIR__ . '/../views/layouts/caso_imprimible.php';
         exit;
     }
 

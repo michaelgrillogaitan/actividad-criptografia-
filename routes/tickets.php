@@ -20,5 +20,6 @@ match ($action) {
     'subir_documento'          => $ctrl->subirDocumento(),
     'descargar_documento'      => $ctrl->descargarDocumento(),
     'eliminar_documento'       => $ctrl->eliminarDocumento(),
+    'descargar_caso'           => $ctrl->descargarCaso(),
     default                    => header('Location: ' . BASE_URL),
 };

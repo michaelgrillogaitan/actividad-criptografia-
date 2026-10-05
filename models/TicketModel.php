@@ -201,7 +201,7 @@ class TicketModel extends BaseModel {
         return $stmt->rowCount();
     }
 
-    /**
+    /**
      * Cierra una solicitud **dejándola visible** en los listados.
      *
      * `cambiarEstado()` con 'tramitado' además la archiva, y `getByUsuario()` filtra
@@ -392,6 +392,34 @@ class TicketModel extends BaseModel {
             $map[$r['ticket_id']][] = $r;
         }
         return $map;
+    }
+
+    /**
+     * Una solicitud con todo lo del listado del staff (categoría, quien radicó y su rol, su
+     * unidad vigente, el posible implicado y a quién está asignada), sin importar si está
+     * archivada. La usa el caso imprimible (TicketController::descargarCaso()).
+     */
+    public function getCaso(int $ticketId): array|false {
+        return $this->query(
+            "SELECT t.*, ct.nombre AS categoria, r.nombre AS creador_rol,
+                    u.nombre AS creador_nombre, u.apellido AS creador_apellido,
+                    a2.nombre AS asignado_nombre,
+                    ap.numero AS implicado_apto, tor.nombre AS implicado_torre,
+                    apc.numero AS creador_apto, torc.nombre AS creador_torre
+             FROM tickets t
+             JOIN usuarios u  ON u.id = t.creado_por
+             JOIN roles r     ON r.id = u.rol_id
+             LEFT JOIN categorias_ticket ct ON ct.id = t.categoria_id
+             LEFT JOIN usuarios a2     ON a2.id = t.asignado_a
+             LEFT JOIN apartamentos ap ON ap.id = t.apartamento_id
+             LEFT JOIN torres tor      ON tor.id = ap.torre_id
+             LEFT JOIN historial_propiedad hpc ON hpc.usuario_id = t.creado_por AND hpc.fecha_fin IS NULL
+             LEFT JOIN apartamentos apc ON apc.id = hpc.apartamento_id
+             LEFT JOIN torres torc      ON torc.id = apc.torre_id
+             WHERE t.id = ?
+             LIMIT 1",
+            [$ticketId]
+        )->fetch();
     }
 
     public function getConPropietario(int $ticketId): array|false {

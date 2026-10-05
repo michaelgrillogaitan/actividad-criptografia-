@@ -511,6 +511,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                         <th class="px-4 py-3 text-left font-medium">Unidad</th>
                         <th class="px-4 py-3 text-left font-medium">Concepto</th>
                         <th class="px-4 py-3 text-left font-medium">Período</th>
+                        <th class="px-4 py-3 text-left font-medium">Creada</th>
                         <th class="px-4 py-3 text-left font-medium">Vence</th>
                         <th class="px-4 py-3 text-left font-medium">Pagada</th>
                         <th class="px-4 py-3 text-right font-medium">Total</th>
@@ -521,7 +522,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 </thead>
                 <tbody class="divide-y divide-slate-50">
                     <?php if (empty($facturas)): ?>
-                    <tr><td colspan="10" class="px-5 py-12 text-center text-slate-400">
+                    <tr><td colspan="11" class="px-5 py-12 text-center text-slate-400">
                         <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>Sin facturas registradas.
                     </td></tr>
                     <?php endif; ?>
@@ -546,6 +547,11 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                             </span>
                         </td>
                         <td class="px-4 py-3 text-slate-500 text-xs"><?= habbit_fecha_es('M Y', $f['periodo']) ?></td>
+                        <?php // Cuándo se creó la factura (facturas.creado_en), con la hora debajo. ?>
+                        <td class="px-4 py-3 text-slate-500 text-xs whitespace-nowrap">
+                            <?= date('d/m/Y', strtotime($f['creado_en'])) ?>
+                            <span class="block text-[11px] text-slate-400"><?= date('g:i a', strtotime($f['creado_en'])) ?></span>
+                        </td>
                         <td class="px-4 py-3 text-slate-500 text-xs"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
                         <td class="px-4 py-3 text-xs <?= !empty($f['fecha_pago']) ? 'text-green-600 font-medium' : 'text-slate-300' ?>"><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
                         <td class="px-4 py-3 text-right font-bold text-dark">$<?= number_format($f['total'],0,',','.') ?></td>

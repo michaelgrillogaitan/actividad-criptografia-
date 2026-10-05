@@ -191,6 +191,18 @@ function solAbrirVentanaDetalle() {
 
 // Secciones del detalle idénticas en las tres vistas: asunto + prioridad, datos de quien
 // radicó (con el «posible implicado» si lo hay) y el mensaje con su evidencia.
+// Pie del detalle: abre el caso completo en una hoja para imprimir o guardar como PDF
+// (routes/tickets.php?action=descargar_caso, que revalida el rol y el acceso a la solicitud).
+function solHtmlDescargarCaso(t) {
+    return `
+        <div class="border-t border-slate-100 pt-4 no-print">
+            <a href="${BASE_URL}routes/tickets.php?action=descargar_caso&id=${t.id}" target="_blank" rel="noopener"
+               class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition">
+                <i class="fa-solid fa-file-arrow-down text-primary"></i> Descargar caso
+            </a>
+        </div>`;
+}
+
 function solHtmlAsunto(t) {
     return `
         <!-- Asunto -->
@@ -203,6 +215,35 @@ function solHtmlAsunto(t) {
                 </span>
             </div>
         </div>`;
+}
+
+// Antecedentes de quien radicó: solicitudes en total y, si es titular, llamados de atención.
+// Los números vienen de habbit_sol_antecedentes() (config/helpers.php).
+function solHtmlAntecedentes(t) {
+    const nSol = Number(t.creador_solicitudes) || 0;
+    const solicitudes = `
+                <div class="flex items-start gap-1.5">
+                    <i class="fa-solid fa-ticket text-slate-300 text-xs mt-0.5 w-3 text-center"></i>
+                    <div>
+                        <p class="text-xs font-semibold text-dark leading-tight">${nSol} ${nSol === 1 ? 'solicitud' : 'solicitudes'}</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Radicadas en total, con esta</p>
+                    </div>
+                </div>`;
+    if (t.creador_rol !== 'titular') return solicitudes;
+
+    const vigentes  = Number(t.creador_llamados) || 0;
+    const retirados = (Number(t.creador_llamados_total) || 0) - vigentes;
+    const texto = vigentes > 0
+        ? `${vigentes} ${vigentes === 1 ? 'llamado vigente' : 'llamados vigentes'}`
+        : 'Sin llamados vigentes';
+    return `
+                <div class="flex items-start gap-1.5">
+                    <i class="fa-solid ${vigentes > 0 ? 'fa-triangle-exclamation text-red-400' : 'fa-shield-halved text-green-400'} text-xs mt-0.5 w-3 text-center"></i>
+                    <div>
+                        <p class="text-xs font-semibold leading-tight ${vigentes > 0 ? 'text-red-600' : 'text-dark'}">${texto}</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Llamados de atención${retirados > 0 ? ` · ${retirados} ${retirados === 1 ? 'retirado' : 'retirados'}` : ''}</p>
+                    </div>
+                </div>${solicitudes}`;
 }
 
 function solHtmlSolicitante(t) {
@@ -232,6 +273,7 @@ function solHtmlSolicitante(t) {
                         <p class="text-[10px] text-slate-400 mt-0.5">Fecha de creación</p>
                     </div>
                 </div>
+                ${solHtmlAntecedentes(t)}
                 ${t.implicado ? `
                 <div class="flex items-start gap-1.5 col-span-2">
                     <i class="fa-solid fa-house-circle-exclamation text-amber-400 text-xs mt-0.5 w-3 text-center"></i>

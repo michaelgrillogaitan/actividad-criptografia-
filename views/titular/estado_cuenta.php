@@ -391,7 +391,7 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
             <?php endif; ?>
 
             <!-- Pieza informativa de Habbit al pie de toda factura (pagada o no) -->
-            <img src="<?= BASE_URL ?>assets/img/servicios_habbit.png" loading="lazy"
+            <img src="<?= BASE_URL ?>assets/img/servicios_habbit.jpg" loading="lazy"
                  alt="Todo lo que Habbit aporta a tu conjunto" class="block w-full h-auto mt-8 rounded-lg">
         </div>
         <?php endforeach; ?>

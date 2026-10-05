@@ -19,6 +19,7 @@
  *   4. Archiva las autorizaciones de vehículo resueltas hace más de 24 h
  *   5. Envía los correos de factura que un cobro masivo dejó pendientes
  *   6. Publica las encuestas programadas que llegan a su fecha y avisa a los titulares
+ *   7. Borra la información antigua (ver models/LimpiezaModel.php)
  *
  * Al terminar deja la fecha y el resumen en parametros.cron_ultima_ejecucion, que el
  * panel del administrador usa para avisar si el cron lleva más de un día sin correr.
@@ -140,12 +141,27 @@ foreach ($publicadas as $encuestaId) {
 }
 echo '[' . date('Y-m-d H:i:s') . '] Encuestas programadas publicadas: ' . count($publicadas) . ".\n";
 
+// ── 7. Borrado automático de información antigua ──────────────────────────────
+// Facturas pagadas, solicitudes cerradas, noticias y encuestas con más de 2 años, y reservas
+// con más de 1 año desde su día. Las reglas y los plazos están en models/LimpiezaModel.php.
+require_once $root . '/models/LimpiezaModel.php';
+$borrados = [];
+try {
+    $borrados = (new LimpiezaModel())->ejecutar();
+} catch (\Throwable $e) {
+    error_log('[Borrado automático] ' . $e->getMessage());
+}
+$totalBorrados = array_sum($borrados);
+echo '[' . date('Y-m-d H:i:s') . "] Borrado automático: {$totalBorrados} registro(s)"
+   . ($totalBorrados > 0 ? ' — ' . json_encode($borrados) : '') . ".\n";
+
 // ── Registro de la ejecución ──────────────────────────────────────────────────
 // Formato «AAAA-MM-DD HH:MM:SS | resumen». Lo lee habbit_cron_ultima_ejecucion().
 try {
     $resumen = "mora: {$afectadas}, reservas canceladas: {$canceladas}, "
              . "avisos de reserva: {$avisos}, permisos de vehículo archivados: {$archivadasVeh}, "
-             . "correos de factura pendientes: {$facturasAvisadas}, encuestas publicadas: " . count($publicadas);
+             . "correos de factura pendientes: {$facturasAvisadas}, encuestas publicadas: " . count($publicadas)
+             . ", registros antiguos borrados: {$totalBorrados}";
     Database::getConnection()->prepare(
         "INSERT INTO parametros (clave, valor, valor_texto, descripcion)
          VALUES ('cron_ultima_ejecucion', 0, ?, 'Última ejecución de cron/diario.php')

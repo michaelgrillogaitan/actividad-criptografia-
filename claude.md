@@ -427,6 +427,9 @@ de solicitudes del admin y del titular, que es solo un `UPDATE`.
   `descuento_hasta`), que pintan un recuadro verde con el monto, la fecha y hora límite y el valor con descuento.
   Sin descuento el recuadro no aparece. El correo de multa recibe además `total` (multa + cargo de gestión):
   antes solo conocía la multa y habría anunciado un valor con descuento $1.000 menor al real
+- **Fecha de creación**: la tabla de facturas de `administrador/facturas.php` (Cartera y Financiero, admin y
+  contador) tiene la columna «Creada» con `facturas.creado_en` (fecha y hora). Las exportaciones y el reporte del
+  contador no la llevan
 - Pasarela de pagos: pendiente
 
 ---
@@ -458,9 +461,10 @@ mismo formulario de pago de siempre (`routes/facturas.php?action=pagar`).
   pinta si el descuento por pago puntual está encendido, «Período» se oculta por debajo de `xl`, y la columna
   **«Acción» es `sticky right-0`**: el botón Pagar / Ver factura queda a la vista en cualquier ancho y lo que se
   desliza es el resto
-- Al pie de **toda** factura (pagada o no) va `assets/img/servicios_habbit.png`, la pieza «Todo lo que Habbit aporta a
-  tu conjunto». Está dentro del `.fac-doc`, así que también sale al imprimir. Pesa 3,7 MB: si se reemplaza, conviene
-  comprimirla (el PHP de XAMPP no tiene GD).
+- Al pie de **toda** factura (pagada o no) va `assets/img/servicios_habbit.jpg`, la pieza «Todo lo que Habbit aporta a
+  tu conjunto». Está dentro del `.fac-doc`, así que también sale al imprimir. Michael la comprimió el 05/10/2026:
+  de un PNG de 3,7 MB a un JPG real de 313 KB (1055×1491 px). Si se reemplaza, mantener el nombre y que sea JPG
+  de verdad, no un PNG renombrado (el PHP de XAMPP no tiene GD para convertirla).
 
 
 ## Rol Interno: Ingeniero
@@ -761,8 +765,51 @@ columna «Residente / Apto»), **no** por el «posible implicado».
 
 ---
 
+### Antecedentes del solicitante en el detalle (05/10/2026)
+
+El recuadro «Datos del solicitante» del detalle muestra, debajo de la fecha, dos casillas más en las tres vistas
+(admin, contador y convivencia):
+
+- **Llamados de atención**: «N llamados vigentes» en rojo, o «Sin llamados vigentes», más cuántos tiene retirados.
+  Solo se pinta si quien radicó es **titular** (un celador no recibe llamados).
+- **Solicitudes**: cuántas ha radicado en total, contando la que se está viendo y las archivadas, sin importar a qué
+  rol fueron.
+
+Los números salen de `habbit_sol_antecedentes($usuarioId)` (`config/helpers.php`), que carga los conteos de todos
+los usuarios con dos consultas agrupadas la primera vez y los deja en memoria; `habbit_sol_datos()` los agrega a
+cada fila (`creador_rol`, `creador_solicitudes`, `creador_llamados`, `creador_llamados_total`) y los pinta
+`solHtmlAntecedentes()` de `solicitudes.js`. Las vistas no cambiaron.
+
+Los mismos dos datos salen también **en el listado**, como tercera línea de la columna «Residente / Apto»
+(`views/layouts/_fila_solicitud_inicio.php`): «⚠ 2 llamados · 4 solicitudes» en rojo, o «Sin llamados · 1 solicitud»
+en gris. El CSV no los lleva.
+
+---
+
+### Descargar caso (05/10/2026)
+
+Al final de la ventana de detalle, en las tres vistas, hay un botón **«Descargar caso»** (`solHtmlDescargarCaso()` de
+`solicitudes.js`) que abre en otra pestaña `routes/tickets.php?action=descargar_caso&id=…` →
+`TicketController::descargarCaso()` → `views/layouts/caso_imprimible.php`: el expediente de la solicitud en una hoja
+para imprimir o guardar como PDF, igual que el reporte de parqueaderos (no hay librería de PDF en el proyecto).
+
+- **Qué trae**: logo y nombre del conjunto, número de caso, asunto, categoría, prioridad, fechas, estado (y el
+  «estado designado por Administración» si fue escalado), quien radicó con su unidad y sus antecedentes, posible
+  implicado, descripción, historial de respuestas y la relación de documentos adjuntos (solo los nombres: los
+  archivos se bajan desde la plataforma).
+- **Cada rol ve en la hoja lo mismo que en pantalla**: las notas internas solo administrador y convivencia; las
+  medidas aplicadas solo el administrador. El contador no ve ninguna de las dos.
+- **Acceso**: solo staff, y solo sobre una solicitud que le aparece en su listado (`puedeVerDocumentos()`). Otro rol,
+  una solicitud ajena o inexistente → 403. Sirve también para solicitudes archivadas (`TicketModel::getCaso()` no
+  filtra `status_archivado`).
+- Cada descarga queda en `logs_auditoria` como `descargar_caso`, porque la hoja lleva datos personales.
+- Los textos de las solicitudes se guardan ya escapados (`FILTER_SANITIZE_SPECIAL_CHARS`), así que la hoja los pinta
+  con `htmlspecialchars(…, double_encode: false)`: nunca sin escapar.
+
+---
+
 ### Acciones en `routes/tickets.php`
-`crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder` · `comentario_interno` · `actualizar_medidas` · `subir_documento` · `descargar_documento` · `eliminar_documento`
+`crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder` · `comentario_interno` · `actualizar_medidas` · `subir_documento` · `descargar_documento` · `eliminar_documento` · `descargar_caso`
 
 ---
 
@@ -993,9 +1040,44 @@ Tareas: (1) `actualizarMora()` + `habbit_notif_mora()`, (2) `habbit_recordatorio
 `parametros.dias_recordatorio_pago` (default 5), (3) `ReservaModel::cancelarVencidas()` y el aviso de las
 reservas que canceló (ver «Plazo de 24 h para pagar»), (4) `archivarPermisosVehiculoVencidos()`,
 (5) `habbit_notif_facturas_nuevas()` para los correos de factura que un cobro dejó pendientes y
-(6) `EncuestaModel::activarProgramadas()` + `habbit_notif_encuesta_nueva()` por cada encuesta que publica.
+(6) `EncuestaModel::activarProgramadas()` + `habbit_notif_encuesta_nueva()` por cada encuesta que publica y
+(7) `LimpiezaModel::ejecutar()`, el borrado automático de información antigua (ver su sección).
 
 Los recordatorios usan `notif_recordatorio_enviada = 1` para no reenviar el mismo día.
+
+### Borrado automático de información antigua (05/10/2026)
+
+`models/LimpiezaModel.php`, que corre como paso 7 de `cron/diario.php`. **Borra de verdad y no se puede deshacer.**
+
+| Qué | Cuándo | Condición para borrarse |
+|---|---|---|
+| Facturas (con sus pagos) | 2 años después de creadas | Solo las **pagadas** |
+| Solicitudes (con comentarios, documentos, medidas y permiso de vehículo) | 2 años después de creadas | Solo las **cerradas** (`cerrado_en` con valor) |
+| Noticias, incluidos los resultados de sorteo (con sus adjuntos) | 2 años después de creadas | Todas |
+| Encuestas (con opciones y votos) | 2 años después de creadas | Cerradas, o con la fecha de cierre vencida |
+| Reservas | 1 año después del **día de la reserva** | Todas, en cualquier estado |
+
+- Los plazos son las constantes `MESES_GENERAL` (24) y `MESES_RESERVAS` (12) del modelo.
+- **No se borra lo que sigue vivo**, por viejo que sea: una factura pendiente o en mora es una deuda vigente, una
+  solicitud sin cerrar es un caso abierto y una encuesta activa aún recibe votos. Michael pidió «todas a los 2
+  años»; esta salvedad la puso Claude porque borrar una deuda vigente no se puede deshacer. Si se quiere borrar
+  también lo vivo, basta quitar esa condición del `WHERE` de cada método.
+- **También borra los archivos en disco** de lo que elimina (evidencias, documentos, fotos de permisos de vehículo,
+  imágenes y adjuntos de noticias), siempre por nombre de archivo dentro de `uploads/`.
+- **Máximo `LOTE` (500) filas por tipo en cada corrida**; lo que falte sale al día siguiente. Así un reloj mal
+  puesto en el servidor no vacía una tabla de una vez.
+- Cada tipo va en su transacción: si uno falla, no se borra nada de ese tipo y los demás siguen.
+- Queda en `logs_auditoria` como `borrado_automatico` (acción del sistema, sin administrador) con el conteo por tipo.
+- `ejecutar(true)` **simula**: devuelve cuántas filas borraría sin tocar nada. Sirve para revisar antes.
+- La factura de una reserva borrada no se toca: sigue la regla de las facturas.
+- Probado en una BD de prueba aparte con registros viejos, recientes, vivos y cerrados de cada tipo: borró solo lo
+  esperado, con sus archivos, y dejó la BD real intacta. **Para probarlo de nuevo, usar siempre una BD de prueba**
+  (un script que haga `define('DB_NAME', 'otra_bd')` antes de incluir `config.php`).
+
+> ⚠️ **Pendiente de revisión legal**: en Colombia los soportes contables se conservan **10 años** (Código de
+> Comercio art. 60, modificado por la Ley 962 de 2005 art. 28). Borrar facturas y pagos a los 2 años puede
+> chocar con esa obligación del conjunto. Antes de un lanzamiento real, que lo confirme el contador; si hace
+> falta, subir `MESES_GENERAL` solo para facturas o exportarlas antes de que se borren.
 
 ### Notificación automática de mora
 
@@ -1756,6 +1838,12 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
   elementos que se pulsaban sin ser nativos (tarjetas de apartamento, mapa del inicio, tarjeta de zona, zona de
   evidencia del celador, selector de mes, fila de solicitudes y fondos de ventanas) pasaron a `<button>` o a
   listeners de JS. Ver «Reglas de SonarQube»
+- **Solicitudes (05/10/2026)**: antecedentes de quien radicó (llamados de atención y solicitudes en total) en el
+  detalle y en la columna «Residente / Apto» del listado, y botón «Descargar caso» con el expediente imprimible.
+  En Cartera y Financiero, columna «Creada» con la fecha de creación de cada factura
+- **Borrado automático (05/10/2026)**: el cron elimina facturas pagadas, solicitudes cerradas, noticias y encuestas
+  con más de 2 años, y reservas con más de 1 año desde su día, junto con sus archivos. Ver «Borrado automático de
+  información antigua»
 - **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
   (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
   pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos
@@ -1784,6 +1872,19 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
     para reclamos) y **decidir quién es el responsable de los datos** (Habbit, cada conjunto, o el conjunto como
     responsable y Habbit como encargado). Claude puede redactar los textos como borrador, pero **un abogado debe
     revisarlos** antes de usarlos.
+  - **Contrato de prestación del servicio Habbit ↔ conjunto** (anotado el 05/10/2026, aún sin redactar). Michael
+    quiere que: (a) **el conjunto sea el responsable de los datos** y se obligue a conseguir la autorización de cada
+    residente, con Habbit como **encargado** (Ley 1581 de 2012), y (b) Habbit se comprometa a **usar los datos solo
+    para prestar el servicio** (nunca para fines propios, ni venderlos o compartirlos) y a **guardarlos de forma
+    segura**. Ya hay un borrador de esa cláusula de confidencialidad y seguridad (6 puntos) en la conversación de
+    ese día. Al redactarlo: nombrar en un anexo a los terceros que reciben datos (hosting webdeluxe, Brevo para
+    correos, Google Gemini para el chatbot), y prometer solo las medidas de seguridad que existen (contraseñas
+    cifradas, acceso por rol, auditoría, documentos protegidos; **no** hay respaldos automáticos ni cifrado de la
+    BD). Faltan de Michael: datos de la empresa (razón social, NIT, dirección, representante legal), condiciones
+    comerciales (precio, pago, duración, terminación) y qué pasa con los datos al terminar. Es un borrador para
+    que lo revise un abogado.
+  - **Borrado automático de facturas a los 2 años vs. conservación contable de 10 años**: confirmar con el
+    contador antes del lanzamiento (ver «Borrado automático de información antigua»).
   - Otros puntos legales por revisar con abogado/contador: que la tasa de mora configurada respete el tope de la
     Ley 675 de 2001 (1,5 veces el interés bancario corriente; hoy el admin la edita a mano), si el documento que
     la app llama «factura» debe llamarse «cuenta de cobro» (no es factura electrónica DIAN), y que el «costo de
@@ -1791,6 +1892,5 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
 - Pasarela de pagos en línea (el botón PSE de la factura hoy solo elige el método «pasarela»)
 - **Llenar los datos de la factura** (NIT, dirección, teléfono, email, información legal) en local y en producción:
   la migración v28 crea las filas vacías y la factura no pinta los datos que falten
-- **Comprimir `assets/img/servicios_habbit.png`** (3,7 MB), que se descarga al abrir cada factura (lo hace Michael)
 - **Pasar Brevo a un plan pago antes del lanzamiento real.** En modo prueba el gratuito (300 correos al día)
   basta; la facturación masiva de un conjunto real necesita ~1000 en un solo día
