@@ -155,6 +155,15 @@ $totalBorrados = array_sum($borrados);
 echo '[' . date('Y-m-d H:i:s') . "] Borrado automático: {$totalBorrados} registro(s)"
    . ($totalBorrados > 0 ? ' — ' . json_encode($borrados) : '') . ".\n";
 
+// ── 8. Intentos de acceso que ya no cuentan para ningún límite ─────────────────
+require_once $root . '/models/IntentoModel.php';
+try {
+    $intentosPurgados = (new IntentoModel())->purgar();
+    echo '[' . date('Y-m-d H:i:s') . "] Intentos de acceso antiguos borrados: {$intentosPurgados}.\n";
+} catch (\Throwable $e) {
+    error_log('[Intentos] ' . $e->getMessage());
+}
+
 // ── Registro de la ejecución ──────────────────────────────────────────────────
 // Formato «AAAA-MM-DD HH:MM:SS | resumen». Lo lee habbit_cron_ultima_ejecucion().
 try {

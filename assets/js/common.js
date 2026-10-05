@@ -55,6 +55,21 @@ function htmlResidentesHogar(residentes, hayTitular) {
     return `<div class="bg-slate-50 rounded-xl px-4 divide-y divide-slate-100">${filas}</div>`;
 }
 
+// Pide al servidor el detalle de UN apartamento (routes/apartamentos.php). Las páginas ya no
+// traen el detalle de todos: con un conjunto grande eran megas de datos que casi nunca se
+// miraban. Devuelve el objeto, o null si falló (y avisa).
+async function cargarDetalleApto(id) {
+    try {
+        const r = await fetch(window.HABBIT_BASE + 'routes/apartamentos.php?action=detalle&id=' + encodeURIComponent(id),
+                              { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return await r.json();
+    } catch (e) {
+        alert('No se pudo cargar la información del apartamento. Revisa tu conexión e intenta de nuevo.');
+        return null;
+    }
+}
+
 // Bloque «Titular» del detalle de un apartamento (mismas dos vistas que htmlResidentesHogar).
 // titular: { nombre, email, telefono, documento, tipo_vehiculo, placa, dia_cobro } o null.
 // El correo y el día de cobro solo se pintan si vienen (el inicio del admin trae el día).

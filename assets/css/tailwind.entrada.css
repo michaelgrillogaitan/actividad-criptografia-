@@ -1,0 +1,4 @@
+/* Entrada del compilador de Tailwind. NO se sirve: el archivo que carga la app es tailwind.css. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

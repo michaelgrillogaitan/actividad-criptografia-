@@ -25,6 +25,61 @@ class UsuarioModel extends BaseModel {
         )->fetch();
     }
 
+    /**
+     * Una página del listado de usuarios, ya filtrada en el servidor. Devuelve
+     * ['filas' => [...], 'total' => N] con las mismas columnas que getTodos().
+     *
+     * $filtros: 'q' (texto: nombre, correo, documento, teléfono, torre o apartamento),
+     * 'rol' (nombre del rol) y 'estado' ('activo' | 'inactivo'). Antes la pantalla cargaba a
+     * todos y filtraba en el navegador: con 1000 usuarios eran 7 MB de página.
+     */
+    public function buscarPagina(array $filtros, int $pagina, int $porPagina): array {
+        $rolSql           = self::ROL_SQL;
+        $tieneParqueadero = $this->columnaExiste('historial_propiedad', 'tipo_parqueadero');
+        $parqSql          = $tieneParqueadero ? ', hp.tipo_parqueadero' : '';
+
+        $where  = ["r.nombre <> 'ingeniero'"];
+        $params = [];
+        $q = trim((string) ($filtros['q'] ?? ''));
+        if ($q !== '') {
+            $like    = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+            $where[] = "(CONCAT(u.nombre, ' ', u.apellido) LIKE ? OR u.email LIKE ? OR u.documento_identidad LIKE ?
+                         OR u.telefono LIKE ? OR CONCAT(COALESCE(t.nombre, ''), ' ', COALESCE(a.numero, '')) LIKE ?)";
+            array_push($params, $like, $like, $like, $like, $like);
+        }
+        if (!empty($filtros['rol'])) {
+            $where[]  = 'r.nombre = ?';
+            $params[] = $filtros['rol'];
+        }
+        if (in_array($filtros['estado'] ?? '', ['activo', 'inactivo'], true)) {
+            $where[] = 'u.activo = ' . ($filtros['estado'] === 'activo' ? 1 : 0);
+        }
+        $desde = "FROM usuarios u
+                  JOIN roles r ON r.id = u.rol_id
+                  LEFT JOIN historial_propiedad hp ON hp.usuario_id = u.id AND hp.fecha_fin IS NULL
+                  LEFT JOIN apartamentos a ON a.id = hp.apartamento_id
+                  LEFT JOIN torres t ON t.id = a.torre_id
+                  WHERE " . implode(' AND ', $where);
+
+        $total = (int) $this->query("SELECT COUNT(*) $desde", $params)->fetchColumn();
+
+        $porPagina = max(1, min(200, $porPagina));
+        $pagina    = max(1, min($pagina, max(1, (int) ceil($total / $porPagina))));
+        $offset    = ($pagina - 1) * $porPagina;
+        $filas = $this->query(
+            "SELECT u.*, {$rolSql}, hp.tipo_relacion{$parqSql}, t.nombre AS torre, a.numero AS apartamento
+             $desde
+             ORDER BY u.creado_en DESC, u.id DESC
+             LIMIT $porPagina OFFSET $offset",
+            $params
+        )->fetchAll();
+        if (!$tieneParqueadero) {
+            foreach ($filas as &$fila) { $fila['tipo_parqueadero'] = 'ninguno'; }
+            unset($fila);
+        }
+        return ['filas' => $filas, 'total' => $total, 'pagina' => $pagina];
+    }
+
     public function getTodos(): array {
         $rolSql           = self::ROL_SQL;
         $tieneParqueadero = $this->columnaExiste('historial_propiedad', 'tipo_parqueadero');

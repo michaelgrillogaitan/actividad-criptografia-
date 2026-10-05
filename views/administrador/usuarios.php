@@ -6,7 +6,22 @@ require_once __DIR__ . '/../../models/UsuarioModel.php';
 Auth::requerir('administrador');
 
 $um           = new UsuarioModel();
-$usuarios     = $um->getTodos();
+
+// El listado se filtra y se pagina en el servidor (antes llegaban todos los usuarios y se
+// filtraba en el navegador: con un conjunto de 1000 la página pesaba 7 MB).
+const USUARIOS_POR_PAGINA = 50;
+$filtros = [
+    'q'      => trim((string) filter_input(INPUT_GET, 'q', FILTER_UNSAFE_RAW)),
+    'rol'    => (string) filter_input(INPUT_GET, 'rol', FILTER_SANITIZE_SPECIAL_CHARS),
+    'estado' => (string) filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS),
+];
+$listado       = $um->buscarPagina($filtros, (int) filter_input(INPUT_GET, 'pag', FILTER_SANITIZE_NUMBER_INT), USUARIOS_POR_PAGINA);
+$usuarios      = $listado['filas'];
+$totalUsuarios = $listado['total'];
+$paginaActual  = $listado['pagina'];
+$totalPaginas  = max(1, (int) ceil($totalUsuarios / USUARIOS_POR_PAGINA));
+// Enlace a otra página conservando los filtros
+$urlPagina = fn (int $n): string => '?' . http_build_query(array_filter($filtros, fn ($v) => $v !== '') + ['pag' => $n]);
 // getTodos() trae u.* y cada fila se vuelca al HTML (json_encode en el botón de editar y en
 // la ficha): el hash de la contraseña no tiene por qué salir del servidor.
 foreach ($usuarios as &$__u) { unset($__u['password_hash']); }
@@ -81,30 +96,31 @@ $pageTitle = 'Usuarios – Habbit';
     <?php endif; ?>
     <?php endforeach; ?>
 
-    <!-- Buscador y filtros -->
-    <div class="flex flex-wrap gap-3 mb-4 items-center">
+    <!-- Buscador y filtros: se aplican en el servidor (el formulario se envía solo al escribir o elegir) -->
+    <form method="GET" id="formFiltrosUsuarios" class="flex flex-wrap gap-3 mb-4 items-center">
         <div class="relative flex-1 min-w-[220px]">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-            <input type="text" id="buscarUsuario" placeholder="Nombre, email, documento, teléfono…"
-                   aria-label="Buscar usuario"
-                   oninput="filtrarUsuarios()"
+            <input type="search" id="buscarUsuario" name="q" placeholder="Nombre, email, documento, teléfono, torre o apto…"
+                   aria-label="Buscar usuario" value="<?= htmlspecialchars($filtros['q']) ?>"
                    class="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
         </div>
-        <select id="filtroRol" aria-label="Filtrar por rol" onchange="filtrarUsuarios()"
+        <select id="filtroRol" name="rol" aria-label="Filtrar por rol"
                 class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
             <option value="">Todos los roles</option>
             <?php foreach ($roles as $r): ?>
-            <option value="<?= htmlspecialchars($r['nombre']) ?>"><?= ucfirst($r['nombre']) ?></option>
+            <option value="<?= htmlspecialchars($r['nombre']) ?>" <?= $filtros['rol'] === $r['nombre'] ? 'selected' : '' ?>><?= ucfirst($r['nombre']) ?></option>
             <?php endforeach; ?>
         </select>
-        <select id="filtroEstado" aria-label="Filtrar por estado" onchange="filtrarUsuarios()"
+        <select id="filtroEstado" name="estado" aria-label="Filtrar por estado"
                 class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
             <option value="">Todos los estados</option>
-            <option value="activo">Activo</option>
-            <option value="inactivo">Inactivo</option>
+            <option value="activo"   <?= $filtros['estado'] === 'activo'   ? 'selected' : '' ?>>Activo</option>
+            <option value="inactivo" <?= $filtros['estado'] === 'inactivo' ? 'selected' : '' ?>>Inactivo</option>
         </select>
-        <span id="contadorUsuarios" class="text-xs text-slate-400 whitespace-nowrap"></span>
-    </div>
+        <span id="contadorUsuarios" class="text-xs text-slate-400 whitespace-nowrap">
+            <?= $totalUsuarios ?> usuario<?= $totalUsuarios !== 1 ? 's' : '' ?>
+        </span>
+    </form>
 
     <!-- Tabla -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
@@ -125,17 +141,7 @@ $pageTitle = 'Usuarios – Habbit';
                     <?php foreach ($usuarios as $u): ?>
                     <?php // El clic en la fila lo atiende el JS de abajo; con teclado se abre con el botón del nombre. ?>
                     <tr class="hover:bg-slate-50 transition fila-usuario cursor-pointer"
-                        data-id="<?= (int) $u['id'] ?>"
-                        data-search="<?= htmlspecialchars(strtolower(
-                            $u['nombre'] . ' ' . $u['apellido'] . ' ' .
-                            $u['email'] . ' ' .
-                            ($u['documento_identidad'] ?? '') . ' ' .
-                            ($u['telefono'] ?? '') . ' ' .
-                            ($u['torre'] ?? '') . ' ' .
-                            ($u['apartamento'] ?? '')
-                        )) ?>"
-                        data-rol="<?= htmlspecialchars($u['rol']) ?>"
-                        data-estado="<?= $u['activo'] ? 'activo' : 'inactivo' ?>">
+                        data-id="<?= (int) $u['id'] ?>">
                         <td class="px-5 py-4">
                             <div class="flex items-center gap-3">
                                 <div class="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
@@ -225,9 +231,30 @@ $pageTitle = 'Usuarios – Habbit';
                         </td>
                     </tr>
                     <?php endforeach; ?>
+                    <?php if (!$usuarios): ?>
+                    <tr><td colspan="7" class="px-5 py-12 text-center text-slate-400">
+                        <i class="fa-solid fa-user-slash text-3xl mb-2 block"></i>Ningún usuario coincide con la búsqueda.
+                    </td></tr>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>
+        <?php if ($totalPaginas > 1):
+            $desde = ($paginaActual - 1) * USUARIOS_POR_PAGINA + 1;
+            $hasta = min($totalUsuarios, $paginaActual * USUARIOS_POR_PAGINA); ?>
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-slate-100 text-xs text-slate-500">
+            <span>Mostrando <?= $desde ?>–<?= $hasta ?> de <?= $totalUsuarios ?></span>
+            <div class="flex items-center gap-2">
+                <?php if ($paginaActual > 1): ?>
+                <a href="<?= htmlspecialchars($urlPagina($paginaActual - 1)) ?>" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition"><i class="fa-solid fa-chevron-left mr-1"></i>Anterior</a>
+                <?php endif; ?>
+                <span>Página <?= $paginaActual ?> de <?= $totalPaginas ?></span>
+                <?php if ($paginaActual < $totalPaginas): ?>
+                <a href="<?= htmlspecialchars($urlPagina($paginaActual + 1)) ?>" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition">Siguiente<i class="fa-solid fa-chevron-right ml-1"></i></a>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php endif; ?>
     </div>
 </main>
 
@@ -413,7 +440,8 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarFichaUsuario(); });
 
 const roles       = <?= json_encode($roles) ?>;
-const apartamentos = <?= json_encode($apartamentos) ?>;
+// [id, torre_id, número] de cada apartamento: con eso filtrarApartamentos() arma el <select>.
+const apartamentos = <?= json_encode(array_map(fn ($a) => [(int) $a['id'], (int) $a['torre_id'], $a['numero']], $apartamentos)) ?>;
 
 function togglePlaca(select) {
     const form = select.closest('form');
@@ -451,13 +479,14 @@ function toggleVivienda(select) {
     if (telAst)  telAst.style.display  = esAdmin ? 'none' : '';
 }
 
+// Rehace las opciones del <select> de apartamentos con los de la torre elegida (se
+// reconstruyen en vez de ocultar <option> con CSS, que varios navegadores ignoran).
 function filtrarApartamentos(torreSelect) {
-    const torreId   = torreSelect.value;
+    const torreId    = Number(torreSelect.value);
     const aptoSelect = torreSelect.closest('form').querySelector('[name="apartamento_id"]');
-    aptoSelect.querySelectorAll('option[data-torre]').forEach(opt => {
-        opt.style.display = (!torreId || opt.dataset.torre === torreId) ? '' : 'none';
-    });
-    aptoSelect.value = '';
+    const opciones   = apartamentos.filter(([, torre]) => torre === torreId)
+        .map(([id, , numero]) => `<option value="${id}">Apto ${escHtml(numero)}</option>`).join('');
+    aptoSelect.innerHTML = `<option value="">${torreId ? '— Selecciona apartamento —' : '— Elige primero la torre —'}</option>` + opciones;
 }
 
 function abrirEditar(u) {
@@ -474,7 +503,7 @@ function abrirEditar(u) {
     m.querySelector('[name="activo"]').value                 = u.activo;
     m.querySelector('[name="password"]').value               = '';
     m.querySelector('[name="torre_id"]').value               = '';
-    m.querySelector('[name="apartamento_id"]').value         = '';
+    filtrarApartamentos(m.querySelector('[name="torre_id"]'));
     const vehiculoSelect = m.querySelector('[name="tipo_vehiculo"]');
     if (vehiculoSelect) { vehiculoSelect.value = u.tipo_vehiculo ?? 'ninguno'; togglePlaca(vehiculoSelect); }
     const diaInput = m.querySelector('[name="dia_cobro"]');
@@ -484,33 +513,25 @@ function abrirEditar(u) {
     m.classList.remove('hidden');
 }
 
-function filtrarUsuarios() {
-    const texto  = (document.getElementById('buscarUsuario')?.value ?? '').toLowerCase().trim();
-    const rol    = document.getElementById('filtroRol')?.value ?? '';
-    const estado = document.getElementById('filtroEstado')?.value ?? '';
-    const filas  = document.querySelectorAll('.fila-usuario');
-    let visibles = 0;
-
-    filas.forEach(tr => {
-        const coincideTexto  = !texto  || tr.dataset.search.includes(texto);
-        const coincideRol    = !rol    || tr.dataset.rol    === rol;
-        const coincideEstado = !estado || tr.dataset.estado === estado;
-        const mostrar = coincideTexto && coincideRol && coincideEstado;
-        tr.style.display = mostrar ? '' : 'none';
-        if (mostrar) visibles++;
+// Los filtros se aplican en el servidor: al escribir (con una pausa) o al cambiar un
+// desplegable se envía el formulario, que vuelve a la página 1.
+(function () {
+    const form = document.getElementById('formFiltrosUsuarios');
+    if (!form) return;
+    let espera;
+    document.getElementById('buscarUsuario').addEventListener('input', () => {
+        clearTimeout(espera);
+        espera = setTimeout(() => form.requestSubmit(), 450);
     });
-
-    const total = filas.length;
-    const contador = document.getElementById('contadorUsuarios');
-    contador.textContent = visibles === total
-        ? `${total} usuario${total !== 1 ? 's' : ''}`
-        : `${visibles} de ${total} usuario${total !== 1 ? 's' : ''}`;
-}
+    form.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => form.requestSubmit()));
+})();
 
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('form [name="rol_id"]').forEach(sel => toggleVivienda(sel));
     document.querySelectorAll('form [name="tipo_vehiculo"]').forEach(sel => togglePlaca(sel));
-    filtrarUsuarios();
+    // Tras buscar, el cursor vuelve al buscador (al final del texto) para seguir escribiendo.
+    const buscador = document.getElementById('buscarUsuario');
+    if (buscador && buscador.value) { buscador.focus(); buscador.setSelectionRange(buscador.value.length, buscador.value.length); }
 });
 
 ['modalCrear','modalEditar'].forEach(id => {

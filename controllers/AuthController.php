@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../models/UsuarioModel.php';
+require_once __DIR__ . '/../models/IntentoModel.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../services/EmailService.php';
 
@@ -25,12 +26,25 @@ class AuthController {
             return;
         }
 
+        // Freno contra la prueba de contraseñas: tras varios fallos seguidos para un correo
+        // (o desde una misma IP) no se comprueba nada más hasta que pase la ventana.
+        $intentos  = new IntentoModel();
+        $bloqueado = $intentos->loginBloqueado($email);
+        if ($bloqueado > 0) {
+            $this->renderLogin("Demasiados intentos fallidos. Intenta de nuevo en {$bloqueado} minuto(s).");
+            return;
+        }
+
         $usuario = $this->usuarios->getByEmail($email);
 
         if (!$usuario || !password_verify($password, $usuario['password_hash'])) {
+            // Se anota aunque el correo no exista: así el mensaje y el bloqueo son iguales
+            // en los dos casos y no revelan qué correos están registrados.
+            $intentos->loginFallido($email);
             $this->renderLogin('Email o contraseña incorrectos.');
             return;
         }
+        $intentos->limpiar('login', IntentoModel::claveCorreo($email));
 
         // Administrador (e Ingeniero, rol interno con los mismos poderes) → 2FA
         if (in_array($usuario['rol'], ['administrador', 'ingeniero'], true)) {

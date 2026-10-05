@@ -52,6 +52,8 @@ habbit_vista_cabecera_auth($pageTitle, false);
             width: 220px; opacity: 0.7; pointer-events: none; z-index: 0;
         }
     </style>
+    <?= habbit_css_tailwind() ?>
+
 </head>
 <body class="login-bg min-h-screen">
 

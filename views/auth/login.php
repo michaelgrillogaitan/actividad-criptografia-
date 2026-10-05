@@ -74,6 +74,8 @@ habbit_vista_cabecera_auth($pageTitle);
             font-weight: 500;
         }
     </style>
+    <?= habbit_css_tailwind() ?>
+
 </head>
 <body class="login-bg min-h-screen">
 

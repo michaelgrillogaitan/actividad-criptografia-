@@ -47,6 +47,7 @@ USE habbit;
 -- -------------------------------------------------------------
 --  LIMPIEZA (orden inverso de FK)
 -- -------------------------------------------------------------
+DROP TABLE IF EXISTS intentos_acceso;
 DROP TABLE IF EXISTS vehiculos_usuario;
 DROP TABLE IF EXISTS documentos_llamado;
 DROP TABLE IF EXISTS llamados_atencion;
@@ -708,6 +709,18 @@ ALTER TABLE reservas ADD INDEX idx_r_usuario_estado       (usuario_id, estado);
 -- pagos
 ALTER TABLE pagos ADD INDEX idx_p_factura (factura_id);
 ALTER TABLE pagos ADD INDEX idx_p_fecha   (fecha_pago);
+
+-- =============================================================
+--  FRENO DE INTENTOS (migración v31): inicio de sesión y recuperación de contraseña.
+--  Una fila por intento; `clave` es el SHA-256 del correo o de la IP.
+-- =============================================================
+CREATE TABLE intentos_acceso (
+    id        BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tipo      VARCHAR(20) NOT NULL,
+    clave     CHAR(64)    NOT NULL,
+    creado_en TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ia_buscar (tipo, clave, creado_en)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =============================================================
 --  12. USUARIO INICIAL (rol interno "ingeniero", NO administrador)

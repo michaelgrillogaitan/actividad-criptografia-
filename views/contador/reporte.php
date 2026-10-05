@@ -304,13 +304,13 @@ $pageTitle = 'Reportes Financieros – Habbit';
                                 <?= $t['facturas'] ?: '—' ?>
                             </span>
                         </td>
-                        <td class="px-5 py-3.5 text-right font-medium text-dark">$<?= number_format($t['total_facturado'], 0, ',', '.') ?></td>
-                        <td class="px-5 py-3.5 text-right text-green-600 font-medium">$<?= number_format($t['cobrado'], 0, ',', '.') ?></td>
+                        <td class="px-5 py-3.5 text-right font-medium text-dark">$<?= number_format((float) $t['total_facturado'], 0, ',', '.') ?></td>
+                        <td class="px-5 py-3.5 text-right text-green-600 font-medium">$<?= number_format((float) $t['cobrado'], 0, ',', '.') ?></td>
                         <td class="px-5 py-3.5 text-right <?= $t['por_cobrar'] > 0 ? 'text-warning font-medium' : 'text-slate-300' ?>">
-                            $<?= number_format($t['por_cobrar'], 0, ',', '.') ?>
+                            $<?= number_format((float) $t['por_cobrar'], 0, ',', '.') ?>
                         </td>
                         <td class="px-5 py-3.5 text-right <?= $t['mora'] > 0 ? 'text-danger font-medium' : 'text-slate-300' ?>">
-                            $<?= number_format($t['mora'], 0, ',', '.') ?>
+                            $<?= number_format((float) $t['mora'], 0, ',', '.') ?>
                         </td>
                         <td class="px-5 py-3.5 text-right">
                             <div class="flex items-center justify-end gap-2">

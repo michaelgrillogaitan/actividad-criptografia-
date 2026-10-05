@@ -53,57 +53,6 @@ class ApartamentoModel extends BaseModel {
         return $torres;
     }
 
-    public function getParqueaderosPorTitulares(): array {
-        if (!$this->tablaExiste('asignaciones_parqueadero')) return [];
-        $rows = $this->query(
-            "SELECT ap.usuario_id, p.numero, z.nombre AS zona, z.tipo
-             FROM asignaciones_parqueadero ap
-             JOIN parqueaderos p ON p.id = ap.parqueadero_id
-             JOIN zonas_parqueadero z ON z.id = p.zona_id
-             WHERE ap.fecha_fin IS NULL AND p.activo = 1 AND z.activo = 1"
-        )->fetchAll();
-        $map = [];
-        foreach ($rows as $r) {
-            $map[$r['usuario_id']][] = [
-                'numero' => $r['numero'],
-                'zona'   => $r['zona'],
-                'tipo'   => $r['tipo'],
-            ];
-        }
-        return $map;
-    }
-
-    public function getResidentesHogarPorApartamento(): array {
-        $rows = $this->query(
-            "SELECT apartamento_id, nombre, apellido, documento_identidad, telefono
-             FROM residentes_hogar WHERE activo = 1
-             ORDER BY apartamento_id, nombre"
-        )->fetchAll();
-        $map = [];
-        foreach ($rows as $r) {
-            $map[$r['apartamento_id']][] = $r;
-        }
-        return $map;
-    }
-
-    public function getFacturasRecientesPorApartamento(): array {
-        $rows = $this->query(
-            "SELECT f.apartamento_id, f.periodo, f.total, f.mora_acumulada, f.estado,
-                    cc.nombre AS concepto
-             FROM facturas f
-             JOIN conceptos_cobro cc ON cc.id = f.concepto_id
-             WHERE f.status_archivado = 0
-             ORDER BY f.apartamento_id, f.periodo DESC, f.id DESC"
-        )->fetchAll();
-        $map = [];
-        foreach ($rows as $r) {
-            $id = $r['apartamento_id'];
-            if (!isset($map[$id])) $map[$id] = [];
-            if (count($map[$id]) < 6) $map[$id][] = $r;
-        }
-        return $map;
-    }
-
     public function editarTorre(int $id, string $nombre, int $pisos, int $aptosPorPiso): void {
         $nombre = trim($nombre);
         $pisos  = max(1, $pisos);
@@ -298,36 +247,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$esCelador) {
 }
 
 $torres           = $am->getTorresConApartamentos();
-$residentesMap    = $am->getResidentesHogarPorApartamento();
-$facturasMap      = $am->getFacturasRecientesPorApartamento();
-$parqueaderosMap  = $am->getParqueaderosPorTitulares();
-// Todos los vehículos de cada titular (la consulta de arriba solo trae la primera placa)
-require_once __DIR__ . '/../../models/ParqueaderoModel.php';
-$vehiculosMap     = (new ParqueaderoModel())->getVehiculosPorUsuario();
 
-// Construye la estructura de datos JS por apartamento
+// Índice ligero para el buscador del celador (torre, número, titular y primera placa). El
+// detalle completo de cada apartamento ya no va en la página: lo pide el navegador al abrir
+// la ventana (routes/apartamentos.php), porque con un conjunto grande pesaba más de 1 MB.
 $aptoDataJS = [];
-foreach ($torres as $torre) {
+// Solo el celador tiene el buscador: al administrador no se le envía el índice.
+foreach ($esCelador ? $torres : [] as $torre) {
     foreach ($torre['apartamentos'] as $a) {
-        $aptoId    = $a['id'];
-        $titId     = $a['usuario_id'] ?? null;
-        $aptoDataJS[$aptoId] = [
-            'numero'           => $a['numero'],
-            'torre'            => $torre['nombre'],
-            'area'             => $a['area_m2'],
-            'titular'          => $titId ? [
-                'nombre'       => $a['nombre'] . ' ' . $a['apellido'],
-                'email'        => $a['email']              ?? '',
-                'telefono'     => $a['telefono']           ?? '',
-                'documento'    => $a['documento_identidad'] ?? '',
-                'tipo_vehiculo'=> $a['tipo_vehiculo']      ?? 'ninguno',
-                'placa'        => $a['placa_vehiculo']     ?? null,
-                'vehiculos'    => $vehiculosMap[(int) $titId] ?? [],
-            ] : null,
-            'parqueadero'      => $a['tipo_parqueadero']   ?? 'ninguno',
-            'spots_asignados'  => array_values($parqueaderosMap[$titId] ?? []),
-            'residentes'       => array_values($residentesMap[$aptoId]  ?? []),
-            'facturas'         => array_values($facturasMap[$aptoId]    ?? []),
+        $aptoDataJS[$a['id']] = [
+            'numero'  => $a['numero'],
+            'torre'   => $torre['nombre'],
+            'titular' => !empty($a['usuario_id'])
+                ? ['nombre' => $a['nombre'] . ' ' . $a['apellido'], 'placa' => $a['placa_vehiculo'] ?? null]
+                : null,
         ];
     }
 }
@@ -649,8 +582,8 @@ $pageTitle = 'Apartamentos – Habbit';
 <script>
 const aptoData = <?= json_encode($aptoDataJS, JSON_UNESCAPED_UNICODE) ?>;
 
-function abrirDetalle(id) {
-    const d = aptoData[id];
+async function abrirDetalle(id) {
+    const d = await cargarDetalleApto(id);   // assets/js/common.js
     if (!d) return;
 
     // Cabecera
@@ -673,7 +606,7 @@ function abrirDetalle(id) {
 
     // Titular y parqueadero: los bloques los arma assets/js/common.js
     document.getElementById('det-titular-bloque').innerHTML     = htmlTitularApto(d.titular);
-    document.getElementById('det-parqueadero-bloque').innerHTML = htmlParqueaderoApto(d.spots_asignados, !!d.titular);
+    document.getElementById('det-parqueadero-bloque').innerHTML = htmlParqueaderoApto(d.spots, !!d.titular);
 
     // ── Residentes del hogar ─────────────────────────────────────────
     const resBloque = document.getElementById('det-residentes-bloque');

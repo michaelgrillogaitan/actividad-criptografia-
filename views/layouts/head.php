@@ -20,26 +20,10 @@
     })();
     </script>
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        primary:  '#38b6ff',
-                        success:  '#3bc155',
-                        danger:   '#ef4444',
-                        warning:  '#f59e0b',
-                        dark:     '#1e293b',
-                    }
-                }
-            }
-        }
-    </script>
-
     <!-- Tema oscuro (overrides CSS) -->
     <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/dark.css">
+    <?php // URL base para el JS compartido (common.js pide datos al servidor con ella). ?>
+    <script>window.HABBIT_BASE = <?= json_encode(BASE_URL) ?>;</script>
     <script src="<?= BASE_URL ?>assets/js/common.js?v=<?= @filemtime(ROOT_DIR . '/assets/js/common.js') ?>" defer></script>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" integrity="sha512-Avb2QiuDEEvB4bZJYdft2mNjVShBftLdPG8FJ0V7irTLQ8Uo0qcPxh4Plq7G5tGm0rU+1SPhVotteLpBERwTkw==" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -95,5 +79,9 @@
         window.KabashTema.init();
     });
     </script>
+
+    <?php // Tailwind compilado: el último del <head> (ver habbit_css_tailwind() en config/helpers.php). ?>
+    <?= habbit_css_tailwind() ?>
+
 </head>
 <body class="bg-slate-50 text-slate-800">

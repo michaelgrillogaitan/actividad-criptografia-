@@ -169,6 +169,20 @@ function habbit_cron_ultima_ejecucion(): ?array
 }
 
 /**
+ * <link> de los estilos de Tailwind ya compilados (assets/css/tailwind.css). Reemplaza al
+ * script de cdn.tailwindcss.com, que armaba los estilos en el navegador de cada usuario.
+ *
+ * Va SIEMPRE al final del <head>, después de los demás estilos: ahí los ponía el script, y
+ * moverlo cambia qué regla gana cuando dos pesan lo mismo. El ?v= hace que el navegador
+ * recargue el archivo cada vez que se vuelve a compilar (compilar_css.bat).
+ */
+function habbit_css_tailwind(): string
+{
+    $version = @filemtime(ROOT_DIR . '/assets/css/tailwind.css') ?: 1;
+    return '<link rel="stylesheet" href="' . BASE_URL . 'assets/css/tailwind.css?v=' . $version . '">';
+}
+
+/**
  * URL del logo que el administrador subió para el conjunto, o null si aún no hay ninguno.
  * El archivo vive en uploads/logo_conjunto.<ext>, lo escribe routes/admin.php?action=subir_logo,
  * que borra las extensiones anteriores al subir: por eso solo puede existir una a la vez.

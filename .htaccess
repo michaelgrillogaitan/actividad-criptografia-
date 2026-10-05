@@ -24,7 +24,7 @@ DirectoryIndex index.php
     Header always set X-Content-Type-Options "nosniff"
     Header always set Referrer-Policy        "strict-origin-when-cross-origin"
     Header always set Permissions-Policy     "camera=(), microphone=(), geolocation=()"
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; frame-ancestors 'none'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; img-src 'self' data:; frame-ancestors 'none'"
     # En producción con HTTPS agregar:
     # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 </IfModule>
@@ -38,4 +38,23 @@ DirectoryIndex index.php
     php_value max_execution_time  30
     php_flag  display_errors      Off
     php_flag  log_errors          On
+</IfModule>
+
+# Compresión: las páginas con listas largas (mapa de torres, cartera) pesan cientos de KB de
+# HTML repetitivo que comprimido baja a menos de la décima parte. Solo aplica si el servidor
+# tiene mod_deflate (el hosting sí; en XAMPP viene apagado y no pasa nada).
+<IfModule mod_deflate.c>
+    <IfModule mod_filter.c>
+        AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml
+    </IfModule>
+</IfModule>
+
+# Las imágenes se guardan una semana en el navegador (logos, pieza de la factura, fotos de
+# noticias). CSS y JS no: no todos llevan ?v= y una copia vieja rompería una pantalla nueva.
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/png  "access plus 7 days"
+    ExpiresByType image/jpeg "access plus 7 days"
+    ExpiresByType image/gif  "access plus 7 days"
+    ExpiresByType image/webp "access plus 7 days"
 </IfModule>

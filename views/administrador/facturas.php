@@ -274,16 +274,8 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                         <select name="usuario_id" id="residenteCobro"
                                 aria-label="Residente destinatario del cobro"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none">
-                            <option value="">— Residente —</option>
-                            <?php foreach ($residentes as $res): ?>
-                            <option value="<?= $res['id'] ?>"
-                                    data-apto="<?= $res['apartamento_id'] ?? '' ?>"
-                                    data-torre="<?= $res['torre_nombre'] ?? '' ?>"
-                                    class="residente-opt">
-                                <?= htmlspecialchars($res['nombre'].' '.$res['apellido']) ?>
-                                <?= $res['torre_nombre'] ? ' ('.$res['torre_nombre'].' '.$res['numero_apto'].')' : '' ?>
-                            </option>
-                            <?php endforeach; ?>
+                            <?php // Las opciones las pone cargarResidentesCobro() al elegir la torre. ?>
+                            <option value="">— Elige primero la torre —</option>
                         </select>
                         <input type="hidden" name="apartamento_id" id="aptoCobro">
                     </div>
@@ -825,13 +817,8 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 <label for="selectResidente" class="block text-xs font-medium text-slate-600 mb-1">Residente *</label>
                 <select name="usuario_id" id="selectResidente" required onchange="autoApartamento(this)"
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <?php // Las opciones las pone el JS (llenarSelectsFactura) al cargar la página. ?>
                     <option value="">— Selecciona un residente —</option>
-                    <?php foreach ($residentes as $res): ?>
-                    <option value="<?= $res['id'] ?>" data-apto="<?= $res['apartamento_id'] ?? '' ?>">
-                        <?= htmlspecialchars($res['nombre'].' '.$res['apellido']) ?>
-                        <?= $res['torre_nombre'] ? ' ('.$res['torre_nombre'].' – Apto '.$res['numero_apto'].')' : '' ?>
-                    </option>
-                    <?php endforeach; ?>
                 </select>
             </div>
             <div>
@@ -839,9 +826,6 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 <select name="apartamento_id" id="selectApartamento" required
                         class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">— Selecciona o auto-completa —</option>
-                    <?php foreach ($apartamentos as $a): ?>
-                    <option value="<?= $a['id'] ?>"><?= htmlspecialchars($a['torre'].' – Apto '.$a['numero']) ?></option>
-                    <?php endforeach; ?>
                 </select>
             </div>
             <div class="grid grid-cols-2 gap-4">
@@ -953,6 +937,32 @@ function filtrarResidentesPorConcepto(sel) {
         aviso.classList.add('hidden');
     }
 }
+// Residentes y apartamentos para los formularios de cobro, en dos arreglos compactos. Antes
+// cada <select> traía sus opciones ya pintadas: tres listas de 1000 residentes y una de 1000
+// apartamentos eran más de 1 MB de HTML. Ahora las opciones se arman aquí.
+//   RESIDENTES_COBRO: [id, nombre completo, apartamento_id, torre, número de apto]
+//   APTOS_COBRO:      [id, «Torre – Apto N»]
+const RESIDENTES_COBRO = <?= json_encode(array_map(fn ($r) => [
+    (int) $r['id'], $r['nombre'] . ' ' . $r['apellido'], $r['apartamento_id'] ? (int) $r['apartamento_id'] : null,
+    $r['torre_nombre'] ?? '', $r['numero_apto'] ?? '',
+], $residentes), JSON_UNESCAPED_UNICODE) ?>;
+const APTOS_COBRO = <?= json_encode(array_map(fn ($a) => [(int) $a['id'], $a['torre'] . ' – Apto ' . $a['numero']], $apartamentos), JSON_UNESCAPED_UNICODE) ?>;
+
+function opcionResidente([id, nombre, apto, torre, numero], separador) {
+    return `<option value="${id}" data-apto="${apto ?? ''}">${escHtml(nombre)}${torre ? ' (' + escHtml(torre + separador + numero) + ')' : ''}</option>`;
+}
+
+// «Crear factura»: todos los residentes y todos los apartamentos.
+function llenarSelectsFactura() {
+    const res = document.getElementById('selectResidente');
+    if (res) res.innerHTML = '<option value="">— Selecciona un residente —</option>'
+        + RESIDENTES_COBRO.map(r => opcionResidente(r, ' – Apto ')).join('');
+    const apt = document.getElementById('selectApartamento');
+    if (apt) apt.innerHTML = '<option value="">— Selecciona o auto-completa —</option>'
+        + APTOS_COBRO.map(([id, texto]) => `<option value="${id}">${escHtml(texto)}</option>`).join('');
+}
+document.addEventListener('DOMContentLoaded', llenarSelectsFactura);
+
 function autoApartamento(sel) {
     const aptoId = sel.options[sel.selectedIndex].dataset.apto;
     if (aptoId) setVal('selectApartamento', aptoId);
@@ -978,15 +988,15 @@ function cargarAptosCobro(torreId) {
     // En una mejora futura se cargarían vía AJAX; por ahora navega al filtro
 }
 
+// «Agregar cobro» a un apartamento: al elegir la torre se arman los residentes de esa torre
+// (se reconstruyen las opciones en vez de ocultarlas, que varios navegadores ignoran).
 function cargarResidentesCobro(torreId) {
     const sel = document.getElementById('residenteCobro');
     if (!sel) return;
-    Array.from(sel.options).forEach(opt => {
-        if (opt.value === '') { opt.hidden = false; return; }
-        const torre = document.getElementById('torreIdApto');
-        opt.hidden = torreId ? opt.dataset.torre !== torre?.options[torre?.selectedIndex]?.text : false;
-    });
-    sel.value = '';
+    const torre  = document.getElementById('torreIdApto');
+    const nombre = torreId ? (torre?.options[torre.selectedIndex]?.text ?? '') : '';
+    sel.innerHTML = `<option value="">${torreId ? '— Residente —' : '— Elige primero la torre —'}</option>`
+        + (torreId ? RESIDENTES_COBRO.filter(r => r[3] === nombre).map(r => opcionResidente(r, ' ')).join('') : '');
     setVal('aptoCobro', '');
 }
 

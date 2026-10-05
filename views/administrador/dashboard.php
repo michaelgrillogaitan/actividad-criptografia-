@@ -15,9 +15,6 @@ $um     = new UsuarioModel();
 
 $resumen   = $fm->getResumenGlobal();
 $mapaData  = $fm->getMapaTorres();
-// Todos los vehículos de cada titular (el mapa solo traía la primera placa)
-require_once __DIR__ . '/../../models/ParqueaderoModel.php';
-$vehiculosMap = (new ParqueaderoModel())->getVehiculosPorUsuario();
 $morosidad = $fm->getMonitorMorosidad();
 $tickets   = $tm->getParaAdministrador(['estado' => 'abierto']);
 $usuarios  = $um->getTodos();
@@ -39,48 +36,8 @@ foreach ($mapaData as $row) {
     $torres[$tid]['apartamentos'][] = $row;
 }
 
-// Datos adicionales para el modal de detalle
-$db = Database::getConnection();
-
-// Residentes del hogar por apartamento
-$residentesMap = [];
-try {
-    $rows = $db->query(
-        "SELECT apartamento_id, nombre, apellido, documento_identidad, telefono
-         FROM residentes_hogar WHERE activo = 1 ORDER BY apartamento_id, nombre"
-    )->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($rows as $r) { $residentesMap[$r['apartamento_id']][] = $r; }
-} catch (PDOException) {}
-
-// Facturas recientes por apartamento (máx 5)
-$facturasMap = [];
-try {
-    $rows = $db->query(
-        "SELECT f.apartamento_id, f.periodo, f.total, f.mora_acumulada, f.estado,
-                cc.nombre AS concepto
-         FROM facturas f
-         JOIN conceptos_cobro cc ON cc.id = f.concepto_id
-         WHERE f.status_archivado = 0
-         ORDER BY f.apartamento_id, f.periodo DESC, f.id DESC"
-    )->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($rows as $f) {
-        $aid = $f['apartamento_id'];
-        if (count($facturasMap[$aid] ?? []) < 5) $facturasMap[$aid][] = $f;
-    }
-} catch (PDOException) {}
-
-// Parqueaderos asignados por usuario
-$parqMap = [];
-try {
-    $rows = $db->query(
-        "SELECT ap.usuario_id, p.numero, z.nombre AS zona, z.tipo
-         FROM asignaciones_parqueadero ap
-         JOIN parqueaderos p ON p.id = ap.parqueadero_id
-         JOIN zonas_parqueadero z ON z.id = p.zona_id
-         WHERE ap.fecha_fin IS NULL AND p.activo = 1 AND z.activo = 1"
-    )->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($rows as $r) { $parqMap[$r['usuario_id']][] = $r; }
-} catch (PDOException) {}
+// El detalle de cada apartamento (titular, vehículos, residentes, facturas) ya no se arma
+// aquí para todos: lo pide el navegador al abrir la ventana (routes/apartamentos.php).
 
 $pageTitle = 'Panel Administrador – Habbit';
 
@@ -545,32 +502,6 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
 </div>
 
 <script>
-const aptoMapDash = <?= json_encode(
-    array_column(
-        array_map(fn($a) => [
-            'id'          => $a['apartamento_id'],
-            'numero'      => $a['numero'],
-            'torre'       => $a['torre'],
-            'estado'      => $a['estado'],
-            'deuda'       => (float)$a['deuda_total'],
-            'titular'     => $a['residente_nombre'] ? [
-                'nombre'        => $a['residente_nombre'] . ' ' . $a['residente_apellido'],
-                'email'         => $a['residente_email']       ?? '',
-                'telefono'      => $a['residente_telefono']    ?? '',
-                'documento'     => $a['residente_documento']   ?? '',
-                'dia_cobro'     => $a['residente_dia_cobro']      ?? null,
-                'tipo_vehiculo' => $a['residente_tipo_vehiculo']  ?? 'ninguno',
-                'placa'         => $a['residente_placa_vehiculo'] ?? null,
-                'vehiculos'     => $vehiculosMap[(int) ($a['residente_id'] ?? 0)] ?? [],
-                'usuario_id'    => $a['residente_id']             ?? null,
-            ] : null,
-            'spots'       => array_values($parqMap[$a['residente_id'] ?? 0] ?? []),
-            'residentes'  => array_values($residentesMap[$a['apartamento_id']] ?? []),
-            'facturas'    => array_values($facturasMap[$a['apartamento_id']]   ?? []),
-        ], $mapaData),
-        null, 'id'
-    ), JSON_UNESCAPED_UNICODE) ?>;
-
 const estadoInfo = {
     mora:         { texto: 'En mora',      clase: 'bg-red-100 text-red-700' },
     pendiente:    { texto: 'Pendiente',    clase: 'bg-yellow-100 text-yellow-700' },
@@ -578,8 +509,8 @@ const estadoInfo = {
     sin_facturas: { texto: 'Sin facturas', clase: 'bg-blue-100 text-blue-700' },
     vacio:        { texto: 'Vacío',        clase: 'bg-slate-100 text-slate-500' },
 };
-function abrirDetalleApto(id) {
-    const d = aptoMapDash[id];
+async function abrirDetalleApto(id) {
+    const d = await cargarDetalleApto(id);   // assets/js/common.js
     if (!d) return;
 
     setTxt('da-titulo', d.torre + ' – Apto ' + d.numero);

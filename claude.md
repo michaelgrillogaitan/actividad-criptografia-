@@ -35,11 +35,10 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 - **Backend**: PHP sin frameworks, estructura modular MVC básico
 - **Base de datos**: MySQL · nombre BD: **`habbit`**
 - **Frontend**: HTML + CSS + JavaScript vanilla
-- **CSS Framework**: Tailwind CDN (Play CDN) con config personalizada:
-  ```js
-  tailwind.config = { theme: { extend: { colors: { primary: '#38b6ff' } } } }
-  ```
-  El bloque `tailwind.config` va SIEMPRE después del script CDN.
+- **CSS Framework**: Tailwind 3.4.17 **compilado** en `assets/css/tailwind.css` (desde el 05/10/2026 ya no se
+  carga de `cdn.tailwindcss.com`). Los colores propios (`primary` `#38b6ff`, `success`, `danger`, `warning`,
+  `dark`) están en `tailwind.config.js`. **Tras agregar o cambiar clases hay que recompilar**: ver «Tailwind
+  compilado».
 - **Servidor local**: XAMPP (PHP en Apache, MySQL en puerto 3306)
 - **Composer**: gestiona dependencias PHP
   - `phpmailer/phpmailer` ^7.1 — envío de correos SMTP
@@ -67,7 +66,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v30
+│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v31
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -94,7 +93,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │                       que le dirige el contador), reservas (verificar código)
 │   ├── /convivencia     → dashboard, tickets (solicitudes asignadas, con opción de escalar a Admin)
 │   ├── /auth            → login.php, recuperar.php, verificar_2fa.php; _cabecera.php (inicio del
-│   │                       documento común a las tres: metas, Tailwind, Font Awesome y auth.css)
+│   │                       documento común a las tres: metas, Font Awesome y auth.css; deja el <head> abierto)
 │   ├── /emails          → plantillas HTML de correo:
 │   │   ├── _layout.php                → Layout base de todos los correos
 │   │   ├── ticket_confirmacion.php    → Confirmación al titular/celador al crear ticket
@@ -116,7 +115,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── vehiculo_permiso.php       → Resultado del permiso de cambio de vehículo (lleva el código)
 │   │   └── recuperar_contrasena.php   → Clave temporal de recuperación de contraseña
 │   ├── /layouts
-│   │   ├── head.php                   → <head> completo, favicon y config de Tailwind
+│   │   ├── head.php                   → <head> completo, favicon y estilos (Tailwind compilado al final)
 │   │   ├── sidebar.php                → Menú por rol (+ topbar móvil)
 │   │   ├── chatbot_widget.php         → Widget flotante del chatbot
 │   │   ├── _alert.php                 → Render de $_SESSION['success'] / ['error']
@@ -152,7 +151,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │                         chatbot usa logo_chat_boot.png, recortado a 256 px con fondo transparente para
 │                         que el fondo lo ponga el contenedor (bg-white → dark.css) y siga al tema.
 │                         Si cambia el JPEG hay que regenerar el PNG: el PHP de XAMPP no tiene GD
-├── /routes          → admin.php, auth.php, chatbot.php, chatbot_admin.php,
+├── /routes          → admin.php, apartamentos.php (detalle de un apartamento en JSON), auth.php,
+│                       chatbot.php, chatbot_admin.php,
 │                       encuestas.php, facturas.php, import.php, llamados.php,
 │                       logout.php, parqueaderos.php, recuperar.php, reservas.php,
 │                       tickets.php, titular.php, usuarios.php, vehiculos.php,
@@ -178,6 +178,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 ├── .sonarcloud.properties   → exclusiones de SonarQube Cloud (análisis automático): vendor/chatbot/uploads,
 │                              y database/** fuera de la detección de duplicados
 ├── sonar-project.properties → lo mismo, para análisis con SonarScanner
+├── tailwind.config.js       → configuración para compilar assets/css/tailwind.css (colores, safelist)
+├── compilar_css.bat         → vuelve a generar assets/css/tailwind.css (doble clic; necesita Node.js)
 └── index.php        → Punto de entrada principal
 ```
 
@@ -219,7 +221,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 > el flag se marca **aunque la migración falle** (como antes), y cada cuerpo es ahora una función: sus
 > variables `$__…` son locales, así que una migración no puede usar las de otra.
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -254,6 +256,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `tickets` | `estado_admin ENUM('en_revision','en_tramite','tramitado') NULL` — ciclo propio del Admin sobre un caso escalado; `NULL` = nunca se designó al Admin | v21 |
 | *(tabla nueva)* `vehiculos_usuario` | Un vehículo por fila (`usuario_id`, `tipo`, `placa`). La migración traslada las placas que ya había en `usuarios.placa_vehiculo` | v20 |
 | `reservas` | `notif_vencimiento_enviada TINYINT(1) NULL` — tres estados en una columna: `NULL` = no la canceló el vencimiento · `0` = la canceló y falta avisar · `1` = ya se avisó | v19 |
+| *(tabla nueva)* `intentos_acceso` | Freno de intentos de inicio de sesión y de recuperación de contraseña — ver «Seguridad» | v31 |
 | `tickets` | *(solo datos)* repara las solicitudes del Administrador que quedaron con `estado = ''`: cerradas → `tramitado`, abiertas → `en_revision` | v30 |
 | `facturas` | `notif_factura_enviada TINYINT(1) NULL` — correo de factura nueva: `NULL` = no aplica · `0` = pendiente · `1` = enviado. Ver «Envíos después de responder» | v29 |
 | `parametros` | `valor_texto` pasa a `TEXT` + filas `conjunto_nit`, `conjunto_direccion`, `conjunto_telefono`, `conjunto_email`, `conjunto_info_legal` (datos de la factura, ver «Factura al pagar») | v28 |
@@ -316,7 +319,17 @@ BD ni en los scripts de instalación, y el código no los usa: se comprobó el 0
 - CSRF en todos los formularios POST: `Auth::campoCsrf()` / `Auth::verificarCsrf()`
 - `ob_start()` en todos los archivos de rutas para proteger los `header()` redirects
 - No almacenar datos de tarjetas (pasarela de pagos pendiente)
-- Recuperación de contraseña: genera clave temporal con `random_int()`, la envía por email, no usa tokens en BD
+- **Recuperación de contraseña en dos pasos** (05/10/2026): código de 6 dígitos al correo y, con él, el usuario
+  elige su contraseña nueva. La contraseña no cambia hasta confirmar el código. Ver «Recuperación de Contraseña»
+- **Freno de intentos** (`models/IntentoModel.php`, tabla `intentos_acceso`, v31): inicio de sesión bloqueado 15 min
+  tras 5 fallos para un correo (o 30 desde una misma IP); recuperación limitada a 3 códigos por correo y 10 por IP
+  cada hora. Va en la BD y no en la sesión, porque quien prueba contraseñas no manda la cookie. La `clave` guarda
+  el SHA-256 del correo o de la IP, nunca el dato en claro. Entrar bien borra los fallos de ese correo;
+  `cron/diario.php` purga lo que tenga más de 2 días. Los límites son constantes del modelo
+- **El inicio de sesión responde igual** si el correo no existe o si la contraseña es mala, y el fallo se anota en
+  los dos casos: no se puede averiguar qué correos están registrados
+- **El chatbot exige sesión** (`routes/chatbot.php`): responde 401 sin un usuario dentro con rol administrador,
+  celador o convivencia, y el tono lo decide el rol de la sesión, no el que mande el navegador
 
 ---
 
@@ -1188,7 +1201,9 @@ Michael eligió **Brevo** frente a Mailgun. `EmailService` tiene ahora **dos tra
 
 **Estado de la cuenta al 30/09/2026** (consultado con `GET /v3/account` y `GET /v3/senders`):
 - **Plan gratuito: 300 correos al día.** Basta para la **fase de pruebas actual**. No alcanza para el pico de
-  ~1000 de la facturación masiva de un conjunto real: hay que pasar a un plan pago **antes del lanzamiento**.
+  ~1000 de la facturación masiva de un conjunto real: para eso haría falta un plan pago. **Michael lo descartó
+  de la lista de pendientes el 05/10/2026**: el tope sigue siendo un hecho, pero no se anota ni se propone como
+  tarea.
 - **Remitente `habbit@webdeluxe.co` verificado y dominio `webdeluxe.co` autenticado** (DKIM + DMARC, IP
   compartida), comprobado por la API el 30/09/2026. El Gmail de Michael también figura como remitente, pero no
   se usa.
@@ -1261,7 +1276,7 @@ Implementado completamente en PHP. **No requiere Node.js ni puertos adicionales.
 ### Endpoints PHP
 | Método | Archivo | Seguridad |
 |---|---|---|
-| `POST` | `routes/chatbot.php` | Abierto (solo lectura) |
+| `POST` | `routes/chatbot.php` | Sesión de administrador, celador o convivencia (401 si no) |
 | `GET ?action=status` | `routes/chatbot_admin.php` | Sesión admin |
 | `POST ?action=upload` | `routes/chatbot_admin.php` | Sesión admin + CSRF |
 
@@ -1481,6 +1496,93 @@ pestaña nueva y tiene su propio CSS con reglas `@media print`.
 
 ---
 
+## Rendimiento con un conjunto grande (05/10/2026)
+
+Se midió con una BD de prueba de **1000 apartamentos, 1005 usuarios, 12.000 facturas y 3.000 solicitudes**
+(la BD se borró al terminar). Cuatro pantallas volcaban en la página los datos completos de todos los
+registros; ahora traen solo lo que se ve:
+
+| Pantalla | Antes | Después | Qué cambió |
+|---|---|---|---|
+| `administrador/usuarios.php` | 7066 KB | 395 KB | Paginada y filtrada **en el servidor** |
+| `administrador/dashboard.php` | 3843 KB | 649 KB | Detalle de apartamento bajo demanda + monitor de morosidad compacto |
+| `administrador/apartamentos.php` | 2143 KB | 700 KB | Detalle de apartamento bajo demanda |
+| `contador/dashboard.php` | 1995 KB | 138 KB | Monitor de morosidad compacto |
+| `administrador/facturas.php` | 1286 KB | 704 KB | Las listas de residentes se arman por JS |
+
+Ninguna pantalla tarda más de 0,2 s en el servidor con ese volumen. Lo que queda en el inicio del admin y en
+Apartamentos son las casillas del mapa (un botón por apartamento, ~0,5 KB cada uno).
+
+- **Detalle de un apartamento bajo demanda**: `routes/apartamentos.php?action=detalle&id=N` (administrador y
+  celador; JSON) → `DetalleApartamentoModel::get()`: titular con todos sus vehículos, puestos de parqueadero,
+  residentes del hogar, deuda y las 6 facturas más recientes. Lo pide **`cargarDetalleApto(id)`** de `common.js`,
+  y por eso `abrirDetalleApto()` (inicio del admin) y `abrirDetalle()` (Apartamentos) son `async`. Ya no existen
+  `aptoMapDash` ni los mapas `$vehiculosMap` / `$residentesMap` / `$facturasMap` / `$parqMap`. En Apartamentos
+  `aptoData` es solo un índice ligero (número, torre, titular y primera placa) **y solo se llena para el
+  celador**, que es quien tiene el buscador.
+- **`window.HABBIT_BASE`**: `head.php` deja ahí `BASE_URL` para que el JS compartido pueda pedir datos al
+  servidor. Toda petición nueva desde `common.js` se arma con ella.
+- **Monitor de morosidad** (`_monitor_morosidad.php`): las filas ya no se pintan en PHP. Van en un arreglo
+  compacto y el JS pinta **25 por página**, con buscador por residente o unidad (ignora tildes).
+- **Usuarios**: `UsuarioModel::buscarPagina($filtros, $pagina, $porPagina)` devuelve `filas`, `total` y `pagina`;
+  50 por página (`USUARIOS_POR_PAGINA`). Los filtros van por GET (`q`, `rol`, `estado`, `pag`) y el formulario
+  `#formFiltrosUsuarios` se envía solo al escribir (pausa de 450 ms) o al cambiar un desplegable. `q` busca en
+  nombre, apellido, correo y documento. El `<select>` de apartamento de crear/editar nace vacío y
+  `filtrarApartamentos()` lo arma al elegir la torre, desde un arreglo `[id, torre_id, numero]`.
+- **Cartera**: `selectResidente`, `selectApartamento` y `residenteCobro` nacen vacíos y se llenan desde
+  `RESIDENTES_COBRO` / `APTOS_COBRO`. `residenteCobro` solo trae los residentes de la torre elegida.
+- **`.htaccess`**: compresión (`mod_deflate`, dentro de `IfModule` de `mod_deflate` **y** `mod_filter`, porque
+  `AddOutputFilterByType` sin `mod_filter` da error 500) y caché de imágenes por 7 días (`mod_expires`). En XAMPP
+  los dos módulos vienen apagados, así que **en local no hacen nada y no se pudieron probar**: comprobar en el
+  hosting que la respuesta llega con `Content-Encoding: gzip`. CSS y JS no se cachean a propósito: no todos
+  llevan `?v=`.
+- La tabla de Cartera sigue limitada a las 100 facturas más recientes (`LIMIT 100`); para ver otras se filtra.
+- Quedan sin tocar, porque crecen poco: `administrador/llamados.php` (518 KB, el arreglo `TITULARES` del
+  formulario) y las noticias (360 KB).
+
+> **Probar con muchos datos**: crear una BD aparte y un `php -S` con `auto_prepend_file` que defina `DB_NAME` y
+> `BASE_URL` antes de `config.php` (el primer `define` gana). Para probar el JS con sesión iniciada sirve Chrome
+> con `--remote-debugging-port` manejado desde Node (`Network.setCookie` + `Runtime.evaluate`): con
+> `--dump-dom` no hay forma de mandar la cookie y las peticiones `fetch` fallan.
+
+---
+
+## Tailwind compilado (05/10/2026)
+
+Antes cada página cargaba `<script src="https://cdn.tailwindcss.com">`, la versión de desarrollo de Tailwind: el
+navegador de cada usuario descargaba ~400 KB de JavaScript y armaba los estilos al vuelo, y si ese servidor
+fallaba la app se veía sin estilos. Ahora los estilos están en **`assets/css/tailwind.css`** (51 KB, minificado),
+generado una vez con las clases que la app usa de verdad.
+
+- **Cómo se carga**: `habbit_css_tailwind()` (`config/helpers.php`) devuelve el `<link>` con `?v=<filemtime>`. Lo
+  pintan `views/layouts/head.php` y las tres pantallas de acceso, **siempre como último elemento del `<head>`**.
+  No es capricho: el script del CDN insertaba su `<style>` al final del `<head>`, después de `dark.css` y de los
+  `<style>` propios; ponerlo antes cambia qué regla gana cuando dos pesan lo mismo.
+- **Cómo se compila**: doble clic en **`compilar_css.bat`**, o
+  `npx --yes tailwindcss@3.4.17 -c tailwind.config.js -i assets/css/tailwind.entrada.css -o assets/css/tailwind.css --minify`.
+  Necesita Node.js; no instala nada en el proyecto (no hay `node_modules` ni `package.json`). La versión va
+  fija en **3.4.17**, la misma que servía el CDN: no pasar a Tailwind 4, que cambia nombres y valores.
+- **Cuándo**: cada vez que se agregue o cambie una clase de Tailwind en `views/`, `controllers/`, `routes/`,
+  `config/helpers.php`, `index.php` o `assets/js/` (lo que lista `content` en `tailwind.config.js`). Si se agrega
+  una carpeta nueva con HTML, sumarla a `content`. Después, copiar `assets/css/tailwind.css` a la copia de
+  despliegue. **Una clase que no esté en el archivo no da error: simplemente no se aplica.**
+- **Clases armadas por partes**: el compilador busca nombres completos en el texto de los archivos. Las que el
+  código arma (`bg-<?= $color ?>-50` en los avisos de usuarios, parqueaderos y mis_residentes; `text-<?=
+  $cfg['color'] ?>-500` en las tarjetas de sorteo) no las ve, y están nombradas a mano en `safelist` de
+  `tailwind.config.js`. En código nuevo, escribir la clase entera.
+- La política de contenido del `.htaccess` ya no permite `cdn.tailwindcss.com` (`script-src`).
+- `assets/css/tailwind.css` está fuera del análisis de SonarQube (es un archivo generado).
+- **Comprobación**: 47 pantallas (todas las de los cinco roles, las de acceso y la de error 403) abiertas a la vez en el sitio de antes y en el nuevo, a 1400 px y a 390 px, en tema claro y en oscuro, con las ventanas ocultas destapadas: **los estilos calculados de todos los elementos salieron idénticos** (376 comparaciones), y las 612 clases que el CDN generó en esas pantallas están todas en el archivo compilado. La única diferencia fue ajena a Tailwind: un aviso «Deprecated» de PHP dentro de dos celdas de Reportes → «Por torre» cuando una torre no tiene facturas (`number_format(null)`; solo visible en local), que se corrigió con `(float)`.
+
+> **Para repetir la comprobación** tras un cambio grande: dos `php -S` (uno sobre una copia del proyecto de
+> antes y otro sobre el actual, cada uno con un `auto_prepend_file` que defina su `BASE_URL`), Chrome con
+> `--remote-debugging-port`, y un script de Node que abra la misma página en los dos y compare
+> `getComputedStyle` de todos los elementos, también con las ventanas ocultas destapadas y a 390 px de ancho.
+> Diferencias que **no** son fallo: las variables `--tw-*` (el minificador escribe `rgba(59,130,246,.5)` en vez
+> de `rgb(59 130 246 / 0.5)`) y `-webkit-text-decoration-color` dentro de `transition-property`.
+
+---
+
 ## Módulo de Auditoría
 
 La vista `views/administrador/auditoria.php` muestra los últimos 200 registros de `logs_auditoria`.
@@ -1502,12 +1604,24 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 
 ## Recuperación de Contraseña
 
-- Vista: `views/auth/recuperar.php` — formulario con mismo estilo visual que login
-- Ruta: `routes/recuperar.php` — valida email → genera clave temporal 10 chars → `password_hash()` → email → redirige a login con mensaje de éxito
-- Plantilla: `views/emails/recuperar_contrasena.php`
-- Link en login: "¿Olvidaste tu contraseña?" → `recuperar.php`
-- La columna en BD es `password_hash` (no `password`)
-- No usa tabla de tokens; la clave temporal reemplaza directamente la contraseña en `usuarios`
+Dos pasos, los dos en `views/auth/recuperar.php` y `routes/recuperar.php` (rehechos el 05/10/2026):
+
+1. **Solicitar** (`action=solicitar`): el usuario escribe su correo y le llega un **código de 6 dígitos** (plantilla
+   `codigo_verificacion`), válido 15 minutos.
+2. **Confirmar** (`action=confirmar`): con el código, elige su contraseña nueva (mínimo 8 caracteres, dos veces).
+   `action=cancelar` descarta el código y vuelve al paso 1.
+
+- **La contraseña no cambia hasta el paso 2.** Antes bastaba escribir el correo de otra persona para que su
+  contraseña se reemplazara al instante por una temporal: cualquiera podía dejar sin acceso a un vecino.
+- El código vive en `$_SESSION['_rec']` como hash (`password_hash`), con su vencimiento y un contador: a los 5
+  códigos incorrectos se anula. La vista muestra el paso 2 mientras haya uno vigente.
+- **La respuesta es la misma exista o no el correo** («Si ese correo está registrado, te enviamos un código…»), y
+  el paso 2 se muestra igual; con un correo inexistente ningún código coincide.
+- Límite de solicitudes: ver «Freno de intentos» en Seguridad. Pasado el límite por correo no se envía nada más
+  (no se le llena el buzón a nadie) pero la respuesta no cambia; pasado el de IP sí se avisa.
+- El correo sale a la dirección **guardada en la cuenta**, no al texto del formulario.
+- La plantilla `recuperar_contrasena` (clave temporal) quedó sin uso.
+- La columna en BD es `password_hash` (no `password`).
 
 ---
 
@@ -1516,8 +1630,12 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
 - Código modular, estructura MVC básica, sin frameworks PHP
 - Priorizar seguridad: PDO, CSRF, Auth::requerir(), ob_start() en rutas
 - Para selección interactiva en frontend: JS con `classList`, NO `peer-checked:*` de Tailwind
+- **Al agregar o cambiar clases de Tailwind en una vista o en un `.js`, recompilar `assets/css/tailwind.css`**
+  y llevarlo a la copia de despliegue. Una clase que no esté en ese archivo simplemente no hace nada. Y **nunca
+  armar una clase por partes** (`bg-<?= $color ?>-50`, `'text-' + c + '-600'`): el compilador solo ve nombres
+  completos. Ver «Tailwind compilado»
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v30**)
+- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v31**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
   (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión
@@ -1739,6 +1857,8 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 - `chatbot/.env` — las claves van en `config/config.php`
 - `.git/`, `.gitignore`, `.gitattributes`
 - `.sonarcloud.properties` y `sonar-project.properties` — configuración de SonarQube, no hace falta en el hosting
+- `tailwind.config.js`, `compilar_css.bat` y `assets/css/tailwind.entrada.css` — solo sirven para compilar los
+  estilos en el equipo. Lo que **sí** hay que subir es `assets/css/tailwind.css`
 - Opcional: `CLAUDE.md`, `.claude/` y `setup_hosts.bat` son documentación interna y utilidades de
   desarrollo local. El `.htaccess` enruta esas peticiones a `index.php` (no se sirven como archivo),
   pero eso depende de que `mod_rewrite` esté activo en el hosting.
@@ -1749,7 +1869,7 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 
 **Fase**: **Modo prueba** (desde el 30/09/2026): funcionalidades core completas y desplegadas en webdeluxe.co
 solo para pruebas, todavía sin lanzamiento a un conjunto real. **Antes del lanzamiento a 600–1000 apartamentos**
-falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes). El cron ya está programado.
+falta decidir la pasarela de pagos (ver Pendientes). El cron ya está programado.
 
 ### Completados
 - Autenticación y 5 roles (titular, administrador, contador, celador, convivencia)
@@ -1892,13 +2012,22 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
 - **Descartados por Michael (05/10/2026), no volver a proponerlos como pendientes**: la importación de usuarios
   reales (ya la probó y salió bien) y el respaldo automático de la base de datos en cPanel (decidió no anotarlo).
   Tampoco la contraseña del usuario ingeniero (en producción ya usa otra) ni la vista de solicitudes del contador
-  (ya la probó con datos)
+  (ya la probó con datos). Tampoco «llenar los datos de la factura»: se llenan en Inicio → «Identidad del
+  conjunto» → «Datos para la factura», y Michael se encarga. Ni «subir al hosting» ni «volver a correr SonarQube»:
+  son rutina de Michael, no pendientes del proyecto. Ni «pasar Brevo a un plan pago» (el tope de 300 correos al
+  día del plan gratuito sigue anotado en «Proveedor de correo: Brevo», solo como dato)
+- **Tres arreglos de seguridad (05/10/2026, v31)**: recuperación de contraseña en dos pasos con código, freno de
+  intentos en el inicio de sesión y en la recuperación, y chatbot solo con sesión. Ver «Seguridad»
+- **Tailwind compilado (05/10/2026)**: los estilos salen de `assets/css/tailwind.css` y la app ya no depende de
+  `cdn.tailwindcss.com`. Ver «Tailwind compilado»
 - **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
   (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
   pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos
   de factura; aviso por correo de encuesta nueva; número de solicitud y «Acciones tomadas» en «Mis Solicitudes»
   del titular; etiquetas del menú del celador; logo del conjunto sin caché vieja; conteo de cartera sin
   apartamentos huérfanos; filtros de solicitudes y pantalla de encuestas usables en celular
+- **Rendimiento con un conjunto grande (05/10/2026)**: medido con 1000 apartamentos; Usuarios pasó de 7 MB a
+  0,4 MB y el inicio del admin de 3,8 MB a 0,65 MB. Ver «Rendimiento con un conjunto grande»
 
 ### Pendientes
 - **Requisitos legales (anotado el 03/10/2026; nada de esto existe todavía en el código)**. Antes de operar con
@@ -1931,7 +2060,3 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
     la app llama «factura» debe llamarse «cuenta de cobro» (no es factura electrónica DIAN), y que el «costo de
     gestión» por transacción esté informado y autorizado.
 - Pasarela de pagos en línea (el botón PSE de la factura hoy solo elige el método «pasarela»)
-- **Llenar los datos de la factura** (NIT, dirección, teléfono, email, información legal) en local y en producción:
-  la migración v28 crea las filas vacías y la factura no pinta los datos que falten
-- **Pasar Brevo a un plan pago antes del lanzamiento real.** En modo prueba el gratuito (300 correos al día)
-  basta; la facturación masiva de un conjunto real necesita ~1000 en un solo día

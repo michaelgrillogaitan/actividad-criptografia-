@@ -852,4 +852,18 @@ habbit_migracion('v30', function (PDO $__pdo): void {
     );
 });
 
+// ─── Migración v31: freno de intentos (inicio de sesión y recuperación de contraseña) ─
+// Una fila por intento; `clave` es el SHA-256 del correo o de la IP (ver IntentoModel).
+habbit_migracion('v31', function (PDO $__pdo): void {
+    $__pdo->exec(
+        "CREATE TABLE IF NOT EXISTS intentos_acceso (
+            id        BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            tipo      VARCHAR(20) NOT NULL,
+            clave     CHAR(64)    NOT NULL,
+            creado_en TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_ia_buscar (tipo, clave, creado_en)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+});
+
 require_once __DIR__ . '/helpers.php';

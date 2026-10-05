@@ -93,12 +93,9 @@ if (!function_exists('habbit_vista_form_usuario')) {
             <label for="<?= $fp ?>_apto" class="block text-xs font-medium text-slate-600 mb-1">Apartamento *</label>
             <select id="<?= $fp ?>_apto" name="apartamento_id" class="select-apartamento
                     w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                <option value="">— Selecciona apartamento —</option>
-                <?php foreach ($apartamentos as $a): ?>
-                <option value="<?= $a['id'] ?>" data-torre="<?= $a['torre_id'] ?>">
-                    Apto <?= htmlspecialchars($a['numero']) ?>
-                </option>
-                <?php endforeach; ?>
+                <?php // Las opciones las pone filtrarApartamentos() al elegir la torre: pintarlas todas
+                      // aquí eran 1000 <option> por formulario, y hay dos formularios. ?>
+                <option value="">— Elige primero la torre —</option>
             </select>
         </div>
     </div>
