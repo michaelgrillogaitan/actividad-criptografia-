@@ -10,9 +10,10 @@ require_once __DIR__ . '/BaseModel.php';
  * Los resultados de los sorteos de parqueaderos son noticias, así que entran con ellas.
  *
  * Reglas de seguridad, porque esto NO se puede deshacer:
- *   · No se borra lo que sigue vivo, por viejo que sea: una factura sin pagar (pendiente o en
- *     mora) es una deuda vigente, una solicitud sin cerrar es un caso abierto y una encuesta
- *     activa todavía recibe votos. Se borran cuando se paguen / cierren.
+ *   · No se borran, por viejas que sean, las facturas sin pagar (pendientes o en mora: son una
+ *     deuda vigente) ni las solicitudes sin cerrar (son un caso abierto). Se borran cuando se
+ *     paguen / cierren. Las encuestas sí se borran a los 2 años aunque sigan activas: así lo
+ *     decidió el dueño del proyecto.
  *   · Cada corrida borra como máximo LOTE filas por tipo. Lo que falte sale al día siguiente:
  *     así un reloj mal puesto en el servidor no vacía una tabla entera de una vez.
  *   · Se borran también los archivos en disco (evidencias, documentos, fotos), que si no
@@ -125,14 +126,13 @@ class LimpiezaModel extends BaseModel
         });
     }
 
-    /** Encuestas creadas hace más de 2 años que ya no reciben votos (cerradas o con el cierre vencido). */
+    /** Encuestas creadas hace más de 2 años, en cualquier estado (también las que siguen activas). */
     private function borrarEncuestas(bool $simular): int
     {
         if (!$this->tablaExiste('encuestas')) return 0;
         $ids = $this->ids(
             "SELECT id FROM encuestas
              WHERE creado_en < DATE_SUB(NOW(), INTERVAL " . self::MESES_GENERAL . " MONTH)
-               AND (estado = 'cerrada' OR fecha_cierre < CURDATE())
              ORDER BY id LIMIT " . self::LOTE
         );
         if ($simular || !$ids) return count($ids);

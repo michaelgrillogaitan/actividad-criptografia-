@@ -256,6 +256,56 @@ class UsuarioModel extends BaseModel {
         )->fetch();
     }
 
+    /**
+     * Datos de apoyo para la ventana «Información del usuario» de administrador/usuarios.php,
+     * como mapas por id de usuario y con una consulta agrupada cada uno (no una por usuario):
+     *   'residentes' → residentes del hogar activos que registró
+     *   'puestos'    → parqueaderos que tiene asignados hoy
+     *   'cartera'    → facturas sin archivar: cuántas debe, cuánto, y cuántas ha pagado
+     */
+    public function getDetallesParaFicha(): array {
+        $residentes = $puestos = $cartera = [];
+
+        foreach ($this->query(
+            "SELECT titular_id, nombre, apellido, documento_identidad, telefono
+             FROM residentes_hogar WHERE activo = 1 ORDER BY nombre, apellido"
+        )->fetchAll() as $r) {
+            $residentes[(int) $r['titular_id']][] = [
+                'nombre' => $r['nombre'], 'apellido' => $r['apellido'],
+                'documento_identidad' => $r['documento_identidad'], 'telefono' => $r['telefono'],
+            ];
+        }
+
+        if ($this->tablaExiste('asignaciones_parqueadero')) {
+            foreach ($this->query(
+                "SELECT ap.usuario_id, p.numero, z.nombre AS zona, z.tipo
+                 FROM asignaciones_parqueadero ap
+                 JOIN parqueaderos p      ON p.id = ap.parqueadero_id
+                 JOIN zonas_parqueadero z ON z.id = p.zona_id
+                 WHERE ap.fecha_fin IS NULL AND p.activo = 1 AND z.activo = 1
+                 ORDER BY z.tipo, z.nombre, p.numero"
+            )->fetchAll() as $r) {
+                $puestos[(int) $r['usuario_id']][] = ['zona' => $r['zona'], 'numero' => $r['numero'], 'tipo' => $r['tipo']];
+            }
+        }
+
+        foreach ($this->query(
+            "SELECT usuario_id,
+                    SUM(estado = 'pendiente') AS pendientes,
+                    SUM(estado = 'mora')      AS en_mora,
+                    SUM(estado = 'pagado')    AS pagadas,
+                    COALESCE(SUM(CASE WHEN estado <> 'pagado' THEN total END), 0) AS deuda
+             FROM facturas WHERE status_archivado = 0 GROUP BY usuario_id"
+        )->fetchAll() as $r) {
+            $cartera[(int) $r['usuario_id']] = [
+                'pendientes' => (int) $r['pendientes'], 'en_mora' => (int) $r['en_mora'],
+                'pagadas'    => (int) $r['pagadas'],    'deuda'   => (float) $r['deuda'],
+            ];
+        }
+
+        return ['residentes' => $residentes, 'puestos' => $puestos, 'cartera' => $cartera];
+    }
+
     public function getResidentesHogar(int $titular_id): array {
         return $this->query(
             "SELECT * FROM residentes_hogar

@@ -301,6 +301,9 @@ $torres           = $am->getTorresConApartamentos();
 $residentesMap    = $am->getResidentesHogarPorApartamento();
 $facturasMap      = $am->getFacturasRecientesPorApartamento();
 $parqueaderosMap  = $am->getParqueaderosPorTitulares();
+// Todos los vehículos de cada titular (la consulta de arriba solo trae la primera placa)
+require_once __DIR__ . '/../../models/ParqueaderoModel.php';
+$vehiculosMap     = (new ParqueaderoModel())->getVehiculosPorUsuario();
 
 // Construye la estructura de datos JS por apartamento
 $aptoDataJS = [];
@@ -319,6 +322,7 @@ foreach ($torres as $torre) {
                 'documento'    => $a['documento_identidad'] ?? '',
                 'tipo_vehiculo'=> $a['tipo_vehiculo']      ?? 'ninguno',
                 'placa'        => $a['placa_vehiculo']     ?? null,
+                'vehiculos'    => $vehiculosMap[(int) $titId] ?? [],
             ] : null,
             'parqueadero'      => $a['tipo_parqueadero']   ?? 'ninguno',
             'spots_asignados'  => array_values($parqueaderosMap[$titId] ?? []),
@@ -645,13 +649,6 @@ $pageTitle = 'Apartamentos – Habbit';
 <script>
 const aptoData = <?= json_encode($aptoDataJS, JSON_UNESCAPED_UNICODE) ?>;
 
-const parqueoLabel = {
-    ninguno: null,
-    carro:   { texto: 'Solo carro',    clase: 'bg-blue-50 text-blue-600',   icon: 'fa-car' },
-    moto:    { texto: 'Solo moto',     clase: 'bg-green-50 text-green-700', icon: 'fa-motorcycle' },
-    ambos:   { texto: 'Carro y moto',  clase: 'bg-indigo-50 text-indigo-600', icon: 'fa-square-parking' },
-};
-
 function abrirDetalle(id) {
     const d = aptoData[id];
     if (!d) return;
@@ -674,69 +671,9 @@ function abrirDetalle(id) {
             : 'Unidad vacía: se puede eliminar.');
     }
 
-    // ── Titular ──────────────────────────────────────────────────────
-    const titBloque = document.getElementById('det-titular-bloque');
-    const vehiculoLabel = {
-        ninguno: null,
-        carro:   { texto: 'Carro',        icon: 'fa-car',        clase: 'bg-blue-50 text-blue-600' },
-        moto:    { texto: 'Moto',          icon: 'fa-motorcycle', clase: 'bg-indigo-50 text-indigo-600' },
-        ambos:   { texto: 'Carro y moto',  icon: 'fa-car-side',   clase: 'bg-purple-50 text-purple-600' },
-    };
-    if (d.titular) {
-        const initials  = d.titular.nombre.split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase();
-        const vInfo     = vehiculoLabel[d.titular.tipo_vehiculo] ?? null;
-        const vBadge    = vInfo
-            ? `<span class="${vInfo.clase} text-[10px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ml-1">
-                   <i class="fa-solid ${vInfo.icon}"></i> ${vInfo.texto}
-               </span>`
-            : `<span class="text-[10px] text-slate-400 ml-1">Sin vehículo</span>`;
-        titBloque.innerHTML = `
-            <div class="bg-slate-50 rounded-xl p-4">
-                <div class="flex items-center gap-3 mb-2">
-                    <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
-                        ${initials}
-                    </div>
-                    <div class="min-w-0">
-                        <p class="font-semibold text-dark text-sm">${escHtml(d.titular.nombre)}</p>
-                        <p class="text-xs text-slate-500 truncate">${escHtml(d.titular.email)}</p>
-                        <div class="flex flex-wrap gap-x-3 mt-0.5">
-                            ${d.titular.telefono ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-phone mr-1"></i>${escHtml(d.titular.telefono)}</span>` : ''}
-                            ${d.titular.documento ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-id-card mr-1"></i>${escHtml(d.titular.documento)}</span>` : ''}
-                        </div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-1 border-t border-slate-200 pt-2 mt-1 flex-wrap">
-                    <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wide">Vehículo:</span>
-                    ${vBadge}
-                    ${d.titular.placa ? `<span class="bg-slate-100 text-slate-600 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full"><i class="fa-solid fa-hashtag mr-0.5 text-[8px]"></i>${escHtml(d.titular.placa)}</span>` : ''}
-                </div>
-                ${d.titular.tipo_vehiculo !== 'ninguno' && !d.titular.placa ? `
-                <div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-2">
-                    <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xs"></i>
-                    <p class="text-xs text-amber-700 font-medium">Sin placa registrada</p>
-                </div>` : ''}
-            </div>`;
-    } else {
-        titBloque.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado</p>`;
-    }
-
-    // ── Vehículo y Parqueadero ───────────────────────────────────────
-    const parqBloque = document.getElementById('det-parqueadero-bloque');
-    const tipoIcono  = { carro: 'fa-car', moto: 'fa-motorcycle' };
-    const tipoColor  = { carro: 'bg-blue-50 text-blue-600', moto: 'bg-indigo-50 text-indigo-600' };
-
-    if (d.spots_asignados && d.spots_asignados.length > 0) {
-        const spots = d.spots_asignados.map(s => `
-            <span class="${tipoColor[s.tipo] ?? 'bg-slate-100 text-slate-600'} text-xs font-semibold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
-                <i class="fa-solid ${tipoIcono[s.tipo] ?? 'fa-square-parking'}"></i>
-                ${escHtml(s.zona)} #${escHtml(s.numero)}
-            </span>`).join('');
-        parqBloque.innerHTML = `<div class="flex flex-wrap gap-2">${spots}</div>`;
-    } else if (d.titular) {
-        parqBloque.innerHTML = `<span class="text-xs text-slate-400 italic bg-slate-50 rounded-lg px-3 py-2 inline-block">Sin parqueadero asignado</span>`;
-    } else {
-        parqBloque.innerHTML = `<span class="text-xs text-slate-300 italic">—</span>`;
-    }
+    // Titular y parqueadero: los bloques los arma assets/js/common.js
+    document.getElementById('det-titular-bloque').innerHTML     = htmlTitularApto(d.titular);
+    document.getElementById('det-parqueadero-bloque').innerHTML = htmlParqueaderoApto(d.spots_asignados, !!d.titular);
 
     // ── Residentes del hogar ─────────────────────────────────────────
     const resBloque = document.getElementById('det-residentes-bloque');

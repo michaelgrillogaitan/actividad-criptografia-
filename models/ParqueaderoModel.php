@@ -475,6 +475,20 @@ class ParqueaderoModel extends BaseModel {
     }
 
     /**
+     * Vehículos de TODOS los usuarios, como mapa usuario_id => [['tipo' => …, 'placa' => …], …]
+     * (carros primero). Lo usan los paneles de detalle de apartamento y de usuario, que
+     * muestran cuántos vehículos tiene el titular y sus placas.
+     */
+    public function getVehiculosPorUsuario(): array {
+        if (!$this->tablaExiste('vehiculos_usuario')) return [];
+        $mapa = [];
+        foreach ($this->query("SELECT usuario_id, tipo, placa FROM vehiculos_usuario ORDER BY usuario_id, tipo, id")->fetchAll() as $v) {
+            $mapa[(int) $v['usuario_id']][] = ['tipo' => $v['tipo'], 'placa' => $v['placa']];
+        }
+        return $mapa;
+    }
+
+    /**
      * Reemplaza por completo la lista de vehículos del usuario.
      * $placas llega como ['carro' => [...], 'moto' => [...]]; las vacías se descartan
      * y solo se aceptan los tipos coherentes con $tipo ('carro', 'moto' o 'ambos').

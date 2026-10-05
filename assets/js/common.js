@@ -55,6 +55,99 @@ function htmlResidentesHogar(residentes, hayTitular) {
     return `<div class="bg-slate-50 rounded-xl px-4 divide-y divide-slate-100">${filas}</div>`;
 }
 
+// Bloque «Titular» del detalle de un apartamento (mismas dos vistas que htmlResidentesHogar).
+// titular: { nombre, email, telefono, documento, tipo_vehiculo, placa, dia_cobro } o null.
+// El correo y el día de cobro solo se pintan si vienen (el inicio del admin trae el día).
+function htmlTitularApto(titular) {
+    if (!titular) {
+        return `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado</p>`;
+    }
+    const t        = titular;
+    const initials = t.nombre.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    return `
+        <div class="bg-slate-50 rounded-xl p-4">
+            <div class="flex items-center gap-3 mb-2">
+                <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
+                    ${initials}
+                </div>
+                <div class="min-w-0">
+                    <p class="font-semibold text-dark text-sm">${escHtml(t.nombre)}</p>
+                    ${t.email ? `<p class="text-xs text-slate-500 truncate">${escHtml(t.email)}</p>` : ''}
+                    <div class="flex flex-wrap gap-x-3 mt-0.5">
+                        ${t.telefono ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-phone mr-1"></i>${escHtml(t.telefono)}</span>` : ''}
+                        ${t.documento ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-id-card mr-1"></i>${escHtml(t.documento)}</span>` : ''}
+                    </div>
+                </div>
+            </div>
+            ${htmlVehiculosTitular(t)}
+        </div>`;
+}
+
+// Vehículos de un titular: cuántos tiene en total y la placa de cada uno, con su ícono de
+// carro o moto. t.vehiculos = [{tipo, placa}] sale de vehiculos_usuario; si viene vacío se
+// usa la placa única de antes (t.placa), para los titulares que aún no tienen esa lista.
+function htmlVehiculosTitular(t) {
+    const icono = { carro: 'fa-car text-blue-500', moto: 'fa-motorcycle text-indigo-500' };
+    let lista = (t.vehiculos ?? []).filter(v => v.placa);
+    if (!lista.length && t.placa) {
+        lista = [{ tipo: t.tipo_vehiculo === 'moto' ? 'moto' : 'carro', placa: t.placa }];
+    }
+    const dia = t.dia_cobro
+        ? `<span class="ml-auto bg-primary/10 text-primary text-[10px] font-semibold px-2 py-0.5 rounded-full">Día ${escHtml(t.dia_cobro)}</span>`
+        : '';
+    const tieneVehiculo = t.tipo_vehiculo && t.tipo_vehiculo !== 'ninguno';
+
+    if (!lista.length) {
+        return `
+            <div class="flex items-center gap-1 border-t border-slate-200 pt-2 mt-1 flex-wrap">
+                <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wide">Vehículos:</span>
+                <span class="text-[10px] text-slate-400 ml-1">${tieneVehiculo ? 'Declaró vehículo' : 'Sin vehículo'}</span>
+                ${dia}
+            </div>
+            ${tieneVehiculo ? `
+            <div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xs"></i>
+                <p class="text-xs text-amber-700 font-medium">Sin placa registrada</p>
+            </div>` : ''}`;
+    }
+    const nCarros = lista.filter(v => v.tipo === 'carro').length;
+    const nMotos  = lista.filter(v => v.tipo === 'moto').length;
+    const resumen = [nCarros ? `${nCarros} ${nCarros === 1 ? 'carro' : 'carros'}` : '', nMotos ? `${nMotos} ${nMotos === 1 ? 'moto' : 'motos'}` : '']
+        .filter(Boolean).join(' y ');
+    const placas = lista.map(v => `
+                <span class="bg-white border border-slate-200 text-slate-700 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1.5">
+                    <i class="fa-solid ${icono[v.tipo] ?? 'fa-car text-slate-400'} text-[10px]"></i>${escHtml(v.placa)}
+                </span>`).join('');
+    return `
+            <div class="border-t border-slate-200 pt-2 mt-1">
+                <div class="flex items-center gap-1 flex-wrap">
+                    <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wide">Vehículos:</span>
+                    <span class="text-xs font-semibold text-dark ml-1">${lista.length} en total</span>
+                    <span class="text-[10px] text-slate-400">(${resumen})</span>
+                    ${dia}
+                </div>
+                <div class="flex flex-wrap gap-1.5 mt-1.5">${placas}
+                </div>
+            </div>`;
+}
+
+// Bloque «Vehículo y parqueadero» del mismo detalle: los puestos asignados ([{zona, numero, tipo}]).
+function htmlParqueaderoApto(puestos, hayTitular) {
+    if (puestos && puestos.length > 0) {
+        const icono = { carro: 'fa-car', moto: 'fa-motorcycle' };
+        const color = { carro: 'bg-blue-50 text-blue-600', moto: 'bg-indigo-50 text-indigo-600' };
+        const chips = puestos.map(s => `
+            <span class="${color[s.tipo] ?? 'bg-slate-100 text-slate-600'} text-xs font-semibold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
+                <i class="fa-solid ${icono[s.tipo] ?? 'fa-square-parking'}"></i>
+                ${escHtml(s.zona)} #${escHtml(s.numero)}
+            </span>`).join('');
+        return `<div class="flex flex-wrap gap-2">${chips}</div>`;
+    }
+    return hayTitular
+        ? `<span class="text-xs text-slate-400 italic bg-slate-50 rounded-lg px-3 py-2 inline-block">Sin parqueadero asignado</span>`
+        : `<span class="text-xs text-slate-300 italic">—</span>`;
+}
+
 // Tabla «Facturas recientes» del detalle de un apartamento (mismas dos vistas que
 // htmlResidentesHogar). Devuelve el HTML: la tabla, o el aviso si no hay ninguna.
 function htmlFacturasRecientes(facturas) {

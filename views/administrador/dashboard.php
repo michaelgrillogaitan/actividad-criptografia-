@@ -15,6 +15,9 @@ $um     = new UsuarioModel();
 
 $resumen   = $fm->getResumenGlobal();
 $mapaData  = $fm->getMapaTorres();
+// Todos los vehículos de cada titular (el mapa solo traía la primera placa)
+require_once __DIR__ . '/../../models/ParqueaderoModel.php';
+$vehiculosMap = (new ParqueaderoModel())->getVehiculosPorUsuario();
 $morosidad = $fm->getMonitorMorosidad();
 $tickets   = $tm->getParaAdministrador(['estado' => 'abierto']);
 $usuarios  = $um->getTodos();
@@ -558,6 +561,7 @@ const aptoMapDash = <?= json_encode(
                 'dia_cobro'     => $a['residente_dia_cobro']      ?? null,
                 'tipo_vehiculo' => $a['residente_tipo_vehiculo']  ?? 'ninguno',
                 'placa'         => $a['residente_placa_vehiculo'] ?? null,
+                'vehiculos'     => $vehiculosMap[(int) ($a['residente_id'] ?? 0)] ?? [],
                 'usuario_id'    => $a['residente_id']             ?? null,
             ] : null,
             'spots'       => array_values($parqMap[$a['residente_id'] ?? 0] ?? []),
@@ -574,13 +578,6 @@ const estadoInfo = {
     sin_facturas: { texto: 'Sin facturas', clase: 'bg-blue-100 text-blue-700' },
     vacio:        { texto: 'Vacío',        clase: 'bg-slate-100 text-slate-500' },
 };
-const vehiculoInfo = {
-    carro: { texto: 'Carro',       icon: 'fa-car',        clase: 'bg-blue-50 text-blue-600' },
-    moto:  { texto: 'Moto',        icon: 'fa-motorcycle', clase: 'bg-indigo-50 text-indigo-600' },
-    ambos: { texto: 'Carro y moto',icon: 'fa-car-side',   clase: 'bg-purple-50 text-purple-600' },
-};
-const spotColor = { carro: 'bg-blue-50 text-blue-600', moto: 'bg-indigo-50 text-indigo-600' };
-const spotIcon  = { carro: 'fa-car', moto: 'fa-motorcycle' };
 function abrirDetalleApto(id) {
     const d = aptoMapDash[id];
     if (!d) return;
@@ -593,58 +590,9 @@ function abrirDetalleApto(id) {
         badge.className   = 'text-[10px] font-semibold px-2 py-0.5 rounded-full mt-0.5 inline-block ' + ei.clase;
     }
 
-    // ── Titular ─────────────────────────────────────────────────
-    const titEl = document.getElementById('da-titular');
-    if (d.titular) {
-        const t        = d.titular;
-        const initials = t.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
-        const vInfo    = vehiculoInfo[t.tipo_vehiculo] ?? null;
-        const vBadge   = vInfo
-            ? `<span class="${vInfo.clase} text-[10px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ml-1">
-                   <i class="fa-solid ${vInfo.icon}"></i>${vInfo.texto}
-               </span>` : `<span class="text-[10px] text-slate-400 ml-1">Sin vehículo</span>`;
-        titEl.innerHTML = `
-            <div class="bg-slate-50 rounded-xl p-4">
-                <div class="flex items-center gap-3 mb-2">
-                    <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">${initials}</div>
-                    <div class="min-w-0">
-                        <p class="font-semibold text-dark text-sm">${esc(t.nombre)}</p>
-                        ${t.email    ? `<p class="text-xs text-slate-500 truncate">${esc(t.email)}</p>` : ''}
-                        <div class="flex flex-wrap gap-x-3 mt-0.5">
-                            ${t.telefono  ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-phone mr-1"></i>${esc(t.telefono)}</span>` : ''}
-                            ${t.documento ? `<span class="text-xs text-slate-400"><i class="fa-solid fa-id-card mr-1"></i>${esc(t.documento)}</span>` : ''}
-                        </div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 border-t border-slate-200 pt-2 flex-wrap">
-                    <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wide">Vehículo:</span>${vBadge}
-                    ${t.placa ? `<span class="bg-slate-100 text-slate-600 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full"><i class="fa-solid fa-hashtag mr-0.5 text-[8px]"></i>${esc(t.placa)}</span>` : ''}
-                    ${t.dia_cobro ? `<span class="ml-auto bg-primary/10 text-primary text-[10px] font-semibold px-2 py-0.5 rounded-full">Día ${t.dia_cobro}</span>` : ''}
-                </div>
-                ${t.tipo_vehiculo !== 'ninguno' && !t.placa ? `
-                <div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-2">
-                    <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xs"></i>
-                    <p class="text-xs text-amber-700 font-medium">Sin placa registrada</p>
-                </div>` : ''}
-            </div>`;
-    } else {
-        titEl.innerHTML = `<p class="text-sm text-slate-400 italic bg-slate-50 rounded-xl px-4 py-3">Sin titular asignado</p>`;
-    }
-
-    // ── Vehículo y Parqueadero ───────────────────────────────────
-    const parqEl = document.getElementById('da-parqueadero');
-    if (d.spots && d.spots.length > 0) {
-        const badges = d.spots.map(s =>
-            `<span class="${spotColor[s.tipo]||'bg-slate-100 text-slate-600'} text-xs font-semibold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
-                <i class="fa-solid ${spotIcon[s.tipo]||'fa-square-parking'}"></i>${esc(s.zona)} #${esc(s.numero)}
-            </span>`
-        ).join('');
-        parqEl.innerHTML = `<div class="flex flex-wrap gap-2">${badges}</div>`;
-    } else if (d.titular) {
-        parqEl.innerHTML = `<span class="text-xs text-slate-400 italic bg-slate-50 rounded-lg px-3 py-2 inline-block">Sin parqueadero asignado</span>`;
-    } else {
-        parqEl.innerHTML = `<span class="text-xs text-slate-300 italic">—</span>`;
-    }
+    // Titular y parqueadero: los bloques los arma assets/js/common.js
+    document.getElementById('da-titular').innerHTML     = htmlTitularApto(d.titular);
+    document.getElementById('da-parqueadero').innerHTML = htmlParqueaderoApto(d.spots, !!d.titular);
 
     // ── Residentes del hogar ─────────────────────────────────────
     const resEl  = document.getElementById('da-residentes');

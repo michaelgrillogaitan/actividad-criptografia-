@@ -299,8 +299,8 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `reservas` | Reservas con fecha, hora_inicio, hora_fin, `precio_total`, `codigo_confirmacion`, `factura_id` y estado `pendiente_pago`/`confirmada`/`cancelada`. Una `pendiente_pago` se cancela sola al pasar su plazo (ver «Plazo de 24 h para pagar») |
 
 ### Stored Procedures
-- `sp_archivar_antiguos()` — archiva facturas y tickets con más de 4 meses
-- `sp_generar_facturas_mes(p_periodo DATE)` — genera facturas de admin para todos los residentes activos
+Ninguno. (La documentación mencionaba `sp_archivar_antiguos` y `sp_generar_facturas_mes`, pero no existen ni en la
+BD ni en los scripts de instalación, y el código no los usa: se comprobó el 05/10/2026.)
 
 ### Vista
 - `v_residentes_activos` — titulares con `historial_propiedad.fecha_fin IS NULL`
@@ -335,6 +335,18 @@ vehículo** (tope `ParqueaderoModel::MAX_VEHICULOS_POR_TIPO`, hoy 5 por tipo).
 - Las placas llegan como `placas[carro][]` / `placas[moto][]`. **`filter_input` no maneja arreglos
   anidados**, así que el handler las toma de `$_POST` y las limpia a mano (solo `A-Z0-9-`, mayúsculas,
   máx. 10 caracteres).
+
+### Vehículos y placas en los paneles del administrador (05/10/2026)
+
+El bloque del titular en el detalle de apartamento (mapa de torres del inicio del admin y pantalla Apartamentos)
+muestra **cuántos vehículos tiene en total y la placa de cada uno**, con ícono de carro o moto: «3 en total
+(2 carros y 1 moto)» y debajo las tres placas. Antes solo salía el tipo y la primera placa.
+
+- Los datos salen de `ParqueaderoModel::getVehiculosPorUsuario()` (mapa `usuario_id => [{tipo, placa}]`, una sola
+  consulta) y las dos vistas los agregan a cada titular como `vehiculos`.
+- Los pinta `htmlVehiculosTitular()` de `common.js`, que `htmlTitularApto()` llama. Si un titular no tiene filas en
+  `vehiculos_usuario` usa la placa única de antes (`usuarios.placa_vehiculo`); si declaró vehículo pero no hay
+  ninguna placa, sale el aviso «Sin placa registrada».
 
 ### Importación masiva con placas
 
@@ -1054,14 +1066,15 @@ Los recordatorios usan `notif_recordatorio_enviada = 1` para no reenviar el mism
 | Facturas (con sus pagos) | 2 años después de creadas | Solo las **pagadas** |
 | Solicitudes (con comentarios, documentos, medidas y permiso de vehículo) | 2 años después de creadas | Solo las **cerradas** (`cerrado_en` con valor) |
 | Noticias, incluidos los resultados de sorteo (con sus adjuntos) | 2 años después de creadas | Todas |
-| Encuestas (con opciones y votos) | 2 años después de creadas | Cerradas, o con la fecha de cierre vencida |
+| Encuestas (con opciones y votos) | 2 años después de creadas | Todas, **también las que siguen activas** |
 | Reservas | 1 año después del **día de la reserva** | Todas, en cualquier estado |
 
 - Los plazos son las constantes `MESES_GENERAL` (24) y `MESES_RESERVAS` (12) del modelo.
-- **No se borra lo que sigue vivo**, por viejo que sea: una factura pendiente o en mora es una deuda vigente, una
-  solicitud sin cerrar es un caso abierto y una encuesta activa aún recibe votos. Michael pidió «todas a los 2
-  años»; esta salvedad la puso Claude porque borrar una deuda vigente no se puede deshacer. Si se quiere borrar
-  también lo vivo, basta quitar esa condición del `WHERE` de cada método.
+- **No se borran las facturas sin pagar ni las solicitudes sin cerrar**, por viejas que sean: una factura pendiente
+  o en mora es una deuda vigente y una solicitud abierta es un caso en curso. Se borran cuando se paguen o se
+  cierren. Michael pidió al principio «todas a los 2 años»; Claude propuso esta salvedad y él la **confirmó el
+  05/10/2026** para facturas y solicitudes. **Las encuestas sí se borran aunque sigan activas**: esa parte la
+  rechazó.
 - **También borra los archivos en disco** de lo que elimina (evidencias, documentos, fotos de permisos de vehículo,
   imágenes y adjuntos de noticias), siempre por nombre de archivo dentro de `uploads/`.
 - **Máximo `LOTE` (500) filas por tipo en cada corrida**; lo que falte sale al día siguiente. Así un reloj mal
@@ -1327,6 +1340,29 @@ El nombre del conjunto **lo edita el administrador** y se guarda en la BD: fila 
 
 ---
 
+## Ficha del usuario (05/10/2026)
+
+En `views/administrador/usuarios.php`, al hacer clic en cualquier parte de la fila de un usuario (o en su nombre,
+que es un botón) se abre la ventana flotante **«Información del usuario»** con todo lo que hay de él:
+
+- **Todos los roles**: nombre, rol, estado, correo, teléfono, documento, fecha de registro y antecedentes
+  (solicitudes radicadas en total).
+- **Solo titulares**: vivienda (unidad, propietario o arrendatario, día de cobro, avisos de noticias), vehículos con
+  todas sus placas, parqueadero asignado, residentes del hogar, cartera (saldo pendiente y facturas pendientes, en
+  mora y pagadas) y llamados de atención.
+
+- Los datos se arman en PHP una sola vez (`$fichas`) con consultas agrupadas: `UsuarioModel::getDetallesParaFicha()`
+  (residentes, puestos y cartera), `ParqueaderoModel::getVehiculosPorUsuario()` y `habbit_sol_antecedentes()`. Van a
+  la constante JS `FICHAS`, y `abrirFichaUsuario(id)` pinta la ventana reutilizando `htmlVehiculosTitular()`,
+  `htmlParqueaderoApto()` y `htmlResidentesHogar()` de `common.js`.
+- El clic en la fila lo atiende un listener (ignora botones, enlaces y formularios: editar, desactivar y eliminar
+  siguen haciendo lo suyo). Se cierra con la X, Esc o clic en el fondo.
+- **`password_hash` ya no sale del servidor**: `getTodos()` trae `u.*` y el botón de editar volcaba cada fila
+  entera al HTML con `json_encode`, hash incluido. La vista lo quita de `$usuarios` nada más cargarlos. Cualquier
+  vista nueva que vuelque filas de `usuarios` al HTML debe hacer lo mismo.
+
+---
+
 ## Eliminar torres y apartamentos (03/10/2026)
 
 El administrador puede eliminar desde `views/administrador/apartamentos.php` (la lógica vive en la clase local
@@ -1530,8 +1566,10 @@ El campo `datos_json` de `logs_auditoria` se usa en `cobro_masivo` para guardar 
   `titular/reservas.php` y en el correo `reserva_pendiente_pago`, que mostraban «03/10/2026 l s 14:00»
 - **`assets/js/common.js` se carga con `?v=<filemtime>`** (`views/layouts/head.php`): al agregarle una función,
   el navegador de quien ya tenía la copia vieja la recarga. Sin eso, una vista que use la función nueva falla
-  hasta que el usuario refresque a mano. Ahí viven `htmlResidentesHogar()` y `htmlFacturasRecientes()` (los dos
-  paneles de detalle de apartamento: `administrador/apartamentos.php` y `administrador/dashboard.php`) y
+  hasta que el usuario refresque a mano. Ahí viven `htmlTitularApto()`, `htmlVehiculosTitular()`, `htmlParqueaderoApto()`,
+  `htmlResidentesHogar()` y `htmlFacturasRecientes()` (los cuatro bloques de los dos paneles de detalle de
+  apartamento: `administrador/apartamentos.php` y `administrador/dashboard.php`, que solo conservan lo propio:
+  el botón de eliminar uno, la etiqueta de estado y el saldo pendiente el otro) y
   `buscadorDesplegable()` (los buscadores de apartamentos y de parqueaderos). **El archivo se carga con `defer`**:
   una función suya se puede usar dentro de un `onclick` o de otra función, pero una llamada suelta en el
   `<script>` de la vista corre antes de que exista — va dentro de `DOMContentLoaded`, como los dos buscadores
@@ -1844,6 +1882,17 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
 - **Borrado automático (05/10/2026)**: el cron elimina facturas pagadas, solicitudes cerradas, noticias y encuestas
   con más de 2 años, y reservas con más de 1 año desde su día, junto con sus archivos. Ver «Borrado automático de
   información antigua»
+- **Duplicados cerrados (05/10/2026)**: los bloques de titular y de parqueadero de los dos paneles de detalle de
+  apartamento pasaron a `common.js`. Entre las vistas que SonarQube señalaba ya no queda ningún bloque repetido,
+  salvo el arranque estándar de página (cargar `head.php` y `sidebar.php` y abrir `<main>`), que no es un duplicado
+  real. La contraseña temporal del usuario ingeniero solo sigue en la BD **local**: en producción Michael ya usa otra
+- **Vehículos y ficha del usuario (05/10/2026)**: el detalle de apartamento muestra el total de vehículos del
+  titular y todas sus placas, y en Usuarios un clic en la fila abre la ventana «Información del usuario». Ver
+  «Vehículos y placas en los paneles del administrador» y «Ficha del usuario»
+- **Descartados por Michael (05/10/2026), no volver a proponerlos como pendientes**: la importación de usuarios
+  reales (ya la probó y salió bien) y el respaldo automático de la base de datos en cPanel (decidió no anotarlo).
+  Tampoco la contraseña del usuario ingeniero (en producción ya usa otra) ni la vista de solicitudes del contador
+  (ya la probó con datos)
 - **Sesión del 01–02/10/2026**: documentos adjuntos en llamados de atención (v25); fecha de pago en facturas
   (v26); fotos y documentos múltiples en noticias, con límites de subida corregidos (v27); Monitor de morosidad y
   pestaña Cartera y Financiero para el contador (sin configuración financiera); descuento puntual en los correos
@@ -1852,14 +1901,6 @@ falta pasar Brevo a un plan pago y decidir la pasarela de pagos (ver Pendientes)
   apartamentos huérfanos; filtros de solicitudes y pantalla de encuestas usables en celular
 
 ### Pendientes
-- **Duplicados que quedan** (03/10/2026): `abrirDetalle()` de apartamentos y `abrirDetalleApto()` del inicio del
-  admin siguen siendo dos funciones (ids y datos distintos), aunque sus bloques de residentes y de facturas ya
-  salen de `common.js`; y `contador/reporte.php` comparte con `administrador/facturas.php` el encabezado de la tabla
-  de detalle (11 líneas) y el arranque de página. `npx jscpd` se queda colgado en este equipo: para medir, comparar
-  los archivos a mano o usar SonarQube
-- **Cambiar la contraseña del usuario ingeniero** en local y en producción si sigue siendo la temporal que traían
-  los scripts de instalación (en local seguía siéndolo el 03/10/2026). Estuvo en el repositorio y sigue en su
-  historial
 - **Requisitos legales (anotado el 03/10/2026; nada de esto existe todavía en el código)**. Antes de operar con
   un conjunto real:
   - **Política de privacidad** (Ley 1581 de 2012): página con el texto, enlazada desde el login y desde dentro de

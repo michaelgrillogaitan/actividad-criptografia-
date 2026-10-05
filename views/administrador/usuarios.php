@@ -7,6 +7,44 @@ Auth::requerir('administrador');
 
 $um           = new UsuarioModel();
 $usuarios     = $um->getTodos();
+// getTodos() trae u.* y cada fila se vuelca al HTML (json_encode en el botón de editar y en
+// la ficha): el hash de la contraseña no tiene por qué salir del servidor.
+foreach ($usuarios as &$__u) { unset($__u['password_hash']); }
+unset($__u);
+
+// Ficha «Información del usuario» (se abre al hacer clic en una fila): todo lo que hay de
+// cada uno, armado aquí una sola vez con consultas agrupadas.
+require_once __DIR__ . '/../../models/ParqueaderoModel.php';
+$fichaExtra   = $um->getDetallesParaFicha();
+$vehiculosMap = (new ParqueaderoModel())->getVehiculosPorUsuario();
+$fichas       = [];
+foreach ($usuarios as $u) {
+    $id  = (int) $u['id'];
+    $ant = habbit_sol_antecedentes($id);
+    $fichas[$id] = [
+        'id'         => $id,
+        'nombre'     => $u['nombre'] . ' ' . $u['apellido'],
+        'rol'        => $u['rol'],
+        'activo'     => (int) $u['activo'] === 1,
+        'email'      => $u['email'] ?? '',
+        'telefono'   => $u['telefono'] ?? '',
+        'documento'  => $u['documento_identidad'] ?? '',
+        'creado'     => !empty($u['creado_en']) ? habbit_fecha_es('d \d\e F \d\e Y', $u['creado_en']) : '',
+        'notif'      => (int) ($u['notif_noticias'] ?? 1) === 1,
+        'unidad'     => !empty($u['torre']) ? $u['torre'] . ' – Apto ' . $u['apartamento'] : '',
+        'relacion'   => $u['tipo_relacion'] ?? '',
+        'dia_cobro'  => $u['dia_cobro'] ?? null,
+        'tipo_vehiculo' => $u['tipo_vehiculo'] ?? 'ninguno',
+        'placa'      => $u['placa_vehiculo'] ?? null,
+        'vehiculos'  => $vehiculosMap[$id] ?? [],
+        'puestos'    => $fichaExtra['puestos'][$id] ?? [],
+        'residentes' => $fichaExtra['residentes'][$id] ?? [],
+        'cartera'    => $fichaExtra['cartera'][$id] ?? ['pendientes' => 0, 'en_mora' => 0, 'pagadas' => 0, 'deuda' => 0],
+        'solicitudes'    => $ant['solicitudes'],
+        'llamados'       => $ant['llamados'],
+        'llamados_total' => $ant['llamados_total'],
+    ];
+}
 $roles        = $um->getRoles();
 $torres       = $um->getTorres();
 $apartamentos = $um->getApartamentos();
@@ -85,7 +123,9 @@ $pageTitle = 'Usuarios – Habbit';
                 </thead>
                 <tbody class="divide-y divide-slate-50">
                     <?php foreach ($usuarios as $u): ?>
-                    <tr class="hover:bg-slate-50 transition fila-usuario"
+                    <?php // El clic en la fila lo atiende el JS de abajo; con teclado se abre con el botón del nombre. ?>
+                    <tr class="hover:bg-slate-50 transition fila-usuario cursor-pointer"
+                        data-id="<?= (int) $u['id'] ?>"
                         data-search="<?= htmlspecialchars(strtolower(
                             $u['nombre'] . ' ' . $u['apellido'] . ' ' .
                             $u['email'] . ' ' .
@@ -102,7 +142,9 @@ $pageTitle = 'Usuarios – Habbit';
                                     <?= strtoupper(substr($u['nombre'], 0, 1) . substr($u['apellido'], 0, 1)) ?>
                                 </div>
                                 <div>
-                                    <p class="font-medium text-dark"><?= htmlspecialchars($u['nombre'] . ' ' . $u['apellido']) ?></p>
+                                    <button type="button" onclick="abrirFichaUsuario(<?= (int) $u['id'] ?>)"
+                                            class="font-medium text-dark hover:text-primary text-left transition"
+                                            title="Ver toda la información"><?= htmlspecialchars($u['nombre'] . ' ' . $u['apellido']) ?></button>
                                     <p class="text-xs text-slate-400">#<?= $u['id'] ?></p>
                                 </div>
                             </div>
@@ -244,7 +286,132 @@ $pageTitle = 'Usuarios – Habbit';
     </div>
 </div>
 
+<!-- Ficha: toda la información de un usuario. La llena abrirFichaUsuario(). -->
+<div id="modalFichaUsuario" class="fixed inset-0 bg-black/50 z-50 hidden flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-auto max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-5 border-b border-slate-100 sticky top-0 bg-white rounded-t-2xl z-10">
+            <h3 class="font-bold text-dark text-lg">Información del usuario</h3>
+            <button type="button" onclick="cerrarFichaUsuario()" class="text-slate-400 hover:text-slate-600 p-1" aria-label="Cerrar">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <div id="fichaUsuarioContenido" class="px-6 py-5 space-y-5"></div>
+    </div>
+</div>
+
 <script>
+const FICHAS = <?= json_encode($fichas, JSON_UNESCAPED_UNICODE) ?>;
+
+// Ventana con toda la información del usuario. Los bloques de vehículos, parqueadero y
+// residentes son los mismos del detalle de apartamento (assets/js/common.js).
+function abrirFichaUsuario(id) {
+    const u = FICHAS[id];
+    if (!u) return;
+    const rolClase = { administrador: 'bg-purple-100 text-purple-700', titular: 'bg-blue-100 text-blue-700',
+                       contador: 'bg-green-100 text-green-700', celador: 'bg-orange-100 text-orange-700' };
+    const iniciales = u.nombre.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    const titulo = t => `<p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">${t}</p>`;
+    const dato   = (icono, etiqueta, valor) => `
+            <div class="flex items-start gap-2">
+                <i class="fa-solid ${icono} text-slate-300 text-xs mt-1 w-3.5 text-center"></i>
+                <div class="min-w-0">
+                    <p class="text-sm font-medium text-dark break-words">${valor}</p>
+                    <p class="text-[10px] text-slate-400">${etiqueta}</p>
+                </div>
+            </div>`;
+    const esTitular = u.rol === 'titular';
+    const relacion  = { propietario: 'Propietario', arrendatario: 'Arrendatario' }[u.relacion] ?? '';
+
+    let html = `
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg flex-shrink-0">${escHtml(iniciales)}</div>
+            <div class="min-w-0">
+                <p class="font-bold text-dark text-lg leading-tight">${escHtml(u.nombre)}</p>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span class="${rolClase[u.rol] ?? 'bg-slate-100 text-slate-600'} text-xs font-medium px-2.5 py-0.5 rounded-full capitalize">${escHtml(u.rol)}</span>
+                    <span class="${u.activo ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'} text-xs font-medium px-2.5 py-0.5 rounded-full">${u.activo ? 'Activo' : 'Inactivo'}</span>
+                    <span class="text-xs text-slate-400">#${u.id}</span>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            ${titulo('Datos de contacto')}
+            <div class="bg-slate-50 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${dato('fa-envelope', 'Correo', escHtml(u.email || '—'))}
+                ${dato('fa-phone', 'Teléfono', escHtml(u.telefono || '—'))}
+                ${dato('fa-id-card', 'Documento', escHtml(u.documento || '—'))}
+                ${dato('fa-calendar-plus', 'Registrado', escHtml(u.creado || '—'))}
+            </div>
+        </div>`;
+
+    if (esTitular) {
+        const c = u.cartera;
+        const debe = c.pendientes + c.en_mora;
+        html += `
+        <div>
+            ${titulo('Vivienda')}
+            <div class="bg-slate-50 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${dato('fa-building', 'Unidad', u.unidad ? escHtml(u.unidad) : '<span class="text-red-500">Sin asignar</span>')}
+                ${dato('fa-key', 'Tipo de relación', escHtml(relacion || '—'))}
+                ${dato('fa-calendar-day', 'Día de cobro', u.dia_cobro ? 'Día ' + escHtml(u.dia_cobro) : '—')}
+                ${dato('fa-bell', 'Avisos de noticias por correo', u.notif ? 'Activados' : 'Desactivados')}
+            </div>
+        </div>
+        <div>
+            ${titulo('Vehículos')}
+            <div class="bg-slate-50 rounded-xl px-4 pb-4 pt-2">${htmlVehiculosTitular({ ...u, dia_cobro: null })}</div>
+        </div>
+        <div>
+            ${titulo('Parqueadero asignado')}
+            ${htmlParqueaderoApto(u.puestos, true)}
+        </div>
+        <div>
+            ${titulo('Residentes del hogar' + (u.residentes.length ? ' (' + u.residentes.length + ')' : ''))}
+            ${htmlResidentesHogar(u.residentes, true)}
+        </div>
+        <div>
+            ${titulo('Cartera')}
+            <div class="${debe > 0 ? 'bg-red-50 border border-red-200' : 'bg-green-50 border border-green-200'} rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                <div><p class="text-lg font-black ${debe > 0 ? 'text-red-700' : 'text-green-700'}">${fmt(c.deuda)}</p><p class="text-[10px] text-slate-500">Saldo pendiente</p></div>
+                <div><p class="text-lg font-black text-dark">${c.pendientes}</p><p class="text-[10px] text-slate-500">Pendientes</p></div>
+                <div><p class="text-lg font-black ${c.en_mora > 0 ? 'text-red-700' : 'text-dark'}">${c.en_mora}</p><p class="text-[10px] text-slate-500">En mora</p></div>
+                <div><p class="text-lg font-black text-dark">${c.pagadas}</p><p class="text-[10px] text-slate-500">Pagadas</p></div>
+            </div>
+        </div>`;
+    }
+
+    const retirados = u.llamados_total - u.llamados;
+    html += `
+        <div>
+            ${titulo('Antecedentes')}
+            <div class="bg-slate-50 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${dato('fa-ticket', 'Solicitudes radicadas en total', u.solicitudes)}
+                ${esTitular ? dato(u.llamados > 0 ? 'fa-triangle-exclamation text-red-400' : 'fa-shield-halved text-green-400',
+                    'Llamados de atención' + (retirados > 0 ? ' · ' + retirados + ' retirado(s)' : ''),
+                    u.llamados > 0 ? `<span class="text-red-600">${u.llamados} vigente(s)</span>` : 'Sin llamados vigentes') : ''}
+            </div>
+        </div>`;
+
+    document.getElementById('fichaUsuarioContenido').innerHTML = html;
+    const modal = document.getElementById('modalFichaUsuario');
+    modal.classList.remove('hidden');
+    modal.querySelector('.overflow-y-auto').scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+}
+function cerrarFichaUsuario() {
+    document.getElementById('modalFichaUsuario').classList.add('hidden');
+    document.body.style.overflow = '';
+}
+// Clic en cualquier parte de la fila (menos en sus botones y formularios), fondo y Esc.
+document.addEventListener('click', e => {
+    if (e.target.id === 'modalFichaUsuario') { cerrarFichaUsuario(); return; }
+    const fila = e.target.closest?.('tr.fila-usuario');
+    if (!fila || e.target.closest('button, a, input, select, textarea, label, form')) return;
+    abrirFichaUsuario(fila.dataset.id);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarFichaUsuario(); });
+
 const roles       = <?= json_encode($roles) ?>;
 const apartamentos = <?= json_encode($apartamentos) ?>;
 
