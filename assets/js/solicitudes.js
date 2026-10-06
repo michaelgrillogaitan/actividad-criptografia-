@@ -190,7 +190,8 @@ function solAbrirVentanaDetalle() {
 }
 
 // Secciones del detalle idénticas en las tres vistas: asunto + prioridad, datos de quien
-// radicó (con el «posible implicado» si lo hay) y el mensaje con su evidencia.
+// radicó (con el «posible implicado», editable en los reportes del celador) y el mensaje
+// con su evidencia.
 // Pie del detalle: abre el caso completo en una hoja para imprimir o guardar como PDF
 // (routes/tickets.php?action=descargar_caso, que revalida el rol y el acceso a la solicitud).
 function solHtmlDescargarCaso(t) {
@@ -246,7 +247,100 @@ function solHtmlAntecedentes(t) {
                 </div>${solicitudes}`;
 }
 
-function solHtmlSolicitante(t) {
+// «Posible implicado» del detalle. En un reporte del CELADOR quien gestiona el caso lo puede
+// corregir, ponerlo si el celador no señaló ninguno, o quitarlo. En una solicitud de titular
+// solo se muestra si existe (su formulario no ofrece el campo). El servidor revalida todo:
+// TicketController::actualizarImplicado().
+function solHtmlImplicado(t, puedeEditar) {
+    const editable = puedeEditar && t.creador_rol === 'celador';
+    if (!t.implicado && !editable) return '';
+    return `
+                <div class="flex items-start gap-1.5 col-span-2">
+                    <i class="fa-solid fa-house-circle-exclamation text-amber-400 text-xs mt-0.5 w-3 text-center"></i>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-xs font-semibold leading-tight ${t.implicado ? 'text-dark' : 'text-slate-400'}">${t.implicado || 'Sin señalar'}</p>
+                                <p class="text-[10px] text-slate-400 mt-0.5">Posible implicado</p>
+                            </div>
+                            ${editable ? `
+                            <button type="button" onclick="solAlternarImplicado()"
+                                    class="no-print flex-shrink-0 text-[11px] font-semibold text-primary hover:underline">
+                                <i class="fa-solid ${t.implicado ? 'fa-pen' : 'fa-plus'} text-[10px] mr-0.5"></i>${t.implicado ? 'Editar' : 'Agregar'}
+                            </button>` : ''}
+                        </div>
+                        ${editable ? `
+                        <form id="solFormImplicado" method="POST" action="${BASE_URL}routes/tickets.php"
+                              data-actual="${Number(t.implicado_id) || ''}" class="hidden mt-2 no-print">
+                            <input type="hidden" name="action"    value="actualizar_implicado">
+                            <input type="hidden" name="ticket_id" value="${t.id}">
+                            <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="solImplicadoTorre" aria-label="Torre del posible implicado"
+                                        onchange="solFiltrarAptosImplicado()"
+                                        class="w-full min-w-0 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"></select>
+                                <select id="solImplicadoApto" name="apartamento_id" aria-label="Apartamento del posible implicado"
+                                        class="w-full min-w-0 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"></select>
+                            </div>
+                            <div class="flex gap-2 mt-2">
+                                <button type="submit"
+                                        class="flex-1 py-2 rounded-xl bg-primary hover:bg-blue-500 text-white text-xs font-semibold transition">
+                                    <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
+                                </button>
+                                <button type="button" onclick="solAlternarImplicado()"
+                                        class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium transition">
+                                    Cancelar
+                                </button>
+                            </div>
+                        </form>` : ''}
+                    </div>
+                </div>`;
+}
+
+// Abre o cierra el formulario del «posible implicado». Al abrirlo arma los dos selectores con
+// la unidad actual ya elegida (data-actual del formulario; vacío si no hay ninguna).
+function solAlternarImplicado() {
+    const form = document.getElementById('solFormImplicado');
+    if (!form) return;
+    const oculto = form.classList.toggle('hidden');
+    if (oculto) return;
+
+    const actual   = form.dataset.actual || '';
+    const selTorre = document.getElementById('solImplicadoTorre');
+    const apto     = APTOS_FILTRO.find(a => String(a.id) === actual);
+
+    // Las torres salen del mismo arreglo del filtro de unidad (ya viene ordenado por torre).
+    const torres = new Map(APTOS_FILTRO.map(a => [String(a.torre_id), a.torre]));
+    selTorre.innerHTML = '';
+    selTorre.appendChild(new Option('Todas las torres', ''));
+    torres.forEach((nombre, id) => selTorre.appendChild(new Option(nombre, id)));
+    selTorre.value = apto ? String(apto.torre_id) : '';
+
+    solFiltrarAptosImplicado(actual);
+}
+
+// El selector de apartamentos se reconstruye según la torre (no se ocultan <option> con CSS).
+// Va por id de apartamento: los números se repiten entre torres. La opción vacía quita el
+// implicado, que es opcional igual que al crear el reporte.
+function solFiltrarAptosImplicado(elegido) {
+    const selTorre = document.getElementById('solImplicadoTorre');
+    const selApto  = document.getElementById('solImplicadoApto');
+    if (!selTorre || !selApto) return;
+
+    const torreId = selTorre.value;
+    const previo  = elegido ?? selApto.value;
+
+    selApto.innerHTML = '';
+    selApto.appendChild(new Option('Sin posible implicado', ''));
+    APTOS_FILTRO
+        .filter(a => !torreId || String(a.torre_id) === torreId)
+        .forEach(a => selApto.appendChild(new Option(a.torre + ' - Apto ' + a.numero, a.id)));
+
+    if (previo && selApto.querySelector('option[value="' + previo + '"]')) selApto.value = previo;
+}
+
+// puedeEditarImplicado: si quien mira puede actuar sobre el caso (el PUEDE_ADJUNTAR de cada vista).
+function solHtmlSolicitante(t, puedeEditarImplicado = false) {
     return `
         <!-- Datos del solicitante -->
         <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
@@ -274,14 +368,7 @@ function solHtmlSolicitante(t) {
                     </div>
                 </div>
                 ${solHtmlAntecedentes(t)}
-                ${t.implicado ? `
-                <div class="flex items-start gap-1.5 col-span-2">
-                    <i class="fa-solid fa-house-circle-exclamation text-amber-400 text-xs mt-0.5 w-3 text-center"></i>
-                    <div>
-                        <p class="text-xs font-semibold text-dark leading-tight">${t.implicado}</p>
-                        <p class="text-[10px] text-slate-400 mt-0.5">Posible implicado</p>
-                    </div>
-                </div>` : ''}
+                ${solHtmlImplicado(t, puedeEditarImplicado)}
             </div>
         </div>`;
 }

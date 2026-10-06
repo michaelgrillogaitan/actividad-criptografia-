@@ -576,7 +576,35 @@ Dejarlo vacío es válido y es el valor por defecto.
   manipulado en el POST no entra. El formulario del titular no ofrece el campo.
 - Los listados lo exponen como `implicado_torre` / `implicado_apto` (LEFT JOIN en `getPorDestino()` y
   `getByUsuario()`), y las vistas de solicitudes de administrador, contador y convivencia lo muestran en el
-  panel de detalle como «Posible implicado», solo si hay alguno.
+  panel de detalle como «Posible implicado».
+
+#### El staff lo edita en los reportes del celador (06/10/2026)
+
+En el detalle de **todo reporte radicado por un celador**, la casilla «Posible implicado» sale siempre: con la
+unidad y el botón **«Editar»**, o con «Sin señalar» y el botón **«Agregar»** si el celador no puso ninguna. El
+botón despliega torre + apartamento y «Guardar»; la opción «Sin posible implicado» lo quita. En una solicitud
+de **titular** no hay botón (su formulario no ofrece el campo) y la casilla solo se pinta si hay unidad.
+
+- **Quién lo cambia**: quien puede actuar sobre el caso, la misma regla de `responder()` y de adjuntar
+  documentos (`puedeAdjuntarDocumento()`). El administrador en todo lo que le aparece; convivencia en sus casos
+  **mientras no los haya escalado** (después quedan como historial y lo edita el Admin); el contador en los
+  suyos. El celador no lo edita después de enviar el reporte.
+- `routes/tickets.php?action=actualizar_implicado` → `TicketController::actualizarImplicado()` →
+  `TicketModel::actualizarImplicado()`. El servidor revalida todo: que el reporte sea de un celador
+  (`getCaso()` trae `creador_rol`), el permiso y que el apartamento exista (`existeApartamento()`).
+- Cada cambio queda en `logs_auditoria` como `editar_implicado_ticket`, con `datos_json` =
+  `{antes, despues}` (`null` = sin implicado). Un envío que no cambia nada no se registra.
+- La vista: `solHtmlImplicado()`, `solAlternarImplicado()` y `solFiltrarAptosImplicado()` de `solicitudes.js`.
+  Las opciones salen de **`APTOS_FILTRO`**, el arreglo que las tres vistas ya embebían para el filtro de
+  unidad (las torres se derivan de él); `habbit_sol_datos()` agrega `implicado_id` para dejar elegida la
+  unidad actual. Cada vista le pasa su `PUEDE_ADJUNTAR` a `solHtmlSolicitante(t, …)`.
+- Al guardar, el administrador vuelve a la pestaña **Celadores** (`?rol_creador=celador`), no a la de
+  Residentes, que es la que abre por defecto.
+- **También sale en el listado**: en la columna «Residente / Apto» (`_fila_solicitud_inicio.php`), bajo el
+  nombre del celador, va la unidad señalada («Torre 1 · Apto 504») con el ícono ámbar de la casa y
+  `title="Posible implicado"`. Sin implicado no se pinta la línea. No confundirla con la unidad de quien
+  radica, que es la línea sin ícono de las solicitudes de titular. El filtro por torre y apartamento
+  **encuentra por cualquiera de las dos** (ver «Filtro por torre y apartamento»).
 
 ---
 
@@ -777,16 +805,39 @@ Proceso Legal / Autoridades / Policía / Juzgado.
 
 ### Filtro por torre y apartamento
 
-Las tres vistas de solicitudes filtran por la **unidad de quien radicó** la solicitud (lo que muestra la
-columna «Residente / Apto»), **no** por el «posible implicado».
+Las tres vistas de solicitudes filtran por las dos unidades que muestra la columna «Residente / Apto»: la
+**de quien radicó** la solicitud **o la señalada como «posible implicado»** (esto último desde el 06/10/2026;
+antes el filtro ignoraba al implicado y, como el celador no tiene unidad, filtrar por torre nunca traía sus
+reportes). Basta con que coincida una de las dos.
 
 - `getPorDestino()` añade un `LEFT JOIN` a la unidad vigente del creador con alias `hpc` / `apc` / `torc`
   (los alias `ap` / `tor` ya estaban tomados por el implicado) y expone `creador_torre` / `creador_apto`.
-- `aplicarFiltros()` acepta `torre_id` (sobre `apc.torre_id`) y `apartamento_id` (sobre `hpc.apartamento_id`).
+- `aplicarFiltros()` acepta `torre_id` (`apc.torre_id = ? OR ap.torre_id = ?`) y `apartamento_id`
+  (`hpc.apartamento_id = ? OR t.apartamento_id = ?`). Cada condición va entre paréntesis porque se une con
+  `AND` a los demás filtros, y cada una lleva **dos** parámetros.
 - El `<select>` de apartamentos se **reconstruye por JS** al cambiar de torre (`filtrarAptosSolicitudes()`),
   igual que en llamados y en «posible implicado».
 - De paso, la columna «Residente / Apto» ahora **sí muestra el apartamento**: el encabezado lo prometía pero
   la celda solo pintaba el nombre.
+
+### Ordenar el listado (06/10/2026)
+
+Selector **«Ordenar por»** en los filtros de las tres vistas (`_filtros_solicitudes.php`, parámetro GET `orden`):
+
+| Opción | `orden` | `ORDER BY` |
+|---|---|---|
+| Urgentes primero (por defecto, el de siempre) | *(vacío)* | `t.prioridad DESC, t.creado_en DESC` |
+| Más recientes | `recientes` | `t.creado_en DESC, t.id DESC` |
+| Más antiguas | `antiguas` | `t.creado_en ASC, t.id ASC` |
+
+- **Se aplica al elegirlo** (`onchange="this.form.submit()"`), sin pulsar «Filtrar»; como envía el formulario
+  entero, conserva los demás filtros y la pestaña del administrador. «Limpiar» lo devuelve al de por defecto.
+- El orden lo decide `TicketModel::getPorDestino()` con un `match` de **textos fijos**: lo que llega por la URL
+  solo elige una de las tres opciones y nunca se pega a la consulta. Un valor desconocido cae en el de por defecto.
+- Lo lee `habbit_sol_filtros_get()` (`$filtros['orden']`). La paginación de `common.js` no reordena: respeta el
+  orden en que llegan las filas, y el CSV sale en ese mismo orden.
+- En celular el selector ocupa las dos columnas de la grilla (`col-span-2`), para no romper el par
+  «Filtrar + Limpiar» de la fila siguiente.
 
 ---
 
@@ -834,7 +885,7 @@ para imprimir o guardar como PDF, igual que el reporte de parqueaderos (no hay l
 ---
 
 ### Acciones en `routes/tickets.php`
-`crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder` · `comentario_interno` · `actualizar_medidas` · `subir_documento` · `descargar_documento` · `eliminar_documento` · `descargar_caso`
+`crear` · `actualizar_estado` · `lista` (admin) · `lista_contador` · `lista_convivencia` · `agregar_categoria_ticket` · `escalar_admin` · `responder` · `comentario_interno` · `actualizar_medidas` · `actualizar_implicado` · `subir_documento` · `descargar_documento` · `eliminar_documento` · `descargar_caso`
 
 ---
 
@@ -2028,6 +2079,8 @@ falta decidir la pasarela de pagos (ver Pendientes). El cron ya está programado
   apartamentos huérfanos; filtros de solicitudes y pantalla de encuestas usables en celular
 - **Rendimiento con un conjunto grande (05/10/2026)**: medido con 1000 apartamentos; Usuarios pasó de 7 MB a
   0,4 MB y el inicio del admin de 3,8 MB a 0,65 MB. Ver «Rendimiento con un conjunto grande»
+- **«Posible implicado» editable (06/10/2026)**: en los reportes del celador, el staff que gestiona el caso lo
+  corrige, lo quita o lo pone si el celador no señaló ninguno. Ver «El staff lo edita en los reportes del celador»
 
 ### Pendientes
 - **Requisitos legales (anotado el 03/10/2026; nada de esto existe todavía en el código)**. Antes de operar con
@@ -2060,3 +2113,11 @@ falta decidir la pasarela de pagos (ver Pendientes). El cron ya está programado
     la app llama «factura» debe llamarse «cuenta de cobro» (no es factura electrónica DIAN), y que el «costo de
     gestión» por transacción esté informado y autorizado.
 - Pasarela de pagos en línea (el botón PSE de la factura hoy solo elige el método «pasarela»)
+- **El titular marca su propia factura como pagada (comprobado el 05/10/2026; sin decidir)**. Mientras no haya
+  pasarela, «Confirmar pago» de `titular/estado_cuenta.php` → `FacturaController::registrarPago()` inserta el pago
+  y llama a `marcarPagado()` de inmediato, con cualquiera de los tres métodos (PSE, transferencia, efectivo) y sin
+  que nadie verifique el dinero; si la factura es de una reserva, además la confirma y entrega el código. En modo
+  prueba sirve; **con residentes reales cualquiera se pone al día sin pagar**. Dos salidas propuestas a Michael:
+  (a) quitarle al titular el botón de confirmar y que el pago lo registre solo la administración, o (b) «pago por
+  verificar»: el titular reporta su pago con la referencia y queda en verificación hasta que el administrador o
+  el contador lo aprueben

@@ -213,6 +213,8 @@ function habbit_sol_filtros_get(): array
         'categoria_id'   => filter_input(INPUT_GET, 'categoria_id',   FILTER_SANITIZE_NUMBER_INT)    ?? '',
         'torre_id'       => filter_input(INPUT_GET, 'torre_id',       FILTER_SANITIZE_NUMBER_INT)    ?? '',
         'apartamento_id' => filter_input(INPUT_GET, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT)    ?? '',
+        // '' = urgentes primero (el de siempre) · 'recientes' · 'antiguas'. Lo valida el modelo.
+        'orden'          => filter_input(INPUT_GET, 'orden',          FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     ];
 }
 
@@ -362,6 +364,8 @@ function habbit_sol_datos(array $t): array
         // Apartamento señalado como posible implicado (lo pone el celador; opcional).
         'implicado'   => trim((string)($t['implicado_torre'] ?? '')
                        . (!empty($t['implicado_apto']) ? ' - Apto ' . $t['implicado_apto'] : '')),
+        // Su id, para dejarlo elegido cuando el staff abre el formulario de edición (0 = ninguno).
+        'implicado_id' => (int) ($t['apartamento_id'] ?? 0),
         'creado_en'   => $t['creado_en'],
     ];
 }

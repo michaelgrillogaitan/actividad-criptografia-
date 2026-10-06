@@ -34,6 +34,14 @@ if (!function_exists('habbit_vista_fila_solicitud_inicio')) {
                                         <?= htmlspecialchars(($t['creador_torre'] ?? '') . ' · Apto ' . $t['creador_apto']) ?>
                                     </span>
                                     <?php endif; ?>
+                                    <?php // Unidad señalada como «posible implicado» en un reporte del celador (la pone él,
+                                          // o el staff desde el detalle). Lleva su ícono para no confundirla con la
+                                          // unidad de quien radica, que es la línea de arriba.
+                                    if (!empty($t['implicado_apto'])): ?>
+                                    <span class="block text-[11px] text-slate-500 whitespace-nowrap" title="Posible implicado">
+                                        <i class="fa-solid fa-house-circle-exclamation text-amber-400 mr-0.5"></i><span class="sr-only">Posible implicado: </span><?= htmlspecialchars(trim(($t['implicado_torre'] ?? '') . ' · Apto ' . $t['implicado_apto'])) ?>
+                                    </span>
+                                    <?php endif; ?>
                                     <?php // Antecedentes de quien radicó (los mismos del detalle): llamados de atención
                                           // vigentes, solo si es titular, y solicitudes radicadas en total.
                                     $ant = habbit_sol_antecedentes((int) ($t['creado_por'] ?? 0));

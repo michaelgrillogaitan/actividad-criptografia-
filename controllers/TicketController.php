@@ -329,6 +329,60 @@ class TicketController {
     }
 
     /**
+     * «Posible implicado» de un reporte del CELADOR: el staff lo corrige, lo pone si el
+     * celador no señaló ninguno, o lo quita (apartamento_id vacío).
+     *
+     * Solo aplica a solicitudes radicadas por un celador (el formulario del titular no
+     * ofrece el campo), y lo cambia quien puede actuar sobre el caso: la misma regla de
+     * responder() y de adjuntar documentos. Convivencia lo pierde al escalar el caso.
+     */
+    public function actualizarImplicado(): void {
+        Auth::requerir(['administrador', 'convivencia', 'contador']);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
+        Auth::verificarCsrf();
+
+        $rol      = $this->rolStaff();
+        $ticketId = (int) filter_input(INPUT_POST, 'ticket_id',      FILTER_SANITIZE_NUMBER_INT);
+        $aptoPost = (int) filter_input(INPUT_POST, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT);
+        $nuevo    = $aptoPost > 0 ? $aptoPost : null;
+
+        // Los reportes del celador viven en la pestaña «Celadores» del administrador
+        $destino = $this->destinoStaff($rol) . ($rol === 'administrador' ? '?rol_creador=celador' : '');
+
+        $caso   = $ticketId ? $this->tickets->getCaso($ticketId) : false;
+        $actual = ($caso && !empty($caso['apartamento_id'])) ? (int) $caso['apartamento_id'] : null;
+
+        if (!$caso || ($caso['creador_rol'] ?? '') !== 'celador' || !$this->puedeAdjuntarDocumento($caso, $rol)) {
+            $_SESSION['error'] = 'No puedes cambiar el posible implicado de esta solicitud.';
+        } elseif ($nuevo === $actual) {
+            $_SESSION['success'] = 'El posible implicado no cambió.';
+        } elseif ($nuevo !== null && !$this->tickets->existeApartamento($nuevo)) {
+            // Se valida contra la BD, igual que al crear: un id manipulado en el POST no entra.
+            $_SESSION['error'] = 'El apartamento seleccionado no existe.';
+        } else {
+            $this->tickets->actualizarImplicado($ticketId, $nuevo);
+
+            // Señalar una unidad en un reporte es delicado: queda quién lo cambió, de cuál a cuál.
+            $rotulo  = fn($c) => !empty($c['implicado_apto'])
+                ? trim(($c['implicado_torre'] ?? '') . ' - Apto ' . $c['implicado_apto'])
+                : null;
+            $despues = $this->tickets->getCaso($ticketId);
+            require_once __DIR__ . '/../models/AuditoriaModel.php';
+            (new AuditoriaModel())->registrar(
+                (int) $_SESSION['usuario_id'], 'editar_implicado_ticket', 'tickets', $ticketId, null, null,
+                ['antes' => $rotulo($caso), 'despues' => $despues ? $rotulo($despues) : null]
+            );
+
+            $_SESSION['success'] = $nuevo === null
+                ? 'Se quitó el posible implicado de la solicitud.'
+                : 'Posible implicado actualizado.';
+        }
+
+        header('Location: ' . $destino);
+        exit;
+    }
+
+    /**
      * Medidas aplicadas a una solicitud (checklist). **Solo el Administrador.**
      * Llega la lista completa de lo marcado; lo que no venga se desmarca.
      */

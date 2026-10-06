@@ -11,7 +11,7 @@ $tm         = new TicketModel();
 $filtros = habbit_sol_filtros_get();
 
 $categorias = $tm->getCategorias();
-// Selectores del filtro por unidad de quien radica la solicitud
+// Selectores del filtro por unidad: la de quien radica la solicitud o la del «posible implicado»
 $torresFiltro = $tm->getTorres();
 $aptosFiltro  = $tm->getApartamentosConTorre();
 
@@ -177,7 +177,7 @@ function abrirDetalle(t, rowEl) {
     <div class="p-5 space-y-5">
         ${solHtmlAsunto(t)}
 
-        ${solHtmlSolicitante(t)}
+        ${solHtmlSolicitante(t, PUEDE_ADJUNTAR)}
 
         ${solHtmlMensaje(t)}
 

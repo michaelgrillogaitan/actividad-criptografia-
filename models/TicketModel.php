@@ -22,6 +22,15 @@ class TicketModel extends BaseModel {
         )->fetchColumn();
     }
 
+    // Cambia el «posible implicado» de una solicitud; null lo quita. Lo usa el staff sobre
+    // los reportes del celador (TicketController::actualizarImplicado()).
+    public function actualizarImplicado(int $ticketId, ?int $apartamentoId): void {
+        $this->query(
+            "UPDATE tickets SET apartamento_id = ? WHERE id = ?",
+            [$apartamentoId, $ticketId]
+        );
+    }
+
     public function crear(array $data): int {
         $destinoRol    = $data['destino_rol'] ?? 'administrador';
         $estadoInicial = match ($destinoRol) {
@@ -106,14 +115,17 @@ class TicketModel extends BaseModel {
             $where[]  = "t.categoria_id = ?";
             $params[] = (int) $filtros['categoria_id'];
         }
-        // Torre / apartamento DE QUIEN RADICA la solicitud (no del «posible implicado»),
-        // que es lo que muestra la columna «Residente / Apto» del listado.
+        // Torre / apartamento: la unidad DE QUIEN RADICA la solicitud o la señalada como
+        // «posible implicado». Son las dos que muestra la columna «Residente / Apto» del
+        // listado; en un reporte del celador (que no tiene unidad) solo existe la segunda.
         if (!empty($filtros['torre_id'])) {
-            $where[]  = "apc.torre_id = ?";
+            $where[]  = "(apc.torre_id = ? OR ap.torre_id = ?)";
+            $params[] = (int) $filtros['torre_id'];
             $params[] = (int) $filtros['torre_id'];
         }
         if (!empty($filtros['apartamento_id'])) {
-            $where[]  = "hpc.apartamento_id = ?";
+            $where[]  = "(hpc.apartamento_id = ? OR t.apartamento_id = ?)";
+            $params[] = (int) $filtros['apartamento_id'];
             $params[] = (int) $filtros['apartamento_id'];
         }
     }
@@ -128,6 +140,14 @@ class TicketModel extends BaseModel {
             $where[]  = "r.nombre = ?";
             $params[] = $filtros['rol_creador'];
         }
+        // Orden del listado (selector «Ordenar por» de los filtros). Sin elegir nada queda el
+        // de siempre: las urgentes primero y, dentro de cada prioridad, las más recientes.
+        // Solo entran estos textos fijos: lo que llega por la URL nunca toca la consulta.
+        $orden = match ($filtros['orden'] ?? '') {
+            'recientes' => 't.creado_en DESC, t.id DESC',
+            'antiguas'  => 't.creado_en ASC, t.id ASC',
+            default     => 't.prioridad DESC, t.creado_en DESC',
+        };
         $sql = "SELECT t.*, ct.nombre AS categoria, r.nombre AS creador_rol,
                        u.nombre AS creador_nombre, u.apellido AS creador_apellido,
                        a2.nombre AS asignado_nombre,
@@ -145,7 +165,7 @@ class TicketModel extends BaseModel {
                 LEFT JOIN apartamentos apc ON apc.id = hpc.apartamento_id
                 LEFT JOIN torres torc      ON torc.id = apc.torre_id
                 WHERE " . implode(' AND ', $where) . "
-                ORDER BY t.prioridad DESC, t.creado_en DESC";
+                ORDER BY $orden";
         return $this->query($sql, $params)->fetchAll();
     }
 

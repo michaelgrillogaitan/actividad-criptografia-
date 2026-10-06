@@ -71,7 +71,7 @@ $fp = $filtroPrefijo;
                     <?php endforeach; ?>
                 </select>
             </div>
-            <!-- Torre / Apartamento de quien radicó la solicitud -->
+            <!-- Torre / Apartamento de quien radicó la solicitud o del «posible implicado» -->
             <div class="min-w-0">
                 <label for="<?= $fp ?>Torre" class="block text-xs text-slate-500 mb-1">Torre</label>
                 <select id="<?= $fp ?>Torre" name="torre_id" onchange="filtrarAptosSolicitudes()"
@@ -89,6 +89,16 @@ $fp = $filtroPrefijo;
                 <select id="<?= $fp ?>Apto" name="apartamento_id"
                         class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todos</option>
+                </select>
+            </div>
+            <!-- Orden del listado: se aplica al elegirlo, sin pulsar «Filtrar» -->
+            <div class="col-span-2 min-w-0">
+                <label for="<?= $fp ?>Orden" class="block text-xs text-slate-500 mb-1">Ordenar por</label>
+                <select id="<?= $fp ?>Orden" name="orden" onchange="this.form.submit()"
+                        class="w-full sm:w-auto px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <?php foreach (['' => 'Urgentes primero', 'recientes' => 'Más recientes', 'antiguas' => 'Más antiguas'] as $v => $l): ?>
+                    <option value="<?= $v ?>" <?= ($filtros['orden'] ?? '') === $v ? 'selected' : '' ?>><?= $l ?></option>
+                    <?php endforeach; ?>
                 </select>
             </div>
             <?php if ($filtroArchivo !== null): ?>

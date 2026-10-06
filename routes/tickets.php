@@ -17,6 +17,7 @@ match ($action) {
     'responder'                => $ctrl->responder(),
     'comentario_interno' => $ctrl->comentarioInterno(),
     'actualizar_medidas' => $ctrl->actualizarMedidas(),
+    'actualizar_implicado'     => $ctrl->actualizarImplicado(),
     'subir_documento'          => $ctrl->subirDocumento(),
     'descargar_documento'      => $ctrl->descargarDocumento(),
     'eliminar_documento'       => $ctrl->eliminarDocumento(),
