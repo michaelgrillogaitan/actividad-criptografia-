@@ -4,12 +4,13 @@ require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
 require_once __DIR__ . '/../../models/UsuarioModel.php';
 require_once __DIR__ . '/../../models/AuditoriaModel.php';
+require_once __DIR__ . '/../../services/WompiService.php';
 
 // Compartida con el contador, que tiene todas sus funciones menos la configuración
 // financiera (botón y modal ocultos aquí; los endpoints siguen exigiendo administrador).
 Auth::requerir(['administrador', 'contador']);
 $puedeConfigurar = Auth::esAdmin();
-session_write_close();
+habbit_cerrar_sesion_con_avisos();
 
 $fm        = new FacturaModel();
 $fm->actualizarMora();
@@ -121,6 +122,30 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
         <div>
             <h1 class="text-2xl font-bold text-dark">Cartera y Finanzas</h1>
             <p class="text-slate-500 text-sm mt-0.5">Control de recaudos, morosidad y reportes financieros del conjunto residencial</p>
+            <?php // Cómo está la pasarela de pagos (llaves WOMPI_* de config/config.php) ?>
+            <?php if (!WompiService::activo()): ?>
+            <p class="text-xs text-slate-400 mt-1.5">
+                <i class="fa-solid fa-credit-card mr-1"></i>Pagos en línea (Wompi): apagados. El titular no puede pagar desde la app: registra aquí los pagos con el botón «Pagado».
+            </p>
+            <?php elseif (WompiService::esPruebas()): ?>
+            <p class="text-xs text-yellow-700 mt-1.5">
+                <i class="fa-solid fa-flask mr-1"></i>Pagos en línea (Wompi): encendidos en <b>modo de pruebas</b>. Los pagos son simulados y no mueven dinero.
+            </p>
+            <?php else: ?>
+            <p class="text-xs text-green-600 mt-1.5">
+                <i class="fa-solid fa-credit-card mr-1"></i>Pagos en línea (Wompi): encendidos.
+            </p>
+            <?php endif; ?>
+            <?php if ($puedeConfigurar && WompiService::activo()): ?>
+            <?php // Comprueba contra Wompi que las llaves son válidas (WompiController::probar()) ?>
+            <form method="POST" action="<?= BASE_URL ?>routes/wompi.php" class="mt-1">
+                <?= Auth::campoCsrf() ?>
+                <input type="hidden" name="action" value="probar">
+                <button type="submit" class="text-xs text-primary hover:underline">
+                    <i class="fa-solid fa-plug mr-1"></i>Probar conexión con Wompi
+                </button>
+            </form>
+            <?php endif; ?>
         </div>
         <div class="flex flex-wrap gap-2 items-center">
             <?php

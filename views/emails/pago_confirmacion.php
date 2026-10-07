@@ -9,6 +9,7 @@
  *   float   $monto_pagado      → 185000
  *   string  $metodo            → "transferencia" | "efectivo" | "pasarela"
  *   string  $referencia        → "TXN-2025-001234" (opcional)
+ *   float   $costo_transaccion → 10662 (opcional): lo que cobró la pasarela, incluido en $monto_pagado
  *   string  $fecha_pago        → "2025-06-14"
  *   string  $base_url          → BASE_URL
  */
@@ -36,6 +37,10 @@ if ($refH) {
     $filas .= emailFila('Referencia', $refH);
 }
 $filas .= emailFila('Fecha de pago', $fechaH);
+// Pago en línea: lo que cobró la pasarela, que ya va incluido en el monto pagado
+if (!empty($costo_transaccion)) {
+    $filas .= emailFila('Costo de transacción (incluido)', emailFmtCOP((float) $costo_transaccion));
+}
 $filas .= emailFila('MONTO PAGADO', '<span style="color:#16a34a;font-weight:800">' . $monto . '</span>', true);
 
 $contenido = <<<HTML

@@ -242,6 +242,22 @@ define('SMTP_FROM_NAME',  getenv('SMTP_FROM_NAME')  ?: 'Habbit – Gestión Resi
 // Brevo desactiva sola una clave que aparezca publicada. Vive solo en la copia de
 // despliegue (C:\xampp\htdocs\habbit), o en local como variable de entorno.
 define('BREVO_API_KEY',   getenv('BREVO_API_KEY')   ?: '');
+
+// ─── Wompi (pasarela de pagos en línea) ────────────────────────────────────────
+// Las cuatro llaves salen del panel de comercios de Wompi → Desarrolladores. Con las
+// cuatro puestas, el titular paga en línea (PSE, tarjetas, Nequi…); con alguna vacía la
+// pasarela queda apagada y el titular no puede pagar desde la app (es su única forma de
+// pago): los pagos los registra la administración con el botón «Pagado» de Cartera.
+// El ambiente lo dice el prefijo de la llave pública: pub_test_ = pruebas (sandbox),
+// pub_prod_ = producción. Las cuatro tienen que ser del mismo ambiente.
+// NO escribir aquí las llaves reales: este archivo está en el repositorio de GitHub.
+// Viven solo en la copia de despliegue, o en local como variables de entorno (SetEnv en
+// la configuración de Apache). Ver «Pasarela de pagos: Wompi» en CLAUDE.md.
+define('WOMPI_PUBLIC_KEY',       getenv('WOMPI_PUBLIC_KEY')       ?: 'pub_prod_UmDkKDRFcepK6wPpIqr4BJGwOBqO67RM');
+define('WOMPI_PRIVATE_KEY',      getenv('WOMPI_PRIVATE_KEY')      ?: 'prv_prod_JQfcI4uu6YCZ5pZjSeB82mSQCNbbG58h');
+define('WOMPI_EVENTS_SECRET',    getenv('WOMPI_EVENTS_SECRET')    ?: 'prod_events_w4f203G2hVrmelcpk9OUhp9kiWCrdHY7');
+define('WOMPI_INTEGRITY_SECRET', getenv('WOMPI_INTEGRITY_SECRET') ?: 'prod_integrity_P6pPEnhNg33NAdXksg7bFHMnawXrBWBE');
+
 // Nombre del conjunto (aparece en cabeceras y pies de todos los correos)
 define('CONJUNTO_NOMBRE', getenv('CONJUNTO_NOMBRE') ?: 'Conjunto Residencial Habbit');
 // Clave API de Google Gemini para el chatbot PHP
@@ -865,5 +881,47 @@ habbit_migracion('v31', function (PDO $__pdo): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
 });
+
+// ─── Migración v32: pagos en línea por Wompi ─────────────────────────────────
+// Una fila por intento de pago (cada vez que el titular pulsa «Pagar en línea»).
+// `referencia` es la que se le manda a Wompi y no se repite; `wompi_id` es el id que Wompi
+// le da a la transacción; `aplicada` = 1 si ese pago fue el que dejó pagada la factura.
+// factura_id y usuario_id quedan en NULL si la factura o el usuario se borran: el registro
+// de un dinero recibido no puede desaparecer con ellos. `estado` es VARCHAR y no ENUM a
+// propósito, para no tener que alterar la tabla si mañana aparece un estado nuevo
+// (iniciada · pendiente · aprobada · rechazada · anulada · error · vencida).
+habbit_migracion('v32', function (PDO $__pdo): void {
+    $__pdo->exec(
+        "CREATE TABLE IF NOT EXISTS transacciones_wompi (
+            id             INT UNSIGNED    AUTO_INCREMENT PRIMARY KEY,
+            factura_id     INT UNSIGNED    NULL,
+            usuario_id     INT UNSIGNED    NULL,
+            referencia     VARCHAR(60)     NOT NULL,
+            monto_centavos BIGINT UNSIGNED NOT NULL,
+            costo_centavos BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            estado         VARCHAR(20)     NOT NULL DEFAULT 'iniciada',
+            wompi_id       VARCHAR(60)     NULL,
+            metodo         VARCHAR(40)     NULL,
+            aplicada       TINYINT(1)      NOT NULL DEFAULT 0,
+            detalle        VARCHAR(255)    NULL,
+            revisado_en    TIMESTAMP       NULL DEFAULT NULL,
+            creado_en      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            actualizado_en TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_tw_referencia (referencia),
+            INDEX idx_tw_factura (factura_id),
+            INDEX idx_tw_usuario (usuario_id),
+            INDEX idx_tw_estado  (estado, creado_en),
+            INDEX idx_tw_wompi   (wompi_id),
+            CONSTRAINT fk_tw_factura FOREIGN KEY (factura_id) REFERENCES facturas(id) ON DELETE SET NULL,
+            CONSTRAINT fk_tw_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+});
+
+// ─── Migración v33: costo de transacción de Wompi dentro de cada intento ──────
+// monto_centavos es todo lo que paga el titular; costo_centavos, la parte de ese total que
+// se queda Wompi (ver WompiService::costoTransaccion()). La v32 ya crea la columna en una
+// instalación nueva; esta la agrega donde la tabla nació sin ella (07/10/2026).
+habbit_migracion('v33', fn (PDO $__pdo) => habbit_agregar_columna($__pdo, 'transacciones_wompi', 'costo_centavos', "BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER monto_centavos"));
 
 require_once __DIR__ . '/helpers.php';

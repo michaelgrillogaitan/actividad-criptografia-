@@ -228,6 +228,7 @@ class ReservaModel extends BaseModel {
         $vencidas = $this->query(
             "SELECT r.id, r.factura_id FROM reservas r
              WHERE r.estado = 'pendiente_pago' AND NOW() >= " . self::SQL_LIMITE_PAGO
+             . $this->sqlSinPagoEnCurso()
         )->fetchAll();
         if (!$vencidas) return 0;
 
@@ -250,6 +251,25 @@ class ReservaModel extends BaseModel {
             }
         }
         return $n;
+    }
+
+    /**
+     * Condición que deja fuera de la cancelación automática las reservas con un pago en
+     * línea en curso (tabla transacciones_wompi). Quien paga por PSE a última hora tarda
+     * unos minutos en quedar confirmado, y sin esto la reserva se cancelaba —y se borraba
+     * su factura— mientras el banco aprobaba el pago: dinero cobrado y reserva perdida.
+     *
+     * Solo cuentan los intentos de la última hora y media, y nunca más allá de 2 horas
+     * después del límite de pago: abrir pagos sin terminarlos no sirve para retener un horario.
+     */
+    private function sqlSinPagoEnCurso(): string {
+        if (!$this->tablaExiste('transacciones_wompi')) return '';
+        return " AND NOT (
+                    NOW() < DATE_ADD(" . self::SQL_LIMITE_PAGO . ", INTERVAL 2 HOUR)
+                    AND EXISTS (SELECT 1 FROM transacciones_wompi tw
+                                WHERE tw.factura_id = r.factura_id
+                                  AND tw.estado IN ('iniciada','pendiente')
+                                  AND tw.creado_en > DATE_SUB(NOW(), INTERVAL 90 MINUTE)))";
     }
 
     /**

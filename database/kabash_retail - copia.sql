@@ -22,6 +22,7 @@ SET NAMES utf8mb4;
 -- -------------------------------------------------------------
 --  LIMPIEZA (orden inverso de FK)
 -- -------------------------------------------------------------
+DROP TABLE IF EXISTS transacciones_wompi;
 DROP TABLE IF EXISTS intentos_acceso;
 DROP TABLE IF EXISTS vehiculos_usuario;
 DROP TABLE IF EXISTS documentos_llamado;
@@ -695,6 +696,33 @@ CREATE TABLE intentos_acceso (
     clave     CHAR(64)    NOT NULL,
     creado_en TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_ia_buscar (tipo, clave, creado_en)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pagos en línea por Wompi (v32-v33): una fila por intento de pago. Ver services/WompiService.php.
+-- estado: iniciada · pendiente · aprobada · rechazada · anulada · error · vencida
+CREATE TABLE transacciones_wompi (
+    id             INT UNSIGNED    AUTO_INCREMENT PRIMARY KEY,
+    factura_id     INT UNSIGNED    NULL,
+    usuario_id     INT UNSIGNED    NULL,
+    referencia     VARCHAR(60)     NOT NULL,
+    monto_centavos BIGINT UNSIGNED NOT NULL,
+    -- parte de monto_centavos que es el costo de transacción de Wompi (v33)
+    costo_centavos BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    estado         VARCHAR(20)     NOT NULL DEFAULT 'iniciada',
+    wompi_id       VARCHAR(60)     NULL,
+    metodo         VARCHAR(40)     NULL,
+    aplicada       TINYINT(1)      NOT NULL DEFAULT 0,
+    detalle        VARCHAR(255)    NULL,
+    revisado_en    TIMESTAMP       NULL DEFAULT NULL,
+    creado_en      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_tw_referencia (referencia),
+    INDEX idx_tw_factura (factura_id),
+    INDEX idx_tw_usuario (usuario_id),
+    INDEX idx_tw_estado  (estado, creado_en),
+    INDEX idx_tw_wompi   (wompi_id),
+    CONSTRAINT fk_tw_factura FOREIGN KEY (factura_id) REFERENCES facturas(id) ON DELETE SET NULL,
+    CONSTRAINT fk_tw_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =============================================================

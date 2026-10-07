@@ -66,7 +66,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Auth, migraciones v3–v31
+│   ├── config.php      → DB, SMTP, Gemini, Wompi, Auth, migraciones v3–v33
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -75,6 +75,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 ├── /services
 │   ├── EmailService.php    → Envío SMTP con PHPMailer (renderPlantilla + enviar)
 │   ├── ChatbotService.php  → TF-IDF RAG + llamada REST Gemini + chunking PDF
+│   ├── WompiService.php    → Pasarela de pagos Wompi: enlace de pago, consulta, eventos y aplicación del pago
+│   ├── PagoService.php     → Registro de un pago de titular (fila en pagos, factura, reserva, auditoría, correo)
 │   └── XlsxWriter.php      → Generador .xlsx nativo (ZipArchive, OOXML, multi-hoja)
 ├── /views
 │   ├── /administrador   → dashboard, usuarios, facturas, tickets, encuestas,
@@ -135,7 +137,8 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── _documentos_titular.php    → Documentos que el contador dirige al autor (espera $docsTicket)
 │   │   ├── _documentos_llamado.php    → Adjuntos de un llamado de atención (espera $docsLlamado)
 │   │   ├── _adjuntos_noticia.php      → Fotos y documentos de una noticia (espera $adjNoticia)
-│   │   └── _logo_conjunto.php        → Logo del conjunto en el inicio de todos los roles (menos admin)
+│   │   ├── _logo_conjunto.php        → Logo del conjunto en el inicio de todos los roles (menos admin)
+│   │   └── pago_resultado.php        → Página independiente a la que Wompi devuelve al titular tras pagar
 │   └── perfil.php       → Perfil de usuario (datos, contraseña, vehículo). Lo abren los **cinco**
 │                         roles desde el enlace del sidebar; el bloque de vehículo solo lo ve el titular
 ├── /assets
@@ -156,8 +159,11 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │                       encuestas.php, facturas.php, import.php, llamados.php,
 │                       logout.php, parqueaderos.php, recuperar.php, reservas.php,
 │                       tickets.php, titular.php, usuarios.php, vehiculos.php,
-│                       noticias.php (solo descarga de documentos de noticias)
-│                       (no existe pagos.php: los pagos van por facturas.php)
+│                       noticias.php (solo descarga de documentos de noticias),
+│                       wompi.php (iniciar el pago en línea y «Probar conexión»), wompi_retorno.php
+│                       (vuelta del titular) y wompi_eventos.php (avisos de Wompi): las dos últimas sin sesión
+│                       (no existe pagos.php: el titular paga por wompi.php, y la administración marca una
+│                       factura como pagada por facturas.php)
 ├── /cron
 │   └── diario.php   → mora + recordatorios de pago (cPanel cron / Task Scheduler)
 ├── /utils
@@ -221,7 +227,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 > el flag se marca **aunque la migración falle** (como antes), y cada cuerpo es ahora una función: sus
 > variables `$__…` son locales, así que una migración no puede usar las de otra.
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -256,6 +262,8 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `tickets` | `estado_admin ENUM('en_revision','en_tramite','tramitado') NULL` — ciclo propio del Admin sobre un caso escalado; `NULL` = nunca se designó al Admin | v21 |
 | *(tabla nueva)* `vehiculos_usuario` | Un vehículo por fila (`usuario_id`, `tipo`, `placa`). La migración traslada las placas que ya había en `usuarios.placa_vehiculo` | v20 |
 | `reservas` | `notif_vencimiento_enviada TINYINT(1) NULL` — tres estados en una columna: `NULL` = no la canceló el vencimiento · `0` = la canceló y falta avisar · `1` = ya se avisó | v19 |
+| `transacciones_wompi` | `costo_centavos BIGINT UNSIGNED NOT NULL DEFAULT 0` — la parte de `monto_centavos` que es el costo de transacción de Wompi. Ver «Costo de transacción» | v33 |
+| *(tabla nueva)* `transacciones_wompi` | Intentos de pago en línea por Wompi, uno por cada «Pagar en línea» — ver «Pasarela de pagos: Wompi» | v32 |
 | *(tabla nueva)* `intentos_acceso` | Freno de intentos de inicio de sesión y de recuperación de contraseña — ver «Seguridad» | v31 |
 | `tickets` | *(solo datos)* repara las solicitudes del Administrador que quedaron con `estado = ''`: cerradas → `tramitado`, abiertas → `en_revision` | v30 |
 | `facturas` | `notif_factura_enviada TINYINT(1) NULL` — correo de factura nueva: `NULL` = no aplica · `0` = pendiente · `1` = enviado. Ver «Envíos después de responder» | v29 |
@@ -284,6 +292,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `conceptos_cobro` | Tipos de cobro (admin, arriendo, multa, cuota, parqueadero, **reserva**). `nombre` tiene `UNIQUE KEY uq_concepto_nombre` (lo agregó la migración v5) |
 | `facturas` | Facturas mensuales; `total` GENERATED ALWAYS; `notif_mora_enviada` y `notif_recordatorio_enviada` evitan reenvíos; `fecha_pago` guarda cuándo se pagó (v26) |
 | `pagos` | Pagos registrados |
+| `transacciones_wompi` | Intentos de pago en línea por Wompi (`referencia` única, `estado`, `wompi_id`, `aplicada`). `factura_id` y `usuario_id` son `ON DELETE SET NULL`: el registro de un dinero recibido sobrevive a la factura. Ver «Pasarela de pagos: Wompi» |
 | `categorias_ticket` | Categorías predefinidas por rol (titular/celador); cada una define `criticidad` (prioridad automática) y `destino_rol` (a quién llega). `activo=0` marca las 55 categorías antiguas (deprecadas, se conservan solo por FK histórico) |
 | `tickets` | Solicitudes/incidencias; `prioridad` y `destino_rol` se copian de la categoría al crear (el creador no los ve ni los elige); `visible_admin_exencion` y `escalado_admin` controlan la visibilidad cruzada con Convivencia (ver «Sistema de Tickets»). Columna vieja `reenviado_convivencia` ya no se usa en código nuevo |
 | `comentarios_ticket` | Dos cosas en una tabla, separadas por `interno`: `0` = conversación con quien radicó la solicitud (cada respuesta del staff le manda correo), `1` = **nota interna** que solo ven administrador y convivencia |
@@ -318,7 +327,8 @@ BD ni en los scripts de instalación, y el código no los usa: se comprobó el 0
 - RBAC via `Auth::requerir('rol')` al inicio de cada vista protegida; acepta string o array de roles
 - CSRF en todos los formularios POST: `Auth::campoCsrf()` / `Auth::verificarCsrf()`
 - `ob_start()` en todos los archivos de rutas para proteger los `header()` redirects
-- No almacenar datos de tarjetas (pasarela de pagos pendiente)
+- No almacenar datos de tarjetas: el pago en línea se hace en la página de Wompi y Habbit nunca ve ni guarda datos
+  de tarjetas o de bancos (ver «Pasarela de pagos: Wompi»)
 - **Recuperación de contraseña en dos pasos** (05/10/2026): código de 6 dígitos al correo y, con él, el usuario
   elige su contraseña nueva. La contraseña no cambia hasta confirmar el código. Ver «Recuperación de Contraseña»
 - **Freno de intentos** (`models/IntentoModel.php`, tabla `intentos_acceso`, v31): inicio de sesión bloqueado 15 min
@@ -455,7 +465,8 @@ de solicitudes del admin y del titular, que es solo un `UPDATE`.
 - **Fecha de creación**: la tabla de facturas de `administrador/facturas.php` (Cartera y Financiero, admin y
   contador) tiene la columna «Creada» con `facturas.creado_en` (fecha y hora). Las exportaciones y el reporte del
   contador no la llevan
-- Pasarela de pagos: pendiente
+- Pasarela de pagos: **Wompi**, lista desde el 07/10/2026 y apagada hasta que se pongan las llaves. Es la **única
+  forma de pago del titular**. Ver «Pasarela de pagos: Wompi»
 
 ---
 
@@ -464,19 +475,23 @@ de solicitudes del admin y del titular, que es solo un `UPDATE`.
 Al pulsar **«Pagar»** en `titular/estado_cuenta.php` se abre una ventana flotante con la factura en formato
 documento (diseño entregado por Michael el 03/10/2026): logo, «No Pagado»/«En Mora», botón «Paga Aquí por PSE»,
 datos del conjunto, ORDEN # (id con 6 dígitos), fechas, datos del inmueble, concepto + intereses de mora, subtotal,
-costo de gestión, total, fila verde de descuento por pronto pago (solo si aplica) e información legal. Debajo va el
-mismo formulario de pago de siempre (`routes/facturas.php?action=pagar`).
+«*Cargo de Gestión de Sistema» (`facturas.cargo_gestion`; hasta el 07/10/2026 se llamaba «*Costo Gestión
+Transacción»), «**Costo de Transacción» (lo que cobra Wompi; ver «Costo de transacción»), total, fila verde de
+descuento por pronto pago (solo si aplica) e información legal. Debajo va el
+botón «Pagar en línea», que lleva a la pasarela (`routes/wompi.php?action=iniciar`). **Desde el 07/10/2026 la factura
+del titular no tiene método de pago ni referencia escritos a mano**: su única forma de pago es la pasarela (ver
+«El titular solo paga por la pasarela»).
 
 - Cada factura no pagada se pinta en PHP como un `.fac-doc` oculto; `abrirFactura(id)` muestra la suya. El monto con
   descuento sale de `getDescuentoPuntual()`, y el servidor lo recalcula al pagar.
 - Estilos propios `.fac-*` (no `bg-white`/`bg-slate-*`), para que se vea como papel también en modo oscuro;
   «Imprimir» imprime solo la factura.
-- **El botón PSE no conecta con PSE**: elige el método «pasarela» y lleva al botón «Confirmar pago». La pasarela
-  real sigue pendiente.
+- **El botón PSE** envía el formulario y lleva al titular a pagar en Wompi (ver «Pasarela de pagos: Wompi»). Sin
+  llaves de Wompi no se pinta, ni tampoco «Tu pago se aplica al instante».
 - NIT, dirección, teléfono, email e información legal los edita el admin en «Identidad del conjunto» → «Datos para
   la factura» (`routes/admin.php?action=actualizar_datos_conjunto`) y se leen con `habbit_datos_conjunto()`. Un dato
   vacío no se pinta.
-- `registrarPago()` ahora rechaza que un titular pague una factura ajena (antes bastaba cambiar `factura_id`).
+- `registrarPago()` rechaza siempre al titular desde el 07/10/2026 (antes solo le impedía pagar una factura ajena).
 - **Facturas pagadas**: en la columna Acción llevan el botón **«Ver factura»**, que abre la misma ventana con el sello
   verde «Pagado», «Pago realizado el …» (`facturas.fecha_pago`) y «Por valor de …», sin PSE ni formulario. El valor
   sale de `FacturaModel::getMontosPagados()` (último `pagos.monto_pagado`), porque `marcarPagado()` pone la mora en 0:
@@ -486,11 +501,213 @@ mismo formulario de pago de siempre (`routes/facturas.php?action=pagar`).
   pinta si el descuento por pago puntual está encendido, «Período» se oculta por debajo de `xl`, y la columna
   **«Acción» es `sticky right-0`**: el botón Pagar / Ver factura queda a la vista en cualquier ancho y lo que se
   desliza es el resto
+- **Ordenar el listado** (07/10/2026): selector «Ordenar por» junto a los filtros de estado (parámetro GET `orden`):
+  Más recientes (por defecto) · Más antiguas (`antiguas`) · Vencimiento más próximo (`vence_pronto`) · Vencimiento
+  más lejano (`vence_tarde`). Se aplica al elegirlo y conserva el filtro de estado, y los filtros de estado conservan
+  el orden. Se ordena en la vista con `usort` y un `match` de opciones fijas: un valor desconocido en la URL cae en
+  el de por defecto. «Más recientes» / «Más antiguas» van por período y, dentro del mismo período, por fecha de
+  creación (antes ese empate salía como llegara de la BD). La ventana de la factura no depende del orden
 - Al pie de **toda** factura (pagada o no) va `assets/img/servicios_habbit.jpg`, la pieza «Todo lo que Habbit aporta a
   tu conjunto». Está dentro del `.fac-doc`, así que también sale al imprimir. Michael la comprimió el 05/10/2026:
   de un PNG de 3,7 MB a un JPG real de 313 KB (1055×1491 px). Si se reemplaza, mantener el nombre y que sea JPG
   de verdad, no un PNG renombrado (el PHP de XAMPP no tiene GD para convertirla).
 
+
+## Pasarela de pagos: Wompi (07/10/2026, v32)
+
+El titular paga sus facturas en línea por **Wompi** (Grupo Bancolombia: PSE, tarjetas, Nequi, Bancolombia…). Se usa
+su **Web Checkout**: el titular sale a la página de pago de Wompi y vuelve. Habbit nunca ve ni guarda datos de
+tarjetas o de bancos. Además se usa la **API de Wompi** (consulta de transacciones con la llave privada) y sus
+**eventos** firmados.
+
+| Qué | Dónde |
+|---|---|
+| Toda la lógica: enlace de pago, firma, consultas, eventos, aplicar el pago | `services/WompiService.php` |
+| Entradas: `iniciar()`, `retorno()`, `evento()`, `probar()` | `controllers/WompiController.php` |
+| Rutas | `routes/wompi.php` (con sesión) · `routes/wompi_retorno.php` y `routes/wompi_eventos.php` (sin sesión) |
+| Intentos de pago (tabla `transacciones_wompi`) | `models/TransaccionWompiModel.php` |
+| Registro del pago en la factura (fila en `pagos`, reserva, auditoría, correo) | `services/PagoService.php` |
+| Página de resultado | `views/layouts/pago_resultado.php` |
+
+**Está apagada hasta que se pongan las cuatro llaves** en `config/config.php`: `WOMPI_PUBLIC_KEY`,
+`WOMPI_PRIVATE_KEY`, `WOMPI_EVENTS_SECRET` y `WOMPI_INTEGRITY_SECRET` (`WompiService::activo()`). Con alguna vacía
+**el titular no puede pagar desde la app**, porque la pasarela es su única forma de pago: los pagos los registra la
+administración con el botón «Pagado» de Cartera. El ambiente lo dice el
+prefijo de la llave pública: `pub_test_` = pruebas (sandbox, no mueve dinero) · `pub_prod_` = producción.
+
+### Recorrido
+
+1. **Iniciar** (`routes/wompi.php?action=iniciar`, titular + CSRF). El servidor calcula el valor (total menos el
+   descuento por pago puntual, **más el costo de transacción**), crea el intento en `transacciones_wompi` con una
+   **referencia propia**
+   (`HAB-<factura>-<10 hex>`; Wompi exige que no se repita) y redirige a `https://checkout.wompi.co/p/` con la
+   **firma de integridad**: SHA-256 de `referencia + centavos + COP + vencimiento + secreto de integridad`. El enlace
+   vence a los 60 minutos (`MINUTOS_VIGENCIA`), para que nadie pague con el valor de ayer una factura que hoy ya
+   tiene mora o perdió el descuento. Wompi no procesa menos de $1.500 (`MONTO_MINIMO`).
+2. **El titular paga en Wompi.**
+3. **El resultado llega por tres caminos**, y los tres terminan en `WompiService::aplicarResultado()`:
+   - **Retorno** (`routes/wompi_retorno.php?id=…`): Wompi devuelve al titular con el id de la transacción. Ese id
+     solo sirve para preguntarle a Wompi (`GET /transactions/{id}` con la llave privada).
+   - **Eventos** (`routes/wompi_eventos.php`): Wompi avisa de servidor a servidor, aunque el titular cierre la
+     pestaña. Se comprueba la firma (`eventoValido()`: SHA-256 de los campos que nombra `signature.properties` +
+     `timestamp` + secreto de eventos).
+   - **Consulta propia** (`sincronizar()` / `revisarAbiertas()`): si los otros dos fallan, Habbit pregunta a Wompi
+     por la referencia (`GET /transactions?reference=…`). Corre al abrir el estado de cuenta (solo los intentos
+     abiertos de ese titular, máximo 3 y no más de una vez cada 30 s) y en `cron/diario.php`.
+
+**Nada de lo que llega por el navegador se cree**: el estado de un pago solo se toma de la API de Wompi consultada
+con la llave privada, o de un evento con la firma correcta. Además se exige que la referencia sea la del intento y
+que el valor y la moneda coincidan con lo que se cobró.
+
+### Costo de transacción (07/10/2026, v33)
+
+Lo pidió Michael: **la comisión de Wompi la paga el titular**, como un renglón aparte de la factura, «**Costo de
+Transacción», debajo del «*Cargo de Gestión de Sistema». El total de la factura y el botón «Pagar en línea» ya lo
+incluyen.
+
+- **Tarifa**: la del Plan Avanzado publicada en wompi.com: **2,65 % + $700 + IVA (19 %)** por pago aprobado. Son
+  las constantes `COMISION_PORCENTAJE`, `COMISION_FIJA` y `COMISION_IVA` de `WompiService`. **Si el comercio tiene
+  otra tarifa, o Wompi la cambia, se editan ahí.**
+- **Cálculo** (`WompiService::costoTransaccion($valor)`): Wompi cobra su comisión sobre **todo** lo que se paga, y
+  eso ya incluye el propio costo. Aplicar la tarifa solo al valor de la factura dejaría al conjunto con menos
+  (en una de $301.000, $326 menos). Por eso se despeja el total:
+  `total = (valor + 700 × 1,19) / (1 − 0,0265 × 1,19)`, y el costo es `total − valor`, redondeado al peso hacia
+  arriba. Ejemplo: factura de $301.000 → costo $10.662 → se cobran $311.662 y al conjunto le quedan los $301.000.
+- **Dónde queda**: `transacciones_wompi.monto_centavos` es todo lo que paga el titular y `costo_centavos` la
+  parte que se queda Wompi. **A `pagos.monto_pagado` entra solo lo de la factura** (sin el costo): así el recaudo
+  y los reportes muestran lo que de verdad recibe el conjunto, y sigue funcionando el cálculo de mora/descuento
+  de la factura pagada. La auditoría `pago_registrado` lleva `costo_transaccion` en `datos_json`.
+- **En la factura** (`titular/estado_cuenta.php`): por pagar, el renglón es el costo de lo que hoy hay que pagar
+  (con el descuento por pronto pago, si aplica); pagada, el que de verdad se cobró
+  (`TransaccionWompiModel::getCostosPagados()`), y «Por valor de» es el total pagado. **El renglón no sale** con la
+  pasarela apagada ni en una factura que la administración marcó como pagada: ahí no hubo pago en línea.
+- La tabla del estado de cuenta, el saldo pendiente, Cartera y los reportes **no** llevan el costo: es un cobro
+  del pago en línea, no parte de la deuda.
+- El correo de confirmación y la página de resultado muestran el total pagado y cuánto de él es costo de
+  transacción.
+- **El pago con código QR le cuesta menos al comercio (1 %)**, pero el medio no se conoce antes de pagar: a todos
+  se les cobra la tarifa general, y en ese caso al conjunto le queda la diferencia.
+
+### El pago se aplica una sola vez
+
+El evento y el retorno suelen llegar a la vez. `aplicarResultado()` corre en una transacción con la fila del intento
+bloqueada (`SELECT … FOR UPDATE`, también la de la factura): el segundo espera al primero y encuentra el pago ya
+aplicado. Probado con cuatro procesos simultáneos: un solo pago. El correo sale después del `commit`.
+
+`PagoService::registrar()` es lo que hace el pago (fila en `pagos` con método `pasarela` y el id de Wompi como
+referencia, `marcarPagado()`, `confirmarPorFactura()` de la reserva y auditoría `pago_registrado`).
+`PagoService::notificar()` manda el correo. `FacturaController::registrarPago()` usa los mismos dos métodos, pero
+rechaza al titular y quedó sin pantalla que lo llame. **Un cambio en lo que pasa al pagar va en `PagoService`.**
+
+### Estados de `transacciones_wompi.estado`
+
+`iniciada` (se mandó a Wompi y no se sabe nada) · `pendiente` (Wompi la tiene en proceso) · `aprobada` ·
+`rechazada` · `anulada` · `error` · `vencida` (se dejó de consultar: el titular abandonó el pago). Es `VARCHAR`, no
+`ENUM`. `aplicada = 1` marca el intento que dejó pagada la factura. «Vencida» no cierra la puerta: si aun así llega
+un pago aprobado, se aplica.
+
+### Pagos aprobados que no se aplican
+
+Quedan `aprobada` con `aplicada = 0`, el motivo en `detalle` y una fila en `logs_auditoria`
+(`pago_wompi_sin_aplicar`), para que la administración devuelva el dinero o lo abone a otra factura:
+
+- la factura ya estaba pagada (el admin la marcó entre tanto, o el titular pagó dos veces desde dos pestañas);
+- la factura ya no existe (se eliminó, o su reserva se canceló);
+- el valor o la moneda no coinciden con lo cobrado.
+
+Si el comercio anula en Wompi un pago ya aplicado, la factura **no se toca sola**: queda `pago_wompi_anulado` en
+auditoría. **Hoy esos casos solo se ven en Auditoría**: no hay una pantalla que los liste.
+
+### La sesión: por qué el retorno y los eventos van sin cookie
+
+La cookie de sesión es `SameSite=Strict`: cuando el titular vuelve desde Wompi o desde su banco, el navegador **no
+la manda**. Si `config.php` abriera ahí una sesión normal, crearía una vacía y le mandaría una cookie nueva encima
+de la suya: **le cerraría la sesión justo al volver de pagar**. Por eso `routes/wompi_retorno.php` y
+`routes/wompi_eventos.php` ponen `ini_set('session.use_cookies', '0')` **antes** de incluir `config.php`, y al
+terminar destruyen la sesión temporal (solo existió para las migraciones). La página de resultado es independiente
+(sin menú) y no muestra nada delicado: el código de portería de una reserva no sale ahí. Su botón «Ir a mi estado de
+cuenta» ya es una navegación dentro de Habbit, y ahí la sesión del titular sigue como la dejó.
+
+> No quitar ese `ini_set` ni moverlo debajo del `require` de `config.php`. Y no usar `$_SESSION` en `retorno()` ni
+> en `evento()`: ahí no hay usuario.
+
+### El titular solo paga por la pasarela (07/10/2026)
+
+Lo pidió Michael: la factura del titular **no tiene método de pago ni número de referencia**, esté o no encendida
+la pasarela. Antes elegía «PSE / transferencia / efectivo», escribía una referencia y la factura quedaba pagada sin
+que nadie verificara el dinero.
+
+- **Con la pasarela encendida** (`titular/estado_cuenta.php`): botón «Pagar en línea» y botón PSE, que envían el
+  mismo formulario a `routes/wompi.php`. Un pago en proceso sale como aviso azul arriba, y no se puede abrir otro
+  pago de esa factura mientras tanto.
+- **Con la pasarela apagada**: no hay botón de pago ni botón PSE. La factura se puede ver e imprimir, con el aviso
+  «El pago en línea todavía no está disponible. Para pagar esta factura comunícate con la administración del
+  conjunto», y el botón de la tabla dice «Ver factura» en vez de «Pagar».
+- **`registrarPago()` rechaza siempre al titular**, también con un POST armado a mano. Esto cierra el pendiente «el
+  titular marca su propia factura como pagada».
+- **Lo que se pague por fuera** (efectivo, consignación) lo registran el administrador o el contador con el botón
+  «Pagado» de Cartera (`marcarPagado()`), que también confirma la reserva si la factura era de una.
+
+### Cartera y Finanzas
+
+- **Cartera y Finanzas** muestra cómo está la pasarela (apagada / modo de pruebas / encendida) y, al administrador,
+  el botón **«Probar conexión con Wompi»** (`WompiService::probarConexion()`): valida la llave pública, la privada y
+  que las cuatro sean del mismo ambiente. Hace falta porque **una llave privada equivocada no da error** al consultar
+  un pago: Wompi responde «no existe» (404) y el pago se quedaría «en proceso» sin explicación. Los secretos de
+  integridad y de eventos no se pueden consultar: se confirman haciendo un pago de prueba.
+
+### Poner en marcha
+
+1. Crear la cuenta de comercio en Wompi y copiar las cuatro llaves del panel → *Desarrolladores*. Empezar con las
+   de **pruebas**.
+2. Ponerlas en el `config.php` de la **copia de despliegue** (nunca en el del repositorio). En local, como
+   variables de entorno: `SetEnv WOMPI_PUBLIC_KEY pub_test_…` (y las otras tres) en la configuración de Apache de
+   XAMPP.
+3. En el panel de Wompi → *Desarrolladores* → **URL de eventos**: `https://webdeluxe.co/habbit/routes/wompi_eventos.php`.
+   Se registra una por ambiente (pruebas y producción). En local Wompi no alcanza a `localhost`, y tampoco puede
+   devolver al titular (ver «En local no hay retorno»): ahí el pago se confirma solo por la consulta propia.
+4. Cartera y Finanzas → «Probar conexión con Wompi».
+5. Hacer pagos de prueba con los datos de prueba que publica Wompi (aprobado, rechazado y PSE) y comprobar los tres
+   caminos: volver a Habbit, cerrar la pestaña antes de volver, y la reserva.
+6. Cambiar las cuatro llaves por las de **producción** y registrar la URL de eventos de producción.
+
+### Comprobado y por comprobar
+
+- **Comprobado** (07/10/2026) contra un Wompi falso local y una BD de prueba aparte, 117 comprobaciones: pago
+  aprobado, rechazado y en proceso; evento con firma buena, mala y repetido; reserva; factura ya pagada; valor que
+  no coincide; titular que no vuelve; intento abandonado; cuatro avisos simultáneos; cron; borrado automático;
+  migración desde cero; que el titular no puede darse por pagado con la pasarela encendida ni apagada; y que la
+  administración sigue marcando facturas como pagadas.
+- **Comprobado contra el Wompi real de pruebas, sin llaves**: este equipo llega a la API, `GET /transactions/{id}`
+  responde 404 sin una llave válida, `GET /transactions?reference=` existe y exige llave (401) y la página de pago
+  responde.
+- **Comprobado contra el Wompi real con las llaves de Michael** (07/10/2026, solo lectura): Wompi acepta la llave
+  pública y la privada, la página de pago abre con la dirección que arma la app, y la búsqueda por referencia
+  responde `{"data": [ … ], "meta": …}`, que es la forma que espera `buscarPorReferencia()`.
+- **Falta**: un pago de principio a fin en el Wompi real (aprobado, rechazado y PSE), con el retorno y los eventos
+  funcionando; eso solo se puede probar desde el hosting, no desde `localhost`.
+
+### En local no hay retorno (07/10/2026)
+
+Al pulsar «Pagar en línea» desde XAMPP, Wompi respondía **«403 ERROR – The request could not be satisfied. Request
+blocked» (CloudFront)** y ni abría la página de pago. La causa: Wompi bloquea todo enlace de pago cuyo
+`redirect-url` apunte a `localhost` o a una IP (se comprobó variante por variante: con `localhost` o `127.0.0.1`
+da 403; sin `redirect-url`, o con un dominio, da 200; el `%20` de la carpeta no influye).
+
+- `WompiService::urlRetorno()` devuelve `null` cuando `BASE_URL` es `localhost` o una IP, y entonces `urlPago()` **no
+  manda `redirect-url`**. El titular termina en la página de resultado de Wompi y vuelve a Habbit por su cuenta; el
+  pago se aplica al abrir el estado de cuenta (consulta propia). La factura le avisa con una nota amarilla.
+- En el hosting (un dominio de verdad) el retorno se manda como siempre.
+- **Si vuelve a salir ese 403 de CloudFront**, casi seguro es otra vez un valor del enlace de pago que el filtro de
+  Wompi rechaza: probar la dirección quitando parámetros uno por uno.
+
+> **Probar sin llaves**: un Wompi falso con `php -S` que responda `/v1/transactions/{id}`,
+> `/v1/transactions?reference=` y `/v1/merchants/{llave}`, y la constante **`WOMPI_API_URL`** apuntando a él (solo
+> existe para eso, como `BREVO_API_URL`). Las llaves se pasan con `putenv()` antes de incluir `config.php`, y la BD
+> con `define('DB_NAME', …)`: **siempre una BD de prueba**. La página de pago no se puede simular: se prueba que el
+> redirect lleve los parámetros y la firma correctos.
+
+---
 
 ## Rol Interno: Ingeniero
 
@@ -953,8 +1170,8 @@ Toda la lógica vive en `routes/reservas.php` (hace de controlador; **no existe*
 Estados de `reservas.estado`: `pendiente_pago` → `confirmada` → (o `cancelada`).
 
 1. Al crear la reserva se calcula `precio_total = precio_hora × horas` y, **dentro de una transacción**, se crea la reserva (`pendiente_pago`) + su factura con `FacturaModel::crear()` (concepto de tipo `reserva`, `cargo_gestion_sistema` incluido, `fecha_limite` = fecha de la reserva) y se vinculan vía `reservas.factura_id`.
-2. El titular paga esa factura por el flujo normal de Estado de Cuenta (`routes/facturas.php?action=pagar`). No hay pantalla de pago aparte.
-3. `FacturaController::registrarPago()` llama a `ReservaModel::confirmarPorFactura()` **dentro de la misma transacción del pago**: ahí la reserva pasa a `confirmada`. Si la factura era de una reserva, se envía el correo `reserva_confirmacion` (con el código) en lugar del genérico `pago_confirmacion` y se redirige a Reservas.
+2. El titular paga esa factura desde su Estado de Cuenta, por la pasarela (`routes/wompi.php?action=iniciar`; ver «Pasarela de pagos: Wompi»). No hay pantalla de pago aparte. Si paga por fuera, la administración la marca como pagada.
+3. `PagoService::registrar()` llama a `ReservaModel::confirmarPorFactura()` **dentro de la misma transacción del pago**: ahí la reserva pasa a `confirmada`. Si la factura era de una reserva, se envía el correo `reserva_confirmacion` (con el código) en lugar del genérico `pago_confirmacion` y se redirige a Reservas.
 
 > El titular necesita un apartamento vigente (`historial_propiedad.fecha_fin IS NULL`) para poder reservar, porque `facturas.apartamento_id` es obligatorio. Si no lo tiene, la reserva se rechaza con un mensaje claro.
 
@@ -984,7 +1201,14 @@ pasaría a una fila de `parametros`.
 
 > El pago del admin también confirma la reserva. `FacturaController::marcarPagado()` (botón «marcar como
 > pagada» del panel) no llamaba a `confirmarPorFactura()`, solo lo hacía `registrarPago()`: el titular seguía
-> viendo «Pendiente de pago». Al tocar el flujo de pago de reservas hay que recordar que **son dos caminos**.
+> viendo «Pendiente de pago». Al tocar el flujo de pago de reservas hay que recordar que **son dos caminos**:
+> el pago en línea del titular (`PagoService::registrar()`) y el «Pagado» de la administración (`marcarPagado()`).
+
+> **Una reserva con un pago en línea en curso no se cancela sola** (07/10/2026). Quien paga por PSE a última hora
+> tarda unos minutos en quedar confirmado; sin esto `cancelarVencidas()` cancelaba la reserva y borraba su factura
+> mientras el banco aprobaba: dinero cobrado y reserva perdida. `ReservaModel::sqlSinPagoEnCurso()` deja fuera las
+> reservas con un intento de Wompi `iniciada`/`pendiente` de la última hora y media, y **nunca más allá de 2 horas
+> después del límite de pago**, para que abrir pagos sin terminarlos no sirva para retener un horario.
 
 ---
 
@@ -1112,7 +1336,9 @@ Script standalone que se ejecuta vía cPanel cron o Windows Task Scheduler:
 - Para probarlo en local sin enviar correos reales, usar el Brevo falso (ver «Probar correos sin enviarlos») con
   un script que defina `BREVO_API_URL` y haga `require` de `cron/diario.php`.
 
-Tareas: (1) `actualizarMora()` + `habbit_notif_mora()`, (2) `habbit_recordatorio_pago()` con días leídos de
+Tareas: (0) con la pasarela encendida, `WompiService::revisarAbiertas()` confirma con Wompi los pagos en línea que
+quedaron abiertos —va primero a propósito, para no calcular mora ni avisar de cobro por una factura ya pagada—,
+(1) `actualizarMora()` + `habbit_notif_mora()`, (2) `habbit_recordatorio_pago()` con días leídos de
 `parametros.dias_recordatorio_pago` (default 5), (3) `ReservaModel::cancelarVencidas()` y el aviso de las
 reservas que canceló (ver «Plazo de 24 h para pagar»), (4) `archivarPermisosVehiculoVencidos()`,
 (5) `habbit_notif_facturas_nuevas()` para los correos de factura que un cobro dejó pendientes y
@@ -1147,6 +1373,7 @@ Los recordatorios usan `notif_recordatorio_enviada = 1` para no reenviar el mism
 - Queda en `logs_auditoria` como `borrado_automatico` (acción del sistema, sin administrador) con el conteo por tipo.
 - `ejecutar(true)` **simula**: devuelve cuántas filas borraría sin tocar nada. Sirve para revisar antes.
 - La factura de una reserva borrada no se toca: sigue la regla de las facturas.
+- Con cada factura borrada se van también sus intentos de pago en línea (`transacciones_wompi`).
 - Probado en una BD de prueba aparte con registros viejos, recientes, vivos y cerrados de cada tipo: borró solo lo
   esperado, con sus archivos, y dejó la BD real intacta. **Para probarlo de nuevo, usar siempre una BD de prueba**
   (un script que haga `define('DB_NAME', 'otra_bd')` antes de incluir `config.php`).
@@ -1686,7 +1913,7 @@ Dos pasos, los dos en `views/auth/recuperar.php` y `routes/recuperar.php` (rehec
   armar una clase por partes** (`bg-<?= $color ?>-50`, `'text-' + c + '-600'`): el compilador solo ve nombres
   completos. Ver «Tailwind compilado»
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v31**)
+- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v33**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
   (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión
@@ -1798,6 +2025,14 @@ Dos pasos, los dos en `views/auth/recuperar.php` y `routes/recuperar.php` (rehec
   documentos y datos comunes del panel). `UsuarioModel::guardarCampos()` arma los UPDATE de perfil y de usuario.
   El bloque de `define('SMTP_…', getenv(…) ?: …)` de `config.php` se ve «duplicado» para Sonar pero se dejó
   así a propósito: cada línea es un ajuste distinto y tocarlo implica tocar las credenciales de producción
+- **Lo que pasa cuando un titular paga una factura vive en `PagoService`** (`registrar()` + `notificar()`), que usa
+  el pago en línea. El «Pagado» del administrador (`marcarPagado()`) sigue aparte
+- **El titular solo paga por la pasarela**: no volver a ponerle método de pago, referencia ni un botón que dé la
+  factura por pagada sin verificar el dinero
+- **Una ruta a la que se llega desde otro sitio** (el retorno de una pasarela, un aviso de servidor a servidor) no
+  recibe la cookie de sesión, que es `SameSite=Strict`. Tiene que poner `ini_set('session.use_cookies', '0')`
+  **antes** de incluir `config.php`, o le pisa la sesión al usuario. Ver «La sesión: por qué el retorno y los eventos
+  van sin cookie»
 - **No probar formularios de configuración con POST vacíos** contra la BD real: aunque no cambien nada, registran
   la acción en `logs_auditoria` (pasó con `actualizar_config_financiera`, registro #115 del 02/10/2026)
 - `actualizarMora()` sí puede ir en una vista nueva (es recalculo en BD). **`habbit_notif_mora($fm)` no**:
@@ -1876,6 +2111,14 @@ define('SMTP_FROM',   getenv('SMTP_FROM')       ?: 'habbit@webdeluxe.co');
 
 // API de Brevo: con valor, todos los correos salen por ella (ver «Proveedor de correo: Brevo»)
 define('BREVO_API_KEY', getenv('BREVO_API_KEY') ?: 'xkeysib-…');   // solo en la copia: no se versiona
+
+// Wompi: las cuatro llaves del panel de comercios, las cuatro del mismo ambiente (ver «Pasarela de
+// pagos: Wompi»). Al 07/10/2026 la copia todavía NO tiene estas líneas, ni la migración v32, ni los
+// archivos nuevos: hay que llevarlos. Mientras falten, la pasarela queda apagada y lo demás sigue igual.
+define('WOMPI_PUBLIC_KEY',       getenv('WOMPI_PUBLIC_KEY')       ?: 'pub_test_…');        // solo en la copia
+define('WOMPI_PRIVATE_KEY',      getenv('WOMPI_PRIVATE_KEY')      ?: 'prv_test_…');        // solo en la copia
+define('WOMPI_EVENTS_SECRET',    getenv('WOMPI_EVENTS_SECRET')    ?: 'test_events_…');     // solo en la copia
+define('WOMPI_INTEGRITY_SECRET', getenv('WOMPI_INTEGRITY_SECRET') ?: 'test_integrity_…');  // solo en la copia
 ```
 
 Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcarpeta del dominio:
@@ -1896,6 +2139,8 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
    repetirlo, ajustando el usuario de cPanel en la ruta, y comprobar al día siguiente que el aviso ámbar del panel
    del admin desapareció
 6. Iniciar sesión como admin → Chatbot → Subir el PDF del manual
+7. Pagos en línea: poner las cuatro llaves de Wompi en `config.php`, registrar la URL de eventos en el panel de
+   Wompi y pulsar «Probar conexión con Wompi» en Cartera y Finanzas (ver «Poner en marcha»)
 
 > La BD `webdeluxe_wp516` (antes `webdeluxe_wp570`, cambiada el 30/09/2026) es la de un WordPress: sus
 > credenciales salieron de un `wp-config.php`. Ahí la contraseña se llama `DB_PASSWORD`, pero Habbit lee
@@ -1920,7 +2165,7 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 
 **Fase**: **Modo prueba** (desde el 30/09/2026): funcionalidades core completas y desplegadas en webdeluxe.co
 solo para pruebas, todavía sin lanzamiento a un conjunto real. **Antes del lanzamiento a 600–1000 apartamentos**
-falta decidir la pasarela de pagos (ver Pendientes). El cron ya está programado.
+falta poner las llaves de Wompi y probar la pasarela en su ambiente de pruebas (ver Pendientes). El cron ya está programado.
 
 ### Completados
 - Autenticación y 5 roles (titular, administrador, contador, celador, convivencia)
@@ -2079,6 +2324,12 @@ falta decidir la pasarela de pagos (ver Pendientes). El cron ya está programado
   apartamentos huérfanos; filtros de solicitudes y pantalla de encuestas usables en celular
 - **Rendimiento con un conjunto grande (05/10/2026)**: medido con 1000 apartamentos; Usuarios pasó de 7 MB a
   0,4 MB y el inicio del admin de 3,8 MB a 0,65 MB. Ver «Rendimiento con un conjunto grande»
+- **Pasarela de pagos Wompi (07/10/2026, v32)**: pago en línea de facturas y reservas por el Web Checkout de Wompi,
+  con confirmación por retorno, por eventos firmados y por consulta propia; apagada hasta poner las llaves. Es la
+  única forma de pago del titular: se quitaron el método de pago y la referencia de su factura, y ya no puede darse
+  por pagado a mano. La comisión de Wompi la paga el titular como «Costo de Transacción» (v33), y el cargo de $1.000
+  pasó a llamarse «Cargo de Gestión de Sistema» en la factura. De paso: los avisos de Cartera y del estado de cuenta
+  ya no se repiten en la página siguiente (`habbit_cerrar_sesion_con_avisos()`). Ver «Pasarela de pagos: Wompi»
 - **«Posible implicado» editable (06/10/2026)**: en los reportes del celador, el staff que gestiona el caso lo
   corrige, lo quita o lo pone si el celador no señaló ninguno. Ver «El staff lo edita en los reportes del celador»
 
@@ -2110,14 +2361,18 @@ falta decidir la pasarela de pagos (ver Pendientes). El cron ya está programado
     contador antes del lanzamiento (ver «Borrado automático de información antigua»).
   - Otros puntos legales por revisar con abogado/contador: que la tasa de mora configurada respete el tope de la
     Ley 675 de 2001 (1,5 veces el interés bancario corriente; hoy el admin la edita a mano), si el documento que
-    la app llama «factura» debe llamarse «cuenta de cobro» (no es factura electrónica DIAN), y que el «costo de
-    gestión» por transacción esté informado y autorizado.
-- Pasarela de pagos en línea (el botón PSE de la factura hoy solo elige el método «pasarela»)
-- **El titular marca su propia factura como pagada (comprobado el 05/10/2026; sin decidir)**. Mientras no haya
-  pasarela, «Confirmar pago» de `titular/estado_cuenta.php` → `FacturaController::registrarPago()` inserta el pago
-  y llama a `marcarPagado()` de inmediato, con cualquiera de los tres métodos (PSE, transferencia, efectivo) y sin
-  que nadie verifique el dinero; si la factura es de una reserva, además la confirma y entrega el código. En modo
-  prueba sirve; **con residentes reales cualquiera se pone al día sin pagar**. Dos salidas propuestas a Michael:
-  (a) quitarle al titular el botón de confirmar y que el pago lo registre solo la administración, o (b) «pago por
-  verificar»: el titular reporta su pago con la referencia y queda en verificación hasta que el administrador o
-  el contador lo aprueben
+    la app llama «factura» debe llamarse «cuenta de cobro» (no es factura electrónica DIAN), y que el «cargo de
+    gestión de sistema» y el **«costo de transacción»** (la comisión de Wompi, que desde el 07/10/2026 se le
+    traslada al titular) estén informados y autorizados: trasladar al residente el costo del medio de pago es un
+    recargo que conviene que apruebe la asamblea o el consejo y que revise el abogado.
+- **Encender la pasarela Wompi** (el código está listo desde el 07/10/2026; ver «Pasarela de pagos: Wompi» →
+  «Poner en marcha»). Falta de Michael: la cuenta de comercio en Wompi con sus cuatro llaves y registrar la URL de
+  eventos. Y falta **un pago de principio a fin contra el Wompi real de pruebas**, que no se pudo hacer sin llaves.
+  **Mientras siga apagada, el titular no tiene cómo pagar desde la app** (tampoco sus reservas): los pagos los
+  registra la administración con el botón «Pagado» de Cartera
+- **Sin decidir, de la pasarela**: (a) **a qué cuenta llega el dinero**: hoy hay un solo juego de llaves por
+  instalación, así que todo lo recaudado —cuota y «costo de gestión»— entra a la cuenta de Wompi de esas llaves; si
+  debe ser la del conjunto, la de Habbit, o repartirse, es decisión de Michael (y del contador). (b) ~~Quién asume
+  la comisión de Wompi~~: **decidido el 07/10/2026**, la paga el titular (ver «Costo de transacción»); falta que
+  Michael confirme que la tarifa de su cuenta es la general (2,65 % + $700 + IVA). (c) Los pagos aprobados que no se aplican (factura ya pagada o eliminada) hoy solo se ven
+  en Auditoría: falta una pantalla que los liste si llegan a ser frecuentes

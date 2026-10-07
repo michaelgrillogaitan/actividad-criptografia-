@@ -2,9 +2,24 @@
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/FacturaModel.php';
+require_once __DIR__ . '/../../services/WompiService.php';
 
 Auth::requerir('titular');
-session_write_close();
+habbit_cerrar_sesion_con_avisos();
+
+// Pago en línea (Wompi). Si el titular tiene pagos sin confirmar, se le pregunta a Wompi
+// cómo quedaron antes de listar las facturas: así una factura que pagó y de la que Habbit
+// no se enteró (cerró la pestaña del banco) aparece ya pagada al abrir esta página.
+$wompiActivo    = WompiService::activo();
+$pagosEnProceso = [];
+if ($wompiActivo) {
+    try {
+        (new WompiService())->revisarAbiertas((int) $_SESSION['usuario_id'], 3);
+        $pagosEnProceso = (new TransaccionWompiModel())->getEnProcesoDeUsuario((int) $_SESSION['usuario_id']);
+    } catch (\Throwable $e) {
+        error_log('[Wompi] Estado de cuenta: ' . $e->getMessage());
+    }
+}
 
 $fm       = new FacturaModel();
 $fm->actualizarMora();
@@ -21,6 +36,14 @@ $montosPagados = $fm->getMontosPagados(array_column(
     array_filter($facturas, fn($f) => $f['estado'] === 'pagado'), 'id'
 ));
 
+// Costo de transacción que se cobró en las facturas pagadas en línea: [factura_id => pesos]
+$costosPagados = [];
+try {
+    $costosPagados = (new TransaccionWompiModel())->getCostosPagados(array_keys($montosPagados));
+} catch (\Throwable $e) {
+    error_log('[Wompi] Costos pagados: ' . $e->getMessage());
+}
+
 $diasDescuento  = (int) $fm->getParametro('dias_descuento_puntual');
 $montoDescuento = $fm->getParametro('descuento_puntual');
 
@@ -30,6 +53,28 @@ $filtro    = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ??
 $facturasFiltradas = $filtro === 'todos'
     ? $facturas
     : array_filter($facturas, fn($f) => $f['estado'] === $filtro);
+
+// Orden del listado (selector «Ordenar por»). Lo que llega por la URL solo elige una de estas
+// opciones fijas; un valor desconocido cae en la de siempre. Las fechas vienen como AAAA-MM-DD,
+// así que comparadas como texto quedan en orden; la fecha de creación y el id desempatan.
+$ordenes = [
+    ''             => 'Más recientes',
+    'antiguas'     => 'Más antiguas',
+    'vence_pronto' => 'Vencimiento más próximo',
+    'vence_tarde'  => 'Vencimiento más lejano',
+];
+$orden = (string) (filter_input(INPUT_GET, 'orden', FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
+if (!isset($ordenes[$orden])) {
+    $orden = '';
+}
+$porFactura = fn ($f) => [$f['periodo'], $f['creado_en'], $f['id']];
+$porLimite  = fn ($f) => [$f['fecha_limite'], $f['id']];
+usort($facturasFiltradas, match ($orden) {
+    'antiguas'     => fn ($a, $b) => $porFactura($a) <=> $porFactura($b),
+    'vence_pronto' => fn ($a, $b) => $porLimite($a)  <=> $porLimite($b),
+    'vence_tarde'  => fn ($a, $b) => $porLimite($b)  <=> $porLimite($a),
+    default        => fn ($a, $b) => $porFactura($b) <=> $porFactura($a),
+});
 
 $totalDeuda = array_sum(array_map(
     fn($f) => $f['estado'] !== 'pagado' ? (float)$f['total'] : 0,
@@ -54,6 +99,18 @@ $totalDeuda = array_sum(array_map(
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
+    <!-- Pagos en línea que el banco todavía no confirma -->
+    <?php foreach ($pagosEnProceso as $p): ?>
+    <div class="bg-blue-50 border border-blue-200 text-blue-700 rounded-xl px-4 py-3 mb-5 flex items-center gap-2 text-sm">
+        <i class="fa-solid fa-spinner fa-spin"></i>
+        <span>
+            Tienes un pago en proceso de <b>$<?= number_format($p['monto_centavos'] / 100, 0, ',', '.') ?></b>
+            (<?= htmlspecialchars($p['concepto']) ?>). Se aplicará solo cuando el banco lo confirme:
+            no hace falta pagarlo de nuevo.
+        </span>
+    </div>
+    <?php endforeach; ?>
+
     <!-- Banner de deuda -->
     <?php if ($totalDeuda > 0): ?>
     <div class="bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl p-5 mb-6 flex items-center justify-between shadow-lg">
@@ -73,7 +130,8 @@ $totalDeuda = array_sum(array_map(
     </div>
     <?php endif; ?>
 
-    <!-- Filtros semáforo -->
+    <!-- Filtros semáforo + orden del listado -->
+    <div class="flex flex-wrap items-center justify-between gap-x-4">
     <div class="flex flex-wrap gap-2 mb-5">
         <?php
         $filtros = [
@@ -85,11 +143,23 @@ $totalDeuda = array_sum(array_map(
         foreach ($filtros as $val => $f):
             $active = $filtro === $val ? 'ring-2 ring-offset-1 ring-slate-400' : '';
         ?>
-        <a href="?estado=<?= $val ?>"
+        <a href="?estado=<?= $val ?><?= $orden !== '' ? '&amp;orden=' . $orden : '' ?>"
            class="px-4 py-1.5 rounded-full text-sm font-medium <?= $f['color'] ?> <?= $active ?> transition">
             <?= $f['label'] ?>
         </a>
         <?php endforeach; ?>
+    </div>
+    <?php // Orden: se aplica al elegirlo y conserva el filtro de estado (y los filtros, el orden). ?>
+    <form method="GET" class="flex items-center gap-2 mb-5">
+        <input type="hidden" name="estado" value="<?= htmlspecialchars($filtro) ?>">
+        <label for="ordenFacturas" class="text-sm text-slate-500 whitespace-nowrap">Ordenar por</label>
+        <select id="ordenFacturas" name="orden" onchange="this.form.submit()"
+                class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/40">
+            <?php foreach ($ordenes as $v => $l): ?>
+            <option value="<?= $v ?>" <?= $orden === $v ? 'selected' : '' ?>><?= $l ?></option>
+            <?php endforeach; ?>
+        </select>
+    </form>
     </div>
 
     <!-- Tabla de facturas. Celdas angostas (px-3) y la columna Descuento solo cuando el
@@ -175,8 +245,8 @@ $totalDeuda = array_sum(array_map(
                         <td class="px-3 py-4 whitespace-nowrap text-center sticky right-0 bg-white">
                             <?php if ($f['estado'] !== 'pagado'): ?>
                             <button onclick="abrirFactura(<?= (int) $f['id'] ?>)"
-                                    class="bg-primary hover:bg-blue-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition">
-                                Pagar
+                                    class="bg-primary hover:bg-blue-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition whitespace-nowrap">
+                                <?= $wompiActivo ? 'Pagar' : 'Ver factura' ?>
                             </button>
                             <?php else: ?>
                             <button onclick="abrirFactura(<?= (int) $f['id'] ?>)"
@@ -266,9 +336,16 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
             }
             $subtotal  = (float) $f['monto_base'] + $moraFac;
             $esMora    = $f['estado'] === 'mora';
+            // Costo de transacción: lo que cobra la pasarela (Wompi), que paga el titular encima
+            // de la factura. En una pagada es el que de verdad se cobró (0 si no se pagó en
+            // línea); en una por pagar, el que se cobrará por lo que hoy hay que pagar. Con la
+            // pasarela apagada no hay pago en línea y el renglón no se pinta.
+            $costoTx = $pagada
+                ? (float) ($costosPagados[$f['id']] ?? 0)
+                : ($wompiActivo ? (float) WompiService::costoTransaccion($totalFac - $descFac) : 0.0);
         ?>
         <div class="fac-doc hidden px-5 sm:px-10 py-8" data-factura="<?= (int) $f['id'] ?>"
-             data-pagada="<?= $pagada ? 1 : 0 ?>" data-monto="<?= $totalFac - $descFac ?>">
+             data-pagada="<?= $pagada ? 1 : 0 ?>" data-monto="<?= $totalFac - $descFac + $costoTx ?>">
 
             <!-- Encabezado: logo + estado + PSE -->
             <div class="flex flex-wrap items-start justify-between gap-6 mb-6">
@@ -286,12 +363,14 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
                         <?php if (!empty($f['fecha_pago'])): ?>
                         <p>Pago realizado el <?= date('d/m/Y', strtotime($f['fecha_pago'])) ?></p>
                         <?php endif; ?>
-                        <p>Por valor de: <b><?= $fmtFac($montoPagado) ?></b></p>
+                        <p>Por valor de: <b><?= $fmtFac($montoPagado + $costoTx) ?></b></p>
                     </div>
                     <?php else: ?>
                     <p class="fac-estado <?= $esMora ? 'fac-mora' : '' ?> text-center font-black text-2xl sm:text-3xl py-2 rounded-lg">
                         <?= $esMora ? 'En Mora' : 'No Pagado' ?>
                     </p>
+                    <?php // El botón PSE lleva a pagar en Wompi: sin la pasarela encendida no se pinta. ?>
+                    <?php if ($wompiActivo): ?>
                     <button type="button" onclick="pagarPse()"
                             class="fac-no-print fac-pse flex items-center gap-3 px-3 py-2 rounded-full shadow-lg transition text-left">
                         <span class="fac-pse-logo w-12 h-12 rounded-full flex items-center justify-center italic font-semibold text-lg shrink-0">pse</span>
@@ -302,6 +381,7 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
                         <i class="fa-solid fa-chevron-right opacity-80 mr-1"></i>
                     </button>
                     <p class="fac-no-print fac-instante text-center font-bold italic text-sm">Tu pago se aplica al instante</p>
+                    <?php endif; ?>
                     <?php endif; ?>
                 </div>
             </div>
@@ -362,14 +442,22 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
                     * Gestión administrativa de la Plataforma Habbit ante el banco para facilitar la gestión
                     de pago, permitiendo al usuario visualizar el estado de su cuenta en tiempo real para
                     evitar reprocesos, reclamos, documentación y filas innecesarias.
+                    <?php if ($costoTx > 0): ?>
+                    <span class="block mt-2">** Valor que cobra la pasarela de pagos (Wompi) por procesar el pago en línea.</span>
+                    <?php endif; ?>
                 </p>
-                <?php // Totales: cada fila lleva su rótulo como encabezado de fila (<th scope="row">). ?>
+                <?php // Totales: cada fila lleva su rótulo como encabezado de fila (<th scope="row">).
+                      // El «Cargo de Gestión de Sistema» es facturas.cargo_gestion (lo fija el ingeniero);
+                      // el «Costo de Transacción» es lo que cobra Wompi y solo sale si hay pago en línea. ?>
                 <table class="order-1 sm:order-2">
                     <tr class="fac-gris fac-sep"><th scope="row" class="text-center font-bold">Subtotal</th><td class="text-center font-bold w-40"><?= $fmtFac($subtotal) ?></td></tr>
-                    <tr class="fac-gris fac-sep"><th scope="row" class="text-center font-normal">*Costo Gestión Transacción</th><td class="text-center"><?= $fmtFac($f['cargo_gestion']) ?></td></tr>
-                    <tr class="fac-gris fac-sep"><th scope="row" class="text-center font-bold">Total</th><td class="text-center font-bold"><?= $fmtFac($totalFac) ?></td></tr>
+                    <tr class="fac-gris fac-sep"><th scope="row" class="text-center font-normal">*Cargo de Gestión de Sistema</th><td class="text-center"><?= $fmtFac($f['cargo_gestion']) ?></td></tr>
+                    <?php if ($costoTx > 0): ?>
+                    <tr class="fac-gris fac-sep"><th scope="row" class="text-center font-normal">**Costo de Transacción</th><td class="text-center"><?= $fmtFac($costoTx) ?></td></tr>
+                    <?php endif; ?>
+                    <tr class="fac-gris fac-sep"><th scope="row" class="text-center font-bold">Total</th><td class="text-center font-bold"><?= $fmtFac($totalFac + $costoTx) ?></td></tr>
                     <?php if ($descFac > 0): ?>
-                    <tr class="fac-verde fac-sep"><th scope="row" class="text-center font-bold">Total con descuento por pronto pago</th><td class="text-center font-bold"><?= $fmtFac($totalFac - $descFac) ?></td></tr>
+                    <tr class="fac-verde fac-sep"><th scope="row" class="text-center font-bold">Total con descuento por pronto pago</th><td class="text-center font-bold"><?= $fmtFac($totalFac - $descFac + $costoTx) ?></td></tr>
                     <?php endif; ?>
                 </table>
             </div>
@@ -396,41 +484,57 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
         </div>
         <?php endforeach; ?>
 
-        <!-- Registro del pago (el mismo POST de siempre a routes/facturas.php) -->
-        <form id="formPago" method="POST" action="<?= BASE_URL ?>routes/facturas.php"
+        <!-- Pago de la factura -->
+        <?php // El titular solo paga por la pasarela (Wompi): el POST va a routes/wompi.php, que lo lleva
+              // a la página de pago. Aquí no hay método ni referencia escritos a mano. Sin las llaves de
+              // Wompi ($wompiActivo = false) no hay botón de pago: lo que se pague por fuera lo registra
+              // la administración con «marcar como pagada». ?>
+        <form id="formPago" method="POST" action="<?= BASE_URL ?>routes/wompi.php"
               class="fac-no-print bg-white border-t border-slate-200 px-5 sm:px-10 py-5 rounded-b-2xl">
-            <input type="hidden" name="action"     value="pagar">
+            <input type="hidden" name="action"     value="iniciar">
             <input type="hidden" name="factura_id" id="modalFacturaId">
             <input type="hidden" name="monto"      id="modalMonto">
             <?= Auth::campoCsrf() ?>
 
-            <div class="grid sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="pagoMetodo" class="block text-sm font-medium text-slate-700 mb-1.5">Método de pago</label>
-                    <select id="pagoMetodo" name="metodo" required
-                            class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                        <option value="pasarela">PSE / Pasarela de pagos</option>
-                        <option value="transferencia">Transferencia bancaria</option>
-                        <option value="efectivo">Efectivo</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="pagoReferencia" class="block text-sm font-medium text-slate-700 mb-1.5">Número de referencia</label>
-                    <input id="pagoReferencia" type="text" name="referencia" maxlength="100"
-                           placeholder="Ej: TXN-2025-001234"
-                           class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                </div>
-            </div>
+            <?php if ($wompiActivo): ?>
+            <p class="text-sm text-slate-600">
+                <i class="fa-solid fa-lock text-green-600 mr-1"></i>
+                El pago se hace en <b>Wompi</b>, la pasarela de pagos del Grupo Bancolombia: PSE, tarjetas,
+                Nequi, Bancolombia y más. Habbit no recibe ni guarda los datos de tu banco o de tu tarjeta.
+            </p>
+            <?php if (WompiService::esPruebas()): ?>
+            <p class="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 mt-3">
+                <i class="fa-solid fa-flask mr-1"></i>
+                Pasarela en modo de pruebas: los pagos son simulados y no mueven dinero.
+            </p>
+            <?php endif; ?>
+            <?php // En un equipo local (XAMPP) Wompi no puede devolver al titular: ver WompiService::urlRetorno() ?>
+            <?php if (WompiService::urlRetorno() === null): ?>
+            <p class="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 mt-3">
+                <i class="fa-solid fa-rotate-left mr-1"></i>
+                Habbit está abierto en una dirección local: al terminar el pago, Wompi no puede traerte de vuelta.
+                Regresa a esta página y recárgala; el pago se aplica solo.
+            </p>
+            <?php endif; ?>
+            <?php else: ?>
+            <p class="text-sm text-slate-600">
+                <i class="fa-solid fa-circle-info text-slate-400 mr-1"></i>
+                El pago en línea todavía no está disponible. Para pagar esta factura comunícate con la
+                administración del conjunto.
+            </p>
+            <?php endif; ?>
 
             <div class="flex gap-3 mt-5">
                 <button type="button" onclick="cerrarModal()"
                         class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
-                    Cancelar
+                    <?= $wompiActivo ? 'Cancelar' : 'Cerrar' ?>
                 </button>
+                <?php if ($wompiActivo): ?>
                 <button type="submit" id="btnConfirmarPago"
-                        class="flex-1 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-blue-500 transition shadow-lg shadow-primary/30">
-                    Confirmar pago · <span id="modalTotal"></span>
+                        class="flex-1 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-blue-500 transition shadow-lg shadow-primary/30 disabled:opacity-60 disabled:cursor-wait">
+                    Pagar en línea · <span id="modalTotal"></span>
                 </button>
+                <?php endif; ?>
             </div>
         </form>
     </div>
@@ -449,20 +553,27 @@ function abrirFactura(id) {
     document.getElementById('formPago').classList.toggle('hidden', pagada);
     document.getElementById('modalFacturaId').value = id;
     document.getElementById('modalMonto').value     = monto;
-    document.getElementById('modalTotal').textContent = '$' + monto.toLocaleString('es-CO');
+    // El botón de pago (y su total) solo existe con la pasarela encendida.
+    const total = document.getElementById('modalTotal');
+    if (total) total.textContent = '$' + monto.toLocaleString('es-CO');
     const modal = document.getElementById('modalPago');
     modal.classList.remove('hidden');
     modal.querySelector('.fac-panel').scrollTop = 0;
     document.body.style.overflow = 'hidden';
 }
-// El botón PSE de la factura: elige el método y lleva al formulario de pago.
-// La pasarela real sigue pendiente; hoy el pago se registra con el mismo POST.
+// El botón PSE de la factura (solo se pinta con la pasarela encendida): envía el formulario,
+// que lleva al titular a pagar en Wompi. El titular no tiene otra forma de pagar desde aquí.
 function pagarPse() {
-    document.getElementById('pagoMetodo').value = 'pasarela';
-    const btn = document.getElementById('btnConfirmarPago');
-    btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    btn.focus({ preventScroll: true });
+    document.getElementById('formPago').requestSubmit();
 }
+// Al enviar se apaga el botón de pago, para que un doble clic no abra dos pagos de la misma
+// factura. Si el titular vuelve con «Atrás» desde Wompi, el botón se enciende otra vez.
+function encenderBotonPago(encendido) {
+    const btn = document.getElementById('btnConfirmarPago');
+    if (btn) btn.disabled = !encendido;
+}
+document.getElementById('formPago').addEventListener('submit', () => encenderBotonPago(false));
+window.addEventListener('pageshow', () => encenderBotonPago(true));
 function cerrarModal() {
     document.getElementById('modalPago')?.classList.add('hidden');
     document.body.style.overflow = '';

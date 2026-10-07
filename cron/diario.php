@@ -13,6 +13,7 @@
  *   C:\xampp\php\php.exe C:\xampp\htdocs\Kabash Retail_1\cron\diario.php
  *
  * Tareas:
+ *   0. Confirma con Wompi los pagos en línea que quedaron abiertos (solo con la pasarela encendida)
  *   1. Detecta facturas vencidas y actualiza estado a 'mora' + envía emails
  *   2. Envía recordatorios de pago a facturas que vencen en N días
  *   3. Cancela las reservas que no se pagaron a tiempo y avisa al titular
@@ -61,6 +62,21 @@ if (!$candado || !flock($candado, LOCK_EX | LOCK_NB)) {
 }
 
 $fm = new FacturaModel();
+
+// ── 0. Pagos en línea sin confirmar ───────────────────────────────────────────
+// Va primero a propósito: un pago que Wompi ya aprobó y del que Habbit no se enteró (el
+// titular cerró la pestaña y el aviso de Wompi no llegó) se aplica antes de calcular la
+// mora y de mandar avisos de cobro por una factura que en realidad ya está pagada.
+require_once $root . '/services/WompiService.php';
+$pagosEnLinea = 0;
+if (WompiService::activo()) {
+    try {
+        $pagosEnLinea = (new WompiService())->revisarAbiertas(null, 200);
+    } catch (\Throwable $e) {
+        error_log('[Wompi] Cron: ' . $e->getMessage());
+    }
+    echo '[' . date('Y-m-d H:i:s') . "] Pagos en línea aplicados: {$pagosEnLinea}.\n";
+}
 
 // ── 1. Mora ──────────────────────────────────────────────────────────────────
 $afectadas = $fm->actualizarMora();
@@ -170,7 +186,8 @@ try {
     $resumen = "mora: {$afectadas}, reservas canceladas: {$canceladas}, "
              . "avisos de reserva: {$avisos}, permisos de vehículo archivados: {$archivadasVeh}, "
              . "correos de factura pendientes: {$facturasAvisadas}, encuestas publicadas: " . count($publicadas)
-             . ", registros antiguos borrados: {$totalBorrados}";
+             . ", registros antiguos borrados: {$totalBorrados}"
+             . ", pagos en línea aplicados: {$pagosEnLinea}";
     Database::getConnection()->prepare(
         "INSERT INTO parametros (clave, valor, valor_texto, descripcion)
          VALUES ('cron_ultima_ejecucion', 0, ?, 'Última ejecución de cron/diario.php')

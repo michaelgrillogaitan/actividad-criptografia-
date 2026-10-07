@@ -263,6 +263,13 @@ class FacturaModel extends BaseModel {
         return $this->query("SELECT * FROM facturas WHERE id = ?", [$id])->fetch();
     }
 
+    // Igual que getById(), pero deja la fila bloqueada hasta que termine la transacción en
+    // curso. La usa el pago en línea (WompiService) para que dos pagos de la misma factura
+    // que llegan a la vez no la den por pagada los dos.
+    public function getByIdBloqueando(int $id): array|false {
+        return $this->query("SELECT * FROM facturas WHERE id = ? FOR UPDATE", [$id])->fetch();
+    }
+
     public function actualizar(int $id, array $data): void {
         $this->query(
             "UPDATE facturas

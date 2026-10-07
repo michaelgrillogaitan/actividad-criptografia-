@@ -480,6 +480,23 @@ function habbit_notif_mora(FacturaModel $fm): void
 }
 
 /**
+ * Cierra la sesión sin perder los avisos de $_SESSION['success'] / ['error']. Las vistas que
+ * tardan (cartera, estado de cuenta) cierran la sesión al empezar para no tener bloqueadas
+ * las demás pestañas del usuario.
+ *
+ * _alert.php borra el aviso al pintarlo, pero con la sesión ya cerrada ese borrado no se
+ * guardaba y el mismo aviso volvía a salir en la página siguiente. Aquí se sacan de la
+ * sesión antes de cerrarla y se dejan solo en memoria, que es de donde los lee _alert.php.
+ */
+function habbit_cerrar_sesion_con_avisos(): void
+{
+    $avisos = array_intersect_key($_SESSION, ['success' => 1, 'error' => 1]);
+    unset($_SESSION['success'], $_SESSION['error']);
+    session_write_close();
+    $_SESSION = $avisos + $_SESSION;
+}
+
+/**
  * Manda el redirect al navegador y deja el script corriendo, para hacer después lo que
  * tarda (un lote de correos) sin tener al usuario esperando ni chocar con el timeout.
  * Lo que venga después de llamarla ya no puede escribir en la sesión ni en la respuesta:

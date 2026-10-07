@@ -63,6 +63,10 @@ class LimpiezaModel extends BaseModel
             }
             // pagos.factura_id es RESTRICT: van primero. reservas.factura_id queda en NULL solo.
             $this->query("DELETE FROM pagos WHERE factura_id IN ($marcas)", $ids);
+            // Los intentos de pago en línea quedarían con factura_id en NULL (SET NULL): se van con ella.
+            if ($this->tablaExiste('transacciones_wompi')) {
+                $this->query("DELETE FROM transacciones_wompi WHERE factura_id IN ($marcas)", $ids);
+            }
             return $this->query("DELETE FROM facturas WHERE id IN ($marcas)", $ids)->rowCount();
         });
     }

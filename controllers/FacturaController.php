@@ -4,6 +4,8 @@ require_once __DIR__ . '/../models/AuditoriaModel.php';
 require_once __DIR__ . '/../models/ReservaModel.php';
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../services/EmailService.php';
+require_once __DIR__ . '/../services/PagoService.php';
+require_once __DIR__ . '/../services/WompiService.php';
 
 class FacturaController {
     private FacturaModel  $facturas;
@@ -53,6 +55,17 @@ class FacturaController {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
+        // El titular solo paga por la pasarela (routes/wompi.php): no puede dar por pagada su
+        // propia factura con este POST, aunque lo arme a mano, esté o no encendida la pasarela.
+        // Lo que se pague por fuera lo registra la administración con el botón «Pagado» de Cartera.
+        if (Auth::rolActual() === 'titular') {
+            $_SESSION['error'] = WompiService::activo()
+                ? 'Los pagos se hacen en línea: abre la factura y pulsa «Pagar en línea».'
+                : 'El pago en línea todavía no está disponible. Para pagar esta factura comunícate con la administración.';
+            header('Location: ' . BASE_URL . 'views/titular/estado_cuenta.php');
+            exit;
+        }
+
         $facturaId = (int) filter_input(INPUT_POST, 'factura_id', FILTER_SANITIZE_NUMBER_INT);
         $metodo    = filter_input(INPUT_POST, 'metodo', FILTER_SANITIZE_SPECIAL_CHARS);
 
@@ -70,33 +83,13 @@ class FacturaController {
         $montoPagar = max(0, (float)$factura['total'] - $descuento);
 
         $referencia = filter_input(INPUT_POST, 'referencia', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
+        // El registro del pago (fila en pagos, factura pagada, reserva confirmada, auditoría)
+        // y su correo están en PagoService: lo comparte con el pago en línea por Wompi.
+        $pagos      = new PagoService();
         $db         = Database::getConnection();
         $db->beginTransaction();
         try {
-            $db->prepare(
-                "INSERT INTO pagos (factura_id, usuario_id, monto_pagado, metodo, referencia) VALUES (?,?,?,?,?)"
-            )->execute([
-                $facturaId,
-                $_SESSION['usuario_id'],
-                $montoPagar,
-                $metodo,
-                $referencia,
-            ]);
-
-            $this->facturas->marcarPagado($facturaId);
-
-            // Si la factura corresponde a una reserva, el pago es lo que la confirma
-            $reservas = new ReservaModel();
-            $reservas->confirmarPorFactura($facturaId);
-
-            $this->auditoria->registrar(
-                $_SESSION['usuario_id'],
-                'pago_registrado',
-                'facturas',
-                $facturaId,
-                (float) $factura['total'],
-                $montoPagar
-            );
+            $pagos->registrar($factura, $montoPagar, $metodo, $referencia, (int) $_SESSION['usuario_id']);
             $db->commit();
         } catch (Exception) {
             $db->rollBack();
@@ -105,50 +98,8 @@ class FacturaController {
             exit;
         }
 
-        // Si la factura era de una reserva, el correo que corresponde es el de reserva confirmada
-        $reserva = (new ReservaModel())->getPorFactura($facturaId);
-
-        try {
-            if ($reserva) {
-                if (!empty($reserva['residente_email'])) {
-                    $mailer = new EmailService();
-                    $html   = EmailService::renderPlantilla('reserva_confirmacion', [
-                        'residente_nombre' => $reserva['residente_nombre'],
-                        'espacio'          => $reserva['espacio'],
-                        'fecha'            => $reserva['fecha_reserva'],
-                        'hora_inicio'      => $reserva['hora_inicio'],
-                        'hora_fin'         => $reserva['hora_fin'],
-                        'codigo'           => $reserva['codigo_confirmacion'],
-                        'base_url'         => BASE_URL,
-                    ]);
-                    $mailer->enviar($reserva['residente_email'], 'Reserva confirmada – Habbit', $html);
-                }
-            } else {
-                $row = $db->prepare(
-                    "SELECT u.email, u.nombre, cc.nombre AS concepto_nombre, f.periodo, f.fecha_limite
-                     FROM facturas f
-                     JOIN conceptos_cobro cc ON cc.id = f.concepto_id
-                     JOIN usuarios u ON u.id = f.usuario_id
-                     WHERE f.id = ?"
-                );
-                $row->execute([$facturaId]);
-                $datos = $row->fetch(PDO::FETCH_ASSOC);
-                if ($datos && !empty($datos['email'])) {
-                    $mailer = new EmailService();
-                    $html   = EmailService::renderPlantilla('pago_confirmacion', [
-                        'residente_nombre' => $datos['nombre'],
-                        'concepto'         => $datos['concepto_nombre'],
-                        'periodo'          => $datos['periodo'],
-                        'monto_pagado'     => $montoPagar,
-                        'metodo'           => $metodo,
-                        'referencia'       => $referencia,
-                        'fecha_pago'       => date('Y-m-d'),
-                        'base_url'         => BASE_URL,
-                    ]);
-                    $mailer->enviar($datos['email'], 'Confirmación de pago – Habbit', $html);
-                }
-            }
-        } catch (\Throwable) {}
+        // Devuelve la reserva si la factura era de una (su correo es el de reserva confirmada)
+        $reserva = $pagos->notificar($facturaId, $montoPagar, $metodo, $referencia);
 
         if ($reserva) {
             $_SESSION['success'] = 'Pago registrado. Tu reserva quedó confirmada. Código: ' . $reserva['codigo_confirmacion'];
