@@ -660,7 +660,8 @@ que nadie verificara el dinero.
 
 1. Crear la cuenta de comercio en Wompi y copiar las cuatro llaves del panel → *Desarrolladores*. Empezar con las
    de **pruebas**.
-2. Ponerlas en el `config.php` de la **copia de despliegue** (nunca en el del repositorio). En local, como
+2. Ponerlas en el `config.php` de la **copia de despliegue** (nunca en el del repositorio: ver «Las llaves se
+   subieron una vez a GitHub»). En local, como
    variables de entorno: `SetEnv WOMPI_PUBLIC_KEY pub_test_…` (y las otras tres) en la configuración de Apache de
    XAMPP.
 3. En el panel de Wompi → *Desarrolladores* → **URL de eventos**: `https://webdeluxe.co/habbit/routes/wompi_eventos.php`.
@@ -670,6 +671,22 @@ que nadie verificara el dinero.
 5. Hacer pagos de prueba con los datos de prueba que publica Wompi (aprobado, rechazado y PSE) y comprobar los tres
    caminos: volver a Habbit, cerrar la pestaña antes de volver, y la reserva.
 6. Cambiar las cuatro llaves por las de **producción** y registrar la URL de eventos de producción.
+
+### Las llaves se subieron una vez a GitHub (07/10/2026)
+
+Para probar en local, Michael puso las cuatro llaves de **producción** en el `config/config.php` del proyecto, y
+el commit **«versión 83» (`fdba502`) las subió al repositorio** (`michaelgrillogaitan/kabahs`, que es privado: no
+quedaron públicas). Ese mismo día se pasaron al `config.php` de la copia de despliegue y se vaciaron en el del
+proyecto.
+
+- **Siguen en el historial de git** (commit `fdba502`): vaciar el archivo no las borra de ahí. Mientras no se
+  **generen llaves nuevas en el panel de Wompi**, quien tenga acceso al repositorio las puede leer. Con el secreto
+  de eventos se pueden fabricar avisos de pago falsos (facturas pagadas sin dinero), y con la llave privada,
+  consultar y anular transacciones. Está en Pendientes.
+- **Regla**: en el `config.php` del proyecto las cuatro líneas `WOMPI_*` terminan siempre en `?: ''`. Antes de un
+  commit, `git diff config/config.php` no debe mostrar ninguna llave. Para probar en local se pasan como
+  variables de entorno de Apache (`SetEnv`), que no están en el repositorio.
+- Con el `config.php` del proyecto vacío, **en local la pasarela queda apagada**: el titular no ve botón de pago.
 
 ### Comprobado y por comprobar
 
@@ -2052,6 +2069,9 @@ El proyecto de trabajo sigue siendo `C:\xampp\htdocs\Kabash Retail_1` (con git y
 Aparte existe **`C:\xampp\htdocs\habbit`**, una copia lista para subir al hosting: los mismos archivos
 pero **sin** `.git/`, `.gitignore`, `.gitattributes` ni `chatbot/node_modules/` (esos 65 MB de Node legacy
 no se usan), y con las credenciales de producción ya puestas. Al 02/10/2026 eran 2036 archivos y 22 MB. El 03/10/2026 se le llevaron los cambios de la factura (v28 incluida).
+El **07/10/2026** se sincronizó con la pasarela Wompi: los 8 archivos nuevos, los 12 que habían cambiado, este
+`CLAUDE.md`, y en su `config.php` las cuatro llaves de Wompi y las migraciones v32 y v33. Se comparó archivo por
+archivo **por contenido**: la copia no tenía ningún cambio propio.
 
 > Al tocar código en el proyecto principal, la copia **no** se actualiza sola. Hay que volver a copiarla
 > (excluyendo lo de arriba) y reaplicar el bloque de configuración de producción, o copiar solo los
@@ -2113,8 +2133,8 @@ define('SMTP_FROM',   getenv('SMTP_FROM')       ?: 'habbit@webdeluxe.co');
 define('BREVO_API_KEY', getenv('BREVO_API_KEY') ?: 'xkeysib-…');   // solo en la copia: no se versiona
 
 // Wompi: las cuatro llaves del panel de comercios, las cuatro del mismo ambiente (ver «Pasarela de
-// pagos: Wompi»). Al 07/10/2026 la copia todavía NO tiene estas líneas, ni la migración v32, ni los
-// archivos nuevos: hay que llevarlos. Mientras falten, la pasarela queda apagada y lo demás sigue igual.
+// pagos: Wompi»). La copia las tiene desde el 07/10/2026, con las llaves de PRODUCCIÓN (pub_prod_…).
+// En el config.php del proyecto estas cuatro líneas van siempre vacías.
 define('WOMPI_PUBLIC_KEY',       getenv('WOMPI_PUBLIC_KEY')       ?: 'pub_test_…');        // solo en la copia
 define('WOMPI_PRIVATE_KEY',      getenv('WOMPI_PRIVATE_KEY')      ?: 'prv_test_…');        // solo en la copia
 define('WOMPI_EVENTS_SECRET',    getenv('WOMPI_EVENTS_SECRET')    ?: 'test_events_…');     // solo en la copia
@@ -2165,7 +2185,7 @@ Y el path de la cookie de sesión (línea ~40), que debe coincidir con la subcar
 
 **Fase**: **Modo prueba** (desde el 30/09/2026): funcionalidades core completas y desplegadas en webdeluxe.co
 solo para pruebas, todavía sin lanzamiento a un conjunto real. **Antes del lanzamiento a 600–1000 apartamentos**
-falta poner las llaves de Wompi y probar la pasarela en su ambiente de pruebas (ver Pendientes). El cron ya está programado.
+falta generar llaves nuevas de Wompi y hacer un pago real de principio a fin (ver Pendientes). El cron ya está programado.
 
 ### Completados
 - Autenticación y 5 roles (titular, administrador, contador, celador, convivencia)
@@ -2365,11 +2385,15 @@ falta poner las llaves de Wompi y probar la pasarela en su ambiente de pruebas (
     gestión de sistema» y el **«costo de transacción»** (la comisión de Wompi, que desde el 07/10/2026 se le
     traslada al titular) estén informados y autorizados: trasladar al residente el costo del medio de pago es un
     recargo que conviene que apruebe la asamblea o el consejo y que revise el abogado.
-- **Encender la pasarela Wompi** (el código está listo desde el 07/10/2026; ver «Pasarela de pagos: Wompi» →
-  «Poner en marcha»). Falta de Michael: la cuenta de comercio en Wompi con sus cuatro llaves y registrar la URL de
-  eventos. Y falta **un pago de principio a fin contra el Wompi real de pruebas**, que no se pudo hacer sin llaves.
-  **Mientras siga apagada, el titular no tiene cómo pagar desde la app** (tampoco sus reservas): los pagos los
-  registra la administración con el botón «Pagado» de Cartera
+- **Generar llaves nuevas de Wompi**: las de producción quedaron en el historial del repositorio (commit
+  «versión 83»; ver «Las llaves se subieron una vez a GitHub»). Hay que regenerarlas en el panel de Wompi y poner
+  las nuevas **solo** en el `config.php` de la copia de despliegue
+- **Terminar de poner en marcha la pasarela Wompi** (ver «Pasarela de pagos: Wompi» → «Poner en marcha»). La copia
+  de despliegue ya tiene el código, las migraciones y las llaves (07/10/2026). Falta de Michael: registrar la URL
+  de eventos en el panel de Wompi y confirmar la tarifa de su cuenta. Y falta **un pago de principio a fin en el
+  Wompi real** (aprobado, rechazado, PSE, cerrar la pestaña y una reserva), desde el hosting: primero con llaves de
+  prueba y luego uno real pequeño. **Donde la pasarela esté apagada, el titular no tiene cómo pagar desde la app**
+  (tampoco sus reservas): los pagos los registra la administración con el botón «Pagado» de Cartera
 - **Sin decidir, de la pasarela**: (a) **a qué cuenta llega el dinero**: hoy hay un solo juego de llaves por
   instalación, así que todo lo recaudado —cuota y «costo de gestión»— entra a la cuenta de Wompi de esas llaves; si
   debe ser la del conjunto, la de Habbit, o repartirse, es decisión de Michael (y del contador). (b) ~~Quién asume

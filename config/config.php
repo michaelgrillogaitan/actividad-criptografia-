@@ -253,10 +253,10 @@ define('BREVO_API_KEY',   getenv('BREVO_API_KEY')   ?: '');
 // NO escribir aquí las llaves reales: este archivo está en el repositorio de GitHub.
 // Viven solo en la copia de despliegue, o en local como variables de entorno (SetEnv en
 // la configuración de Apache). Ver «Pasarela de pagos: Wompi» en CLAUDE.md.
-define('WOMPI_PUBLIC_KEY',       getenv('WOMPI_PUBLIC_KEY')       ?: 'pub_prod_UmDkKDRFcepK6wPpIqr4BJGwOBqO67RM');
-define('WOMPI_PRIVATE_KEY',      getenv('WOMPI_PRIVATE_KEY')      ?: 'prv_prod_JQfcI4uu6YCZ5pZjSeB82mSQCNbbG58h');
-define('WOMPI_EVENTS_SECRET',    getenv('WOMPI_EVENTS_SECRET')    ?: 'prod_events_w4f203G2hVrmelcpk9OUhp9kiWCrdHY7');
-define('WOMPI_INTEGRITY_SECRET', getenv('WOMPI_INTEGRITY_SECRET') ?: 'prod_integrity_P6pPEnhNg33NAdXksg7bFHMnawXrBWBE');
+define('WOMPI_PUBLIC_KEY',       getenv('WOMPI_PUBLIC_KEY')       ?: '');
+define('WOMPI_PRIVATE_KEY',      getenv('WOMPI_PRIVATE_KEY')      ?: '');
+define('WOMPI_EVENTS_SECRET',    getenv('WOMPI_EVENTS_SECRET')    ?: '');
+define('WOMPI_INTEGRITY_SECRET', getenv('WOMPI_INTEGRITY_SECRET') ?: '');
 
 // Nombre del conjunto (aparece en cabeceras y pies de todos los correos)
 define('CONJUNTO_NOMBRE', getenv('CONJUNTO_NOMBRE') ?: 'Conjunto Residencial Habbit');
