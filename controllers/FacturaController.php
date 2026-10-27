@@ -186,6 +186,7 @@ class FacturaController {
             'monto_base'     => $montoBase,
             'cargo_gestion'  => $cargoGestion,
             'fecha_limite'   => $fechaLimite,
+            'notificar'      => true, // el titular recibe el correo de la factura, igual que en el cobro masivo
         ]);
 
         $conceptoNombre = $this->facturas->getConceptoNombreById($conceptoId);
@@ -199,8 +200,11 @@ class FacturaController {
             ['periodo' => $periodo, 'usuario_id' => $usuarioId]
         );
 
-        $_SESSION['success'] = 'Factura creada correctamente.';
-        header('Location: ' . BASE_URL . 'views/administrador/facturas.php');
+        $_SESSION['success'] = 'Factura creada correctamente. El titular recibirá la notificación por correo.';
+        // Misma mecánica del cobro masivo: se responde al admin primero y los correos
+        // de facturas nuevas salen de fondo, sin congelarle la carga de página.
+        habbit_responder_y_continuar(BASE_URL . 'views/administrador/facturas.php');
+        habbit_notif_facturas_nuevas($this->facturas, [$nuevoId]);
         exit;
     }
 

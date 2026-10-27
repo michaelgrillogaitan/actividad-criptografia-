@@ -16,7 +16,7 @@ $um     = new UsuarioModel();
 $resumen   = $fm->getResumenGlobal();
 $mapaData  = $fm->getMapaTorres();
 $morosidad = $fm->getMonitorMorosidad();
-$tickets   = $tm->getParaAdministrador(['estado' => 'abierto']);
+$tickets   = $tm->getParaAdministrador(['no_finales' => true]); // abiertas: sin Cerrado/Tramitado/Archivado
 $usuarios  = $um->getTodos();
 
 $stats  = ['pagado' => 0, 'pendiente' => 0, 'mora' => 0];

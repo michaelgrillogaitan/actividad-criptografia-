@@ -361,7 +361,7 @@ function habbit_sol_datos(array $t): array
         'creador_solicitudes'    => $antecedentes['solicitudes'],
         'creador_llamados'       => $antecedentes['llamados'],
         'creador_llamados_total' => $antecedentes['llamados_total'],
-        // Apartamento señalado como posible implicado (lo pone el celador; opcional).
+        // Apartamento señalado como posible implicado (lo pone el celador o el titular; opcional).
         'implicado'   => trim((string)($t['implicado_torre'] ?? '')
                        . (!empty($t['implicado_apto']) ? ' - Apto ' . $t['implicado_apto'] : '')),
         // Su id, para dejarlo elegido cuando el staff abre el formulario de edición (0 = ninguno).

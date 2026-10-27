@@ -190,7 +190,7 @@ function solAbrirVentanaDetalle() {
 }
 
 // Secciones del detalle idénticas en las tres vistas: asunto + prioridad, datos de quien
-// radicó (con el «posible implicado», editable en los reportes del celador) y el mensaje
+// radicó (con el «posible implicado», editable por el staff según el caso) y el mensaje
 // con su evidencia.
 // Pie del detalle: abre el caso completo en una hoja para imprimir o guardar como PDF
 // (routes/tickets.php?action=descargar_caso, que revalida el rol y el acceso a la solicitud).
@@ -249,10 +249,14 @@ function solHtmlAntecedentes(t) {
 
 // «Posible implicado» del detalle. En un reporte del CELADOR quien gestiona el caso lo puede
 // corregir, ponerlo si el celador no señaló ninguno, o quitarlo. En una solicitud de titular
-// solo se muestra si existe (su formulario no ofrece el campo). El servidor revalida todo:
-// TicketController::actualizarImplicado().
+// lo pueden corregir Administración y Convivencia (el titular lo elige al radicarla). El
+// servidor revalida todo: TicketController::actualizarImplicado().
 function solHtmlImplicado(t, puedeEditar) {
-    const editable = puedeEditar && t.creador_rol === 'celador';
+    const rol = SOLICITUDES.rol || '';
+    const editable = puedeEditar && (
+        t.creador_rol === 'celador'
+        || (t.creador_rol === 'titular' && (rol === 'administrador' || rol === 'convivencia'))
+    );
     if (!t.implicado && !editable) return '';
     return `
                 <div class="flex items-start gap-1.5 col-span-2">

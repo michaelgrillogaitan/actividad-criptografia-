@@ -4,8 +4,8 @@ require_once __DIR__ . '/BaseModel.php';
 class TicketModel extends BaseModel {
 
     // Apartamentos activos con su torre, para el selector de «posible implicado» del
-    // celador. Se embeben en el formulario y el <select> se reconstruye por JS al
-    // cambiar de torre (ocultar <option> con CSS no funciona en varios navegadores).
+    // celador y del titular. Se embeben en el formulario y el <select> se reconstruye por
+    // JS al cambiar de torre (ocultar <option> con CSS no funciona en varios navegadores).
     public function getApartamentosConTorre(): array {
         return $this->query(
             "SELECT a.id, a.numero, a.torre_id, t.nombre AS torre
@@ -22,8 +22,9 @@ class TicketModel extends BaseModel {
         )->fetchColumn();
     }
 
-    // Cambia el «posible implicado» de una solicitud; null lo quita. Lo usa el staff sobre
-    // los reportes del celador (TicketController::actualizarImplicado()).
+    // Cambia el «posible implicado» de una solicitud; null lo quita. Lo usa el staff: en los
+    // reportes del celador los tres roles que gestionan casos; en las solicitudes del titular,
+    // Administración y Convivencia (TicketController::actualizarImplicado()).
     public function actualizarImplicado(int $ticketId, ?int $apartamentoId): void {
         $this->query(
             "UPDATE tickets SET apartamento_id = ? WHERE id = ?",
@@ -107,6 +108,16 @@ class TicketModel extends BaseModel {
             $where[]  = "t.estado = ?";
             $params[] = $filtros['estado'];
         }
+        // «Abiertas» = solo los estados aún en curso: descarta Cerrado / Tramitado / Archivado,
+        // los mismos estados finales que califica habbit_estado_ticket_es_final(). La usa la
+        // tarjeta «Solicitudes y PQR's» del dashboard; ojo con filtrar por estado 'abierto':
+        // los tickets del Administrador nacen 'en_revision' y los de Convivencia
+        // 'en_revision_convivencia', así que ese valor solo lo traen los del Contador.
+        if (!empty($filtros['no_finales'])) {
+            $estadosFinales = ['cerrado', 'tramitado', 'archivado'];
+            $where[]  = "t.estado NOT IN (" . implode(',', array_fill(0, count($estadosFinales), '?')) . ")";
+            foreach ($estadosFinales as $ef) $params[] = $ef;
+        }
         if (!empty($filtros['prioridad'])) {
             $where[]  = "t.prioridad = ?";
             $params[] = $filtros['prioridad'];
@@ -184,11 +195,13 @@ class TicketModel extends BaseModel {
         return $this->getPorDestino("t.destino_rol = 'convivencia'", $filtros);
     }
 
-    // Al escalar, el caso arranca el ciclo propio del Admin en 'en_revision'.
-    // `estado` (el de Convivencia) queda congelado tal como estaba.
+    // Al escalar, el caso arranca el ciclo propio del Admin en 'en_revision' (estado_admin).
+    // El `estado` (el de Convivencia) queda como «Asignado a Administración»: así Convivencia
+    // ve en su listado/detalle que el caso pasó a manos del Administrador.
     public function escalarAAdmin(int $ticketId): void {
         $this->query(
-            "UPDATE tickets SET escalado_admin = 1, estado_admin = 'en_revision'
+            "UPDATE tickets
+             SET estado = 'asignado_administracion', escalado_admin = 1, estado_admin = 'en_revision'
              WHERE id = ? AND destino_rol = 'convivencia'",
             [$ticketId]
         );

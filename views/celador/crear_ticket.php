@@ -6,12 +6,16 @@ require_once __DIR__ . '/../../models/TicketModel.php';
 Auth::requerir(['celador', 'titular']);
 
 $tm         = new TicketModel();
-$categorias = $tm->getCategorias($_SESSION['usuario_rol'] ?? '');
-$esCelador  = ($_SESSION['usuario_rol'] ?? '') === 'celador';
-// Solo el celador señala un «posible implicado», así que los apartamentos se cargan
-// únicamente para él y no se embeben en el formulario del titular.
-$torres        = $esCelador ? $tm->getTorres() : [];
-$apartamentos  = $esCelador ? $tm->getApartamentosConTorre() : [];
+$rol        = $_SESSION['usuario_rol'] ?? '';
+$categorias = $tm->getCategorias($rol);
+$esCelador  = $rol === 'celador';
+$esTitular  = $rol === 'titular';
+// Tanto el celador como el titular pueden señalar un «posible implicado». Solo esos dos
+// roles llegan a este formulario (Auth::requerir al inicio), así que los apartamentos se
+// cargan para ambos.
+$puedeImplicado = $esCelador || $esTitular;
+$torres         = $puedeImplicado ? $tm->getTorres() : [];
+$apartamentos   = $puedeImplicado ? $tm->getApartamentosConTorre() : [];
 $pageTitle  = 'Nueva Solicitud – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
@@ -27,8 +31,6 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
     </div>
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
-
-    <?php $esTitular = ($_SESSION['usuario_rol'] ?? '') === 'titular'; ?>
 
     <?php if ($esTitular): ?>
     <!-- Modal de aviso previo -->
@@ -61,6 +63,10 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
         <div>
             <label for="celCategoria" class="block text-sm font-medium text-slate-700 mb-1.5">Categoría</label>
             <select id="celCategoria" name="categoria_id" required
+                    data-buscador
+                    data-buscador-placeholder="Buscar categoría…"
+                    data-buscador-envoltura="relative w-full"
+                    data-buscador-input="w-full pl-9 pr-8 py-3 bg-white border border-slate-200 rounded-xl text-slate-700 truncate placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/40"
                     class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
                 <option value="">Selecciona una categoría…</option>
                 <?php foreach ($categorias as $cat): ?>
@@ -85,7 +91,7 @@ $pageTitle  = 'Nueva Solicitud – Habbit';
                       class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white resize-none"></textarea>
         </div>
 
-        <?php if ($esCelador): ?>
+        <?php if ($puedeImplicado): ?>
         <!-- Posible implicado (opcional) -->
         <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <p class="text-sm font-semibold text-dark">Posible implicado</p>
@@ -163,7 +169,7 @@ function mostrarNombre(input) {
         reader.readAsDataURL(file);
     }
 }
-<?php if ($esCelador): ?>
+<?php if ($puedeImplicado): ?>
 const APARTAMENTOS = <?= json_encode($apartamentos, JSON_UNESCAPED_UNICODE) ?>;
 
 // El <select> se reconstruye en vez de ocultar <option> con CSS: varios navegadores

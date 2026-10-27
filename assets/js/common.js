@@ -240,6 +240,321 @@ function buscadorDesplegable(idInput, idCaja, buscar, fila) {
     });
 }
 
+// ─── Select con búsqueda ──────────────────────────────────────────────────
+// Convierte un <select data-buscador> en un campo de texto con lista desplegable: se
+// escribe y las opciones se filtran sin distinguir mayúsculas ni tildes. El <select>
+// original queda oculto pero sigue enviando el valor al formulario, así que sin JS el
+// filtro funciona igual. Se inicializa sola al cargar la página (este archivo va con
+// defer). La usan los filtros de categoría de las solicitudes.
+const _buscadoresSelect = [];
+
+function _buscadorSinTildes(texto) {
+    return String(texto ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+function habbitBuscadorSelect(select) {
+    if (!select || select.dataset.buscadorListo === '1') return;
+    select.dataset.buscadorListo = '1';
+
+    if (!select.id) select.id = 'buscadorSelect' + (_buscadoresSelect.length + 1);
+
+    // La etiqueta visible pasa a apuntar al campo de búsqueda; el select queda oculto.
+    // El ancho y el estilo del campo se pueden ajustar por vista con
+    // data-buscador-envoltura y data-buscador-input (p. ej. el formulario de crear
+    // solicitud, donde el campo va a todo el ancho con el padding del resto del form).
+    const etiqueta = select.labels && select.labels[0];
+    const textoEtiqueta = etiqueta ? etiqueta.textContent.trim() : '';
+
+    const envoltura = document.createElement('div');
+    envoltura.className = select.dataset.buscadorEnvoltura || 'relative w-full sm:w-64 max-w-full';
+
+    const icono = document.createElement('i');
+    icono.className = 'fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none';
+    icono.setAttribute('aria-hidden', 'true');
+
+    const flecha = document.createElement('i');
+    flecha.className = 'fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none';
+    flecha.setAttribute('aria-hidden', 'true');
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = select.id + 'Buscador';
+    input.className = select.dataset.buscadorInput || 'w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 truncate placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/40';
+    input.placeholder = select.dataset.buscadorPlaceholder || 'Buscar...';
+    input.autocomplete = 'off';
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-expanded', 'false');
+    input.setAttribute('aria-haspopup', 'listbox');
+    input.setAttribute('aria-controls', select.id + 'Opciones');
+    input.setAttribute('aria-autocomplete', 'list');
+    if (textoEtiqueta) input.setAttribute('aria-label', textoEtiqueta);
+
+    // Un <select required> oculto no puede recibir el mensaje del navegador (intentaría
+    // enfocar un elemento invisible y el envío se bloquearía sin aviso). La validación
+    // pasa al campo visible; el select, que NO queda disabled, sigue enviando el valor.
+    const requerido = select.required;
+    if (requerido) {
+        select.required = false;
+        input.required = true;
+    }
+
+    const lista = document.createElement('div');
+    lista.id = select.id + 'Opciones';
+    lista.className = 'hidden absolute left-0 right-0 mt-1 bg-white border border-slate-100 rounded-xl shadow-lg max-h-60 overflow-y-auto z-30 py-1';
+    lista.setAttribute('role', 'listbox');
+    if (textoEtiqueta) lista.setAttribute('aria-label', textoEtiqueta);
+
+    const vacio = document.createElement('p');
+    vacio.className = 'hidden px-3 py-4 text-sm text-slate-400 text-center';
+    vacio.textContent = 'Sin resultados';
+
+    // Una fila por opción del select, con su texto ya normalizado para buscar.
+    const items = [];
+    Array.from(select.options).forEach(function (op, i) {
+        if (op.disabled) return;
+
+        const boton = document.createElement('button');
+        boton.type = 'button'; // Dentro de un <form> no debe enviarlo.
+        boton.tabIndex = -1;   // Se recorre con las flechas, no con Tab.
+        boton.id = select.id + 'Opcion' + i;
+        boton.className = 'w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-primary/10 transition flex items-center gap-2';
+        boton.setAttribute('role', 'option');
+        boton.setAttribute('aria-selected', 'false');
+
+        const marca = document.createElement('i');
+        marca.className = 'fa-solid fa-check text-primary text-[10px] w-3 opacity-0';
+        marca.setAttribute('aria-hidden', 'true');
+
+        const texto = document.createElement('span');
+        texto.className = 'truncate';
+        texto.textContent = op.textContent.trim();
+
+        boton.append(marca, texto);
+        lista.appendChild(boton);
+
+        items.push({
+            boton: boton,
+            marca: marca,
+            valor: op.value,
+            normal: _buscadorSinTildes(op.textContent),
+        });
+    });
+    lista.appendChild(vacio);
+
+    select.classList.add('hidden');
+    select.parentNode.insertBefore(envoltura, select);
+    envoltura.append(select, icono, flecha, input, lista);
+    if (etiqueta) etiqueta.htmlFor = input.id;
+
+    let visibles = items.slice();
+    let activo = -1;
+    let seleccionarTodo = false;
+
+    function opcionElegida() {
+        const op = select.options[select.selectedIndex];
+        return op ? op.textContent.trim() : '';
+    }
+
+    function sincronizar() {
+        // Con la opción vacía («Todas» / «Selecciona una categoría…») el campo queda en
+        // su placeholder, no mostrando el texto de la opción vacía como si fuera búsqueda.
+        input.value = select.value === '' ? '' : opcionElegida();
+        items.forEach(function (item) {
+            const elegido = item.valor === select.value;
+            item.boton.setAttribute('aria-selected', elegido ? 'true' : 'false');
+            item.marca.classList.toggle('opacity-0', !elegido);
+            item.boton.classList.toggle('bg-primary/10', elegido);
+        });
+    }
+
+    function marcarActivo(indice) {
+        if (activo >= 0 && visibles[activo]) {
+            visibles[activo].boton.classList.remove('bg-slate-100');
+        }
+        activo = indice;
+        if (activo >= 0 && visibles[activo]) {
+            visibles[activo].boton.classList.add('bg-slate-100');
+            input.setAttribute('aria-activedescendant', visibles[activo].boton.id);
+            visibles[activo].boton.scrollIntoView({ block: 'nearest' });
+        } else {
+            input.removeAttribute('aria-activedescendant');
+        }
+    }
+
+    function filtrar(texto) {
+        marcarActivo(-1); // Quita el resaltado con la lista anterior.
+        const q = _buscadorSinTildes(texto);
+        visibles = q ? items.filter(item => item.normal.includes(q)) : items.slice();
+        items.forEach(function (item) {
+            item.boton.classList.toggle('hidden', !visibles.includes(item));
+        });
+        vacio.classList.toggle('hidden', visibles.length > 0);
+    }
+
+    function abrir(todas) {
+        _buscadoresSelect.forEach(function (otro) {
+            if (otro !== instancia) otro.cerrar();
+        });
+        lista.classList.remove('hidden');
+        input.setAttribute('aria-expanded', 'true');
+        // abrir(true) muestra todas las opciones; abrir(false) conserva el texto escrito.
+        filtrar(todas === false ? input.value : '');
+    }
+
+    function cerrar() {
+        lista.classList.add('hidden');
+        input.setAttribute('aria-expanded', 'false');
+        marcarActivo(-1);
+        sincronizar();
+    }
+
+    function elegir(item) {
+        const cambio = select.value !== item.valor;
+        select.value = item.valor;
+        if (cambio) select.dispatchEvent(new Event('change', { bubbles: true }));
+        cerrar();
+    }
+
+    const instancia = { cerrar: cerrar };
+    _buscadoresSelect.push(instancia);
+
+    // El cambio también puede venir de otro script: mantener el texto a la vista.
+    select.addEventListener('change', sincronizar);
+
+    input.addEventListener('focus', function () {
+        input.select(); // Escribir reemplaza la categoría actual.
+        seleccionarTodo = true;
+        abrir(true);
+    });
+
+    // El clic puede mover el cursor después del focus; en el primer clic se vuelve a
+    // seleccionar todo para que el texto que se escriba reemplace la categoría.
+    input.addEventListener('mouseup', function () {
+        if (seleccionarTodo) {
+            input.select();
+            seleccionarTodo = false;
+        }
+    });
+
+    input.addEventListener('click', function () {
+        if (lista.classList.contains('hidden')) {
+            input.select();
+            abrir(true);
+        }
+    });
+
+    input.addEventListener('input', function () {
+        abrir(false); // Con lo que escribió el usuario.
+    });
+
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            cerrar();
+            return;
+        }
+
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (lista.classList.contains('hidden')) {
+                if (e.key === 'ArrowUp') return;
+                abrir(true);
+            }
+            if (!visibles.length) return;
+            e.preventDefault();
+            const paso = e.key === 'ArrowDown' ? 1 : -1;
+            let siguiente = activo + paso;
+            if (siguiente < 0) siguiente = visibles.length - 1;
+            if (siguiente >= visibles.length) siguiente = 0;
+            marcarActivo(siguiente);
+            return;
+        }
+
+        if (e.key === 'Enter') {
+            if (lista.classList.contains('hidden')) return; // Envía el formulario.
+
+            if (activo >= 0 && visibles[activo]) {
+                e.preventDefault();
+                elegir(visibles[activo]);
+                return;
+            }
+
+            // Si escribió algo distinto de la categoría actual, Enter toma la primera
+            // coincidencia. Sin texto nuevo, cierra y deja que el formulario se envíe.
+            const q = input.value.trim();
+            if (q && q !== opcionElegida()) {
+                e.preventDefault();
+                if (visibles.length) elegir(visibles[0]);
+                else cerrar();
+                return;
+            }
+            cerrar();
+        }
+    });
+
+    items.forEach(function (item) {
+        // Mantener el foco en el campo: si el botón lo toma, el siguiente texto que
+        // escriba el usuario se perdería (y al reenfocar se abriría la lista otra vez).
+        item.boton.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+        });
+
+        item.boton.addEventListener('mouseenter', function () {
+            const indice = visibles.indexOf(item);
+            if (indice >= 0) marcarActivo(indice);
+        });
+
+        item.boton.addEventListener('click', function () {
+            elegir(item);
+        });
+    });
+
+    // Cerrar al salir con Tab o al hacer clic fuera (los botones están dentro de la
+    // envoltura, así que el clic de una opción no se corta antes de elegirla).
+    envoltura.addEventListener('focusout', function () {
+        setTimeout(function () {
+            if (!envoltura.contains(document.activeElement)) cerrar();
+        }, 0);
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!envoltura.contains(e.target)) cerrar();
+    });
+
+    // En los formularios donde el select era required: si el usuario escribió algo pero
+    // no eligió categoría, el envío se cancela y se le muestra la lista con lo que
+    // escribió. Con el campo vacío responde la validación nativa del propio campo.
+    if (requerido) {
+        const form = select.closest('form');
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                if (select.value !== '') return;
+                e.preventDefault();
+                input.focus();
+                abrir(false);
+            });
+        }
+    }
+
+    sincronizar();
+}
+
+// Convierte todos los <select data-buscador> que haya en la página.
+function habbitInitBuscadoresSelect(raiz) {
+    (raiz || document).querySelectorAll('select[data-buscador]').forEach(habbitBuscadorSelect);
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    habbitInitBuscadoresSelect();
+});
+
+// Si el archivo se carga después del evento (por ejemplo, desde una página ya montada),
+// inicializa de una vez. Con defer lo normal es que el DOM ya esté listo aquí.
+if (document.readyState !== 'loading') habbitInitBuscadoresSelect();
+
 function fmt(n) {
     return '$' + Number.parseFloat(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
 }

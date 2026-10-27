@@ -45,7 +45,7 @@ try {
 }
 
 $diasDescuento  = (int) $fm->getParametro('dias_descuento_puntual');
-$montoDescuento = $fm->getParametro('descuento_puntual');
+$pctDescuento   = $fm->getParametro('descuento_puntual');
 
 $pageTitle = 'Estado de Cuenta – Habbit';
 $filtro    = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'todos';
@@ -164,7 +164,7 @@ $totalDeuda = array_sum(array_map(
 
     <!-- Tabla de facturas. Celdas angostas (px-3) y la columna Descuento solo cuando el
          descuento por pago puntual está encendido: así la columna Acción cabe sin deslizar. -->
-    <?php $hayDescuento = $diasDescuento > 0 && $montoDescuento > 0; ?>
+    <?php $hayDescuento = $diasDescuento > 0 && $pctDescuento > 0; ?>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
@@ -206,13 +206,7 @@ $totalDeuda = array_sum(array_map(
                         'rojo'     => 'semaforo-rojo',
                         default    => 'semaforo-amarillo',
                     };
-                    $descuento = 0.0;
-                    if ($f['estado'] === 'pendiente' && $diasDescuento > 0 && $montoDescuento > 0) {
-                        $limDesc = strtotime("+{$diasDescuento} days", strtotime($f['creado_en']));
-                        if (time() <= $limDesc) {
-                            $descuento = min($montoDescuento, (float)$f['total']);
-                        }
-                    }
+                    $descuento = $fm->calcularDescuentoPuntual($f);
                     $totalConDescuento = (float)$f['total'] - $descuento;
                     ?>
                     <tr class="hover:bg-slate-50 transition">

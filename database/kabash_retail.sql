@@ -104,7 +104,7 @@ INSERT INTO parametros (clave, valor, descripcion) VALUES
 ('cargo_parqueadero_moto',   50000.0000, 'Cobro mensual parqueadero moto'),
 ('cargo_parqueadero_ambos', 130000.0000, 'Cobro mensual parqueadero carro + moto'),
 ('dias_descuento_puntual',       0.0000, 'Días para descuento puntual (0 = desactivado)'),
-('descuento_puntual',            0.0000, 'Monto fijo a descontar por pago puntual'),
+('descuento_puntual',            0.0000, 'Porcentaje del total a descontar por pago puntual (0-100)'),
 ('dias_recordatorio_pago',       5.0000, 'Días antes del vencimiento para enviar recordatorio de pago'),
 ('cargo_gestion_sistema',     1000.0000, 'Cargo de gestión del sistema por factura (solo editable por el rol interno ingeniero)');
 

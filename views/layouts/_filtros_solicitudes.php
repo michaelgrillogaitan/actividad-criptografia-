@@ -62,7 +62,9 @@ $fp = $filtroPrefijo;
             <!-- Categoría -->
             <div class="col-span-2 min-w-0">
                 <label for="<?= $fp ?>Categoria" class="block text-xs text-slate-500 mb-1">Categoría</label>
-                <select id="<?= $fp ?>Categoria" name="categoria_id" class="w-full sm:w-auto sm:max-w-[16rem] truncate px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <select id="<?= $fp ?>Categoria" name="categoria_id" data-buscador
+                        data-buscador-placeholder="Buscar categoría..."
+                        class="w-full sm:w-auto sm:max-w-[16rem] truncate px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     <option value="">Todas</option>
                     <?php foreach ($categorias as $cat): ?>
                     <option value="<?= $cat['id'] ?>" <?= $filtros['categoria_id'] == $cat['id'] ? 'selected' : '' ?>>

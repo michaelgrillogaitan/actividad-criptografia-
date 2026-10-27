@@ -14,6 +14,17 @@ habbit_cerrar_sesion_con_avisos();
 
 $fm        = new FacturaModel();
 $fm->actualizarMora();
+// Pagos en línea por confirmar: si el titular ya pagó en Wompi y el pago no quedó aplicado
+// (normal en XAMPP, donde la pasarela no puede devolverle al titular ni enviar el evento),
+// al abrir Cartera se consulta cada intento abierto y se aplica: la factura pasa a pagada y
+// sale el correo de confirmación. Misma mecánica del estado de cuenta del titular y del cron.
+if (WompiService::activo()) {
+    try {
+        (new WompiService())->revisarAbiertas(null, 50);
+    } catch (\Throwable $e) {
+        error_log('[Wompi] Cartera: ' . $e->getMessage());
+    }
+}
 // El aviso de mora por correo NO se envía aquí: lo despacha cron/diario.php.
 // Enviarlo en la carga de la página dejaba al usuario esperando un lote de
 // cientos de correos ajenos, y un corte a mitad provocaba reenvíos.
@@ -48,7 +59,7 @@ $tasaInteresMora = $fm->getParametro('tasa_interes_mora');
 $topeLegal       = $fm->getParametro('tope_legal_mora');
 $diasPago        = (int)($fm->getParametro('dias_pago') ?: 30);
 $diasDescuento   = (int)$fm->getParametro('dias_descuento_puntual');
-$montoDescuento  = $fm->getParametro('descuento_puntual');
+$pctDescuento    = $fm->getParametro('descuento_puntual');
 $esIngeniero        = Auth::rolActual() === 'ingeniero';
 $cargoGestionSistema = $esIngeniero ? $fm->getParametro('cargo_gestion_sistema') : null;
 
@@ -660,11 +671,15 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                     <div>
-                        <label for="pMontoDescuento" class="block text-xs text-slate-500 mb-1">Monto a descontar ($)</label>
-                        <input id="pMontoDescuento" type="number" name="parametros[descuento_puntual]" value="<?= $montoDescuento ?>" min="0" step="0.01" required
+                        <label for="pMontoDescuento" class="block text-xs text-slate-500 mb-1">Porcentaje a descontar (%)</label>
+                        <input id="pMontoDescuento" type="number" name="parametros[descuento_puntual]" value="<?= $pctDescuento ?>" min="0" max="100" step="0.1" required
                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                     </div>
                 </div>
+                <p class="text-xs text-slate-400 mt-1">
+                    <i class="fa-solid fa-circle-info mr-1"></i>
+                    Se descontará el <strong><?= $pctDescuento ?>%</strong> del total de la factura si se paga dentro del plazo indicado.
+                </p>
             </div>
             <!-- Cuota admin -->
             <div class="pb-4 border-b border-slate-100">

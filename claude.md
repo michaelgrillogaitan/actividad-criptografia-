@@ -18,11 +18,11 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 
 | Rol | Descripción |
 |---|---|
-| **Titular** | Antes llamado "Residente". Visualiza y paga obligaciones, crea solicitudes/tickets, reserva espacios, responde encuestas, registra residentes del hogar. No ve la prioridad ni el destino de sus solicitudes. Es el único rol que puede recibir llamados de atención. |
-| **Administrador** | Control total: usuarios, pagos, noticias, encuestas, reservas, chatbot, reportes financieros. De tickets solo ve los que le llegan a él (`destino_rol='administrador'`) más los casos de Convivencia escalados o marcados como excepción. Adjunta comprobantes internos del proceso. |
+| **Titular** | Antes llamado "Residente". Visualiza y paga obligaciones, crea solicitudes/tickets, reserva espacios, responde encuestas, registra residentes del hogar. No ve la prioridad ni el destino de sus solicitudes. Puede señalar opcionalmente un «posible implicado» en sus solicitudes. Es el único rol que puede recibir llamados de atención. |
+| **Administrador** | Control total: usuarios, pagos, noticias, encuestas, reservas, chatbot, reportes financieros. De tickets solo ve los que le llegan a él (`destino_rol='administrador'`) más los casos de Convivencia escalados o marcados como excepción. Adjunta comprobantes internos del proceso y puede corregir el «posible implicado» de las solicitudes de titular que gestiona. |
 | **Contador** | Reportes financieros, exportación de datos, y gestión completa de las solicitudes que le llegan (`destino_rol='contador'`): paz y salvo, copia de factura, trámites contables, acuerdos de pago. Puede adjuntarles documentos PDF/Word **dirigidos al propietario** que la radicó. Tiene además la pestaña **Cartera y Financiero** (`administrador/facturas.php`, compartida) con todas sus funciones **menos la configuración financiera**: botón y modal se ocultan con `$puedeConfigurar = Auth::esAdmin()`, y `actualizarParametro()` / `actualizarConfigFinanciera()` siguen exigiendo `administrador` en el servidor. |
 | **Celador** | Reporta incidencias vía solicitudes/tickets, señalando opcionalmente un «posible implicado» (torre + apartamento). Verifica los códigos de confirmación de reservas en portería. **Sin acceso al módulo de Llamados de Atención** (ni emite, ni retira, ni tiene la pestaña). Ve las **Noticias** del conjunto, pero **no las encuestas**. Consulta parqueaderos, sin crear zonas ni puestos. Acceso al Chatbot IA. En su menú las solicitudes se llaman **«Nuevo Reporte»** / **«Mis Reportes»** y la verificación de reservas **«Reservas y Autorizaciones»** (solo cambian las etiquetas del sidebar; las páginas y sus títulos siguen igual). |
-| **Convivencia** | Gestiona conflictos entre residentes vía las solicitudes que le llegan (`destino_rol='convivencia'`). Puede escalar un caso al Administrador. Emite y retira llamados de atención. Adjunta comprobantes internos del proceso. Acceso al Chatbot IA. |
+| **Convivencia** | Gestiona conflictos entre residentes vía las solicitudes que le llegan (`destino_rol='convivencia'`). Puede escalar un caso al Administrador. Emite y retira llamados de atención. Adjunta comprobantes internos del proceso y puede corregir el «posible implicado» de las solicitudes de titular que gestiona. Acceso al Chatbot IA. |
 | **Ingeniero** *(oculto)* | Rol interno con todos los poderes de Administrador + control exclusivo de `cargo_gestion_sistema`. Nunca aparece en ninguna UI/dropdown/lista. Ver «Rol Interno: Ingeniero». |
 
 > El rol "residente" fue renombrado a **"titular"** en toda la codebase. Los titulares pueden registrar residentes del hogar bajo su cargo.
@@ -793,52 +793,76 @@ siempre. El problema de raíz era el `<select>` de categoría: sin `w-full` toma
 se salía del panel; en escritorio lleva `sm:max-w-[16rem]` por lo mismo. Los tres bloques son idénticos salvo el
 prefijo de los ids (`tkt` / `ctk` / `cvk`): un cambio en uno casi siempre va en los tres.
 
-### «Posible implicado» (solo el celador)
+### Filtro de categoría con búsqueda
 
-En `views/celador/crear_ticket.php` el celador puede señalar **opcionalmente** la unidad a la que apunta
-el reporte: un `<select>` de torre que filtra otro de apartamento, bajo el rótulo «Posible implicado».
-Dejarlo vacío es válido y es el valor por defecto.
+El `<select>` de categoría de los filtros de solicitudes —el compartido del staff
+(`views/layouts/_filtros_solicitudes.php`) y el de «Mis Solicitudes» del titular— lleva `data-buscador`.
+`common.js` lo convierte en un campo de texto con lista desplegable y busca sin distinguir mayúsculas ni tildes.
+El `<select>` original queda oculto pero **sigue enviando `categoria_id`** al formulario, así que sin JS el filtro
+funciona igual (mejora progresiva). Lo implementan `habbitBuscadorSelect()` y `habbitInitBuscadoresSelect()`; se
+inicializa sola en `DOMContentLoaded` para cualquier `select[data-buscador]`. El campo mide `sm:w-64` (16rem) y la
+lista se abre con todas las opciones; al elegir una se dispara `change`. Escape cierra y restaura la categoría;
+Enter elige la primera coincidencia si hay texto nuevo y, si no, envía el formulario.
+
+**También está en el formulario de crear solicitud/reporte** (`views/celador/crear_ticket.php`, el compartido por
+titular y celador; las categorías salen de `getCategorias($rol)`). Ahí el campo va a todo el ancho con el padding
+del resto del formulario: la vista le pasa `data-buscador-envoltura` y `data-buscador-input` con sus clases, que
+reemplazan el ancho y el estilo por defecto del helper. Como ese `<select>` es `required`, al iniciar el buscador
+la validación se mueve: `required` pasa al campo de texto **visible** y el select oculto lo pierde (pero NO queda
+`disabled`, sigue enviando `categoria_id`). Con el campo vacío responde la validación nativa del propio campo; si
+el usuario escribe algo pero no elige ninguna opción, el envío se cancela y la lista se reabre con sus
+coincidencias.
+
+### «Posible implicado» (celador y titular)
+
+En `views/celador/crear_ticket.php` (formulario compartido por celador y titular), cualquiera de los dos
+puede señalar **opcionalmente** la unidad a la que apunta el reporte: un `<select>` de torre que filtra
+otro de apartamento, bajo el rótulo «Posible implicado». Dejarlo vacío es válido y es el valor por defecto.
 
 - **Se guarda en `tickets.apartamento_id`**, que ya existía (FK nullable a `apartamentos`) y **no la usaba
-  nadie** — estaba en NULL en el 100% de los tickets. Por eso no hizo falta migración. Si alguna vez se
-  necesita guardar «el apartamento del que reporta», habrá que añadir otra columna: esta ya significa
-  «unidad señalada como posible implicada».
+  nadie** — estaba en NULL en el 100% de los tickets. Por eso no hizo falta migración. Hoy la llenan el
+  celador y el titular al señalar el posible implicado. Si alguna vez se necesita guardar «el apartamento
+  del que reporta», habrá que añadir otra columna: esta ya significa «unidad señalada como posible implicada».
 - El `<select>` de apartamentos se **reconstruye por JS** desde el arreglo `APARTAMENTOS`
   (`TicketModel::getApartamentosConTorre()`), no se ocultan `<option>` con CSS — mismo motivo que en
   «Llamados de Atención».
 - `TicketController::crear()` lo valida contra la BD con `TicketModel::existeApartamento()`, así que un id
-  manipulado en el POST no entra. El formulario del titular no ofrece el campo.
+  manipulado en el POST no entra. El formulario del titular también lo ofrece.
 - Los listados lo exponen como `implicado_torre` / `implicado_apto` (LEFT JOIN en `getPorDestino()` y
   `getByUsuario()`), y las vistas de solicitudes de administrador, contador y convivencia lo muestran en el
-  panel de detalle como «Posible implicado».
+  panel de detalle como «Posible implicado». La tarjeta de «Mis Solicitudes» del titular también lo muestra.
 
-#### El staff lo edita en los reportes del celador (06/10/2026)
+#### El staff lo edita en reportes del celador y en solicitudes de titular (06/10/2026)
 
 En el detalle de **todo reporte radicado por un celador**, la casilla «Posible implicado» sale siempre: con la
 unidad y el botón **«Editar»**, o con «Sin señalar» y el botón **«Agregar»** si el celador no puso ninguna. El
 botón despliega torre + apartamento y «Guardar»; la opción «Sin posible implicado» lo quita. En una solicitud
-de **titular** no hay botón (su formulario no ofrece el campo) y la casilla solo se pinta si hay unidad.
+de **titular**, la casilla solo se pinta si hay unidad y el botón **«Editar» / «Agregar»** lo ven
+**Administración y Convivencia** (el titular lo elige al radicar; el contador no lo edita).
 
 - **Quién lo cambia**: quien puede actuar sobre el caso, la misma regla de `responder()` y de adjuntar
   documentos (`puedeAdjuntarDocumento()`). El administrador en todo lo que le aparece; convivencia en sus casos
-  **mientras no los haya escalado** (después quedan como historial y lo edita el Admin); el contador en los
-  suyos. El celador no lo edita después de enviar el reporte.
+  **mientras no los haya escalado** (después quedan como historial y lo edita el Admin); el contador solo en
+  los reportes del celador. En las solicitudes del titular, únicamente Administración y Convivencia. El
+  celador no lo edita después de enviar el reporte.
 - `routes/tickets.php?action=actualizar_implicado` → `TicketController::actualizarImplicado()` →
-  `TicketModel::actualizarImplicado()`. El servidor revalida todo: que el reporte sea de un celador
-  (`getCaso()` trae `creador_rol`), el permiso y que el apartamento exista (`existeApartamento()`).
+  `TicketModel::actualizarImplicado()`. El servidor revalida todo: que el caso sea de un celador (los tres
+  roles) o de un titular (solo Administración y Convivencia), el permiso y que el apartamento exista
+  (`existeApartamento()`).
 - Cada cambio queda en `logs_auditoria` como `editar_implicado_ticket`, con `datos_json` =
   `{antes, despues}` (`null` = sin implicado). Un envío que no cambia nada no se registra.
 - La vista: `solHtmlImplicado()`, `solAlternarImplicado()` y `solFiltrarAptosImplicado()` de `solicitudes.js`.
   Las opciones salen de **`APTOS_FILTRO`**, el arreglo que las tres vistas ya embebían para el filtro de
   unidad (las torres se derivan de él); `habbit_sol_datos()` agrega `implicado_id` para dejar elegida la
-  unidad actual. Cada vista le pasa su `PUEDE_ADJUNTAR` a `solHtmlSolicitante(t, …)`.
-- Al guardar, el administrador vuelve a la pestaña **Celadores** (`?rol_creador=celador`), no a la de
-  Residentes, que es la que abre por defecto.
+  unidad actual. Cada vista le pasa su `PUEDE_ADJUNTAR` a `solHtmlSolicitante(t, …)` y declara su rol en
+  `SOLICITUDES.rol`, que `solHtmlImplicado()` usa para decidir si muestra el botón en solicitudes de titular.
+- Al guardar, el administrador vuelve a la pestaña del creador: **Celadores** (`?rol_creador=celador`) o
+  **Residentes** (`?rol_creador=titular`).
 - **También sale en el listado**: en la columna «Residente / Apto» (`_fila_solicitud_inicio.php`), bajo el
-  nombre del celador, va la unidad señalada («Torre 1 · Apto 504») con el ícono ámbar de la casa y
-  `title="Posible implicado"`. Sin implicado no se pinta la línea. No confundirla con la unidad de quien
-  radica, que es la línea sin ícono de las solicitudes de titular. El filtro por torre y apartamento
-  **encuentra por cualquiera de las dos** (ver «Filtro por torre y apartamento»).
+  nombre de quien radicó (y de su unidad, si es titular), va la unidad señalada («Torre 1 · Apto 504») con el
+  ícono ámbar de la casa y `title="Posible implicado"`. Sin implicado no se pinta la línea. No confundirla con
+  la unidad de quien radica, que es la línea sin ícono. El filtro por torre y apartamento **encuentra por
+  cualquiera de las dos** (ver «Filtro por torre y apartamento»).
 
 ---
 

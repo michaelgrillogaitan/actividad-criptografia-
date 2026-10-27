@@ -49,9 +49,11 @@ $pageTitle = 'Mis Solicitudes – Habbit';
                 <?php endforeach; ?>
             </select>
         </div>
-        <div>
+        <div class="w-full sm:w-auto">
             <label for="titCategoria" class="block text-xs font-medium text-slate-500 mb-1">Categoría</label>
-            <select id="titCategoria" name="categoria_id" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            <select id="titCategoria" name="categoria_id" data-buscador
+                    data-buscador-placeholder="Buscar categoría..."
+                    class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <option value="">Todas</option>
                 <?php foreach ($categorias as $cat): ?>
                 <option value="<?= $cat['id'] ?>" <?= $filtros['categoria_id'] == $cat['id'] ? 'selected' : '' ?>>
@@ -97,6 +99,12 @@ $pageTitle = 'Mis Solicitudes – Habbit';
                 <p class="font-semibold text-dark"><?= htmlspecialchars($t['titulo']) ?></p>
                 <p class="text-slate-400 text-xs mt-0.5"><?= htmlspecialchars($t['categoria']) ?></p>
                 <p class="text-slate-500 text-sm mt-2 line-clamp-2"><?= htmlspecialchars($t['descripcion']) ?></p>
+                <?php if (!empty($t['implicado_apto'])): ?>
+                <p class="text-xs text-slate-500 mt-1.5">
+                    <i class="fa-solid fa-house-circle-exclamation text-amber-400 mr-1"></i>
+                    Posible implicado: <?= htmlspecialchars(trim(($t['implicado_torre'] ?? '') . ' · Apto ' . $t['implicado_apto'])) ?>
+                </p>
+                <?php endif; ?>
             </div>
 
             <!-- Evidencia -->

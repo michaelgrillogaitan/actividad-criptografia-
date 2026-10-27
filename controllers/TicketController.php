@@ -42,9 +42,9 @@ class TicketController {
                 'destino_rol'            => $categoria['destino_rol'],
                 'visible_admin_exencion' => (int) $categoria['exencion_admin'],
                 'evidencia_url'          => $evidenciaUrl,
-                // «Posible implicado»: apartamento señalado en el reporte. Opcional, y hoy
-                // solo lo ofrece el formulario del celador. Se valida contra la BD para que
-                // un id manipulado en el POST no entre.
+                // «Posible implicado»: apartamento señalado en el reporte. Opcional, y lo
+                // ofrecen los formularios del celador y del titular. Se valida contra la BD
+                // para que un id manipulado en el POST no entre.
                 'apartamento_id'         => $apartamentoImplicado,
             ];
 
@@ -197,13 +197,14 @@ class TicketController {
     }
 
     /**
-     * Quién puede ADJUNTAR: misma regla que responder() — quien gestiona el caso,
-     * más el admin sobre los casos graves de Convivencia que ve por excepción.
+     * Quién puede ADJUNTAR/eliminar documentos y cambiar el implicado: **solo quien
+     * gestiona el caso** (el mismo criterio de puedeGestionar()). El admin ve en
+     * solo lectura lo de Convivencia en curso y las exenciones de Contaduría: ahí
+     * no toca nada hasta que Convivencia reenvíe el caso (escalado_admin = 1).
      */
     private function puedeAdjuntarDocumento(array $ticket, string $rol): bool {
         if (!in_array($rol, ['administrador', 'convivencia', 'contador'], true)) return false;
-        return $this->puedeGestionar($ticket, $rol)
-            || ($rol === 'administrador' && (int) $ticket['visible_admin_exencion'] === 1);
+        return $this->puedeGestionar($ticket, $rol);
     }
 
     // El rol interno ingeniero opera como administrador en todo el módulo de tickets
@@ -227,7 +228,11 @@ class TicketController {
 
         $ticketId = (int) filter_input(INPUT_POST, 'ticket_id', FILTER_SANITIZE_NUMBER_INT);
         $estado   = filter_input(INPUT_POST, 'estado', FILTER_SANITIZE_SPECIAL_CHARS);
-        $rol      = $_SESSION['usuario_rol'];
+        // El rol interno «ingeniero» opera como administrador en todo el módulo: si la
+        // sesión es de ingeniero, con el rol crudo puedeGestionar() no lo reconocía y
+        // rechazaba el cambio de estado («No tienes permiso…») aunque la vista se lo
+        // permitiera. Todos los gates de staff van con rolStaff().
+        $rol      = $this->rolStaff();
 
         $ticket = $this->tickets->getConPropietario($ticketId);
 
@@ -329,12 +334,13 @@ class TicketController {
     }
 
     /**
-     * «Posible implicado» de un reporte del CELADOR: el staff lo corrige, lo pone si el
-     * celador no señaló ninguno, o lo quita (apartamento_id vacío).
+     * «Posible implicado»: el staff lo corrige, lo pone si no lo señalaron o lo quita
+     * (apartamento_id vacío).
      *
-     * Solo aplica a solicitudes radicadas por un celador (el formulario del titular no
-     * ofrece el campo), y lo cambia quien puede actuar sobre el caso: la misma regla de
-     * responder() y de adjuntar documentos. Convivencia lo pierde al escalar el caso.
+     * En los reportes del celador lo cambia cualquiera de los tres roles que gestionan
+     * casos; en las solicitudes del titular, solo Administración y Convivencia. Siempre
+     * con la misma regla de responder() y de adjuntar documentos. Convivencia lo pierde
+     * al escalar el caso.
      */
     public function actualizarImplicado(): void {
         Auth::requerir(['administrador', 'convivencia', 'contador']);
@@ -346,13 +352,24 @@ class TicketController {
         $aptoPost = (int) filter_input(INPUT_POST, 'apartamento_id', FILTER_SANITIZE_NUMBER_INT);
         $nuevo    = $aptoPost > 0 ? $aptoPost : null;
 
-        // Los reportes del celador viven en la pestaña «Celadores» del administrador
-        $destino = $this->destinoStaff($rol) . ($rol === 'administrador' ? '?rol_creador=celador' : '');
+        $caso       = $ticketId ? $this->tickets->getCaso($ticketId) : false;
+        $actual     = ($caso && !empty($caso['apartamento_id'])) ? (int) $caso['apartamento_id'] : null;
+        $creadorRol = $caso['creador_rol'] ?? '';
 
-        $caso   = $ticketId ? $this->tickets->getCaso($ticketId) : false;
-        $actual = ($caso && !empty($caso['apartamento_id'])) ? (int) $caso['apartamento_id'] : null;
+        // Los reportes del celador viven en la pestaña «Celadores» del administrador; las
+        // solicitudes del titular, en la pestaña por defecto («Residentes»).
+        $destino = $this->destinoStaff($rol);
+        if ($rol === 'administrador') {
+            $destino .= '?rol_creador=' . ($creadorRol === 'celador' ? 'celador' : 'titular');
+        }
 
-        if (!$caso || ($caso['creador_rol'] ?? '') !== 'celador' || !$this->puedeAdjuntarDocumento($caso, $rol)) {
+        // El celador y el titular pueden señalar el implicado al radicar. El staff lo puede
+        // corregir: en los reportes del celador, los tres roles que gestionan casos; en las
+        // solicitudes del titular, solo Administración y Convivencia.
+        $puedeRol = $creadorRol === 'celador'
+                 || ($creadorRol === 'titular' && in_array($rol, ['administrador', 'convivencia'], true));
+
+        if (!$caso || !$puedeRol || !$this->puedeAdjuntarDocumento($caso, $rol)) {
             $_SESSION['error'] = 'No puedes cambiar el posible implicado de esta solicitud.';
         } elseif ($nuevo === $actual) {
             $_SESSION['success'] = 'El posible implicado no cambió.';
@@ -400,7 +417,9 @@ class TicketController {
         $medidas   = array_values(array_intersect(array_map('strval', $recibidas), $validas));
 
         $ticket = $this->tickets->getConPropietario($ticketId);
-        if (!$ticket || !$this->puedeVerDocumentos($ticket, $this->rolStaff())) {
+        // Solo quien gestiona el caso marca medidas. El admin ve en solo lectura lo que
+        // está en ruedo de Convivencia (o exenciiones de Contaduría): ahí no puede tocar nada.
+        if (!$ticket || !$this->puedeGestionar($ticket, $this->rolStaff())) {
             $_SESSION['error'] = 'No tienes permiso para modificar las medidas de esta solicitud.';
         } else {
             $this->tickets->guardarMedidas($ticketId, $medidas, $_SESSION['usuario_id']);
@@ -433,9 +452,11 @@ class TicketController {
 
         $ticket = $this->tickets->getConPropietario($ticketId);
 
-        // Mismo criterio con el que la solicitud le aparece en su listado: si no la
-        // ve, tampoco puede anotarla. Es el gate que ya usan los documentos de proceso.
-        if (!$ticket || !$this->puedeVerDocumentos($ticket, $rol)) {
+        // Escribir una nota ya es modificar el caso: solo quien lo gestiona (el mismo
+        // criterio de puedeGestionar()). Si el admin lo tiene abierto como «solo
+        // lectura» (solicitud de Convivencia en curso o exención de Contaduría), no
+        // puede anotarlo. VER las notas sigue regido por puedeVerDocumentos().
+        if (!$ticket || !$this->puedeGestionar($ticket, $rol)) {
             $_SESSION['error'] = 'No tienes permiso para anotar esta solicitud.';
         } elseif ($nota === '') {
             $_SESSION['error'] = 'La nota interna no puede estar vacía.';
@@ -456,6 +477,10 @@ class TicketController {
         $ticketId   = (int) filter_input(INPUT_POST, 'ticket_id',  FILTER_SANITIZE_NUMBER_INT);
         $comentario = trim(filter_input(INPUT_POST, 'comentario',  FILTER_SANITIZE_SPECIAL_CHARS) ?? '');
         $rol        = $_SESSION['usuario_rol'];
+        // El ingeniero pasa por la puerta de administrador (Auth::requerir), pero en la
+        // validación de la solicitud debe ser tratado como administrador; con el rol
+        // crudo se saltaba / fallaba el gate del staff.
+        $rolStaff   = $this->rolStaff();
 
         if (in_array($rol, ['titular', 'celador'], true)
             && !$this->tickets->perteneceAUsuario($ticketId, $_SESSION['usuario_id'])) {
@@ -466,10 +491,11 @@ class TicketController {
             exit;
         }
 
-        if (in_array($rol, ['administrador', 'contador', 'convivencia'], true)) {
+        if (in_array($rolStaff, ['administrador', 'contador', 'convivencia'], true)) {
             $ticket = $this->tickets->getConPropietario($ticketId);
-            $esExencionSoloLectura = $rol === 'administrador' && $ticket && (int) $ticket['visible_admin_exencion'] === 1;
-            if (!$ticket || (!$this->puedeGestionar($ticket, $rol) && !$esExencionSoloLectura)) {
+            // Solo quien gestiona el caso responde: el admin responde sus solicitudes y
+            // las reenviadas por Convivencia; lo demás lo ve solo en lectura.
+            if (!$ticket || !$this->puedeGestionar($ticket, $rolStaff)) {
                 $_SESSION['error'] = 'No tienes permiso para responder esta solicitud.';
                 $destinoSinPermiso = match ($rol) {
                     'convivencia' => BASE_URL . 'views/convivencia/tickets.php',

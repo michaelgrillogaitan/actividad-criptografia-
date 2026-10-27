@@ -191,7 +191,7 @@ habbit_migracion('v3', function (PDO $__pdo): void {
 
     $__pdo->exec("INSERT IGNORE INTO parametros (clave, valor, descripcion) VALUES
         ('dias_descuento_puntual', 0, 'Días desde la generación de la factura en que aplica el descuento por pago puntual (0 = desactivado)'),
-        ('descuento_puntual',      0, 'Monto fijo a descontar de la factura si el pago se realiza dentro del plazo puntual')");
+        ('descuento_puntual',      0, 'Porcentaje del total a descontar de la factura si el pago se realiza dentro del plazo puntual (0-100)')");
 });
 
 habbit_migracion('v4', function (PDO $__pdo): void {

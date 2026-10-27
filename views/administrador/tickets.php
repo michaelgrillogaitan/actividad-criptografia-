@@ -142,13 +142,16 @@ $pageTitle = 'Solicitudes – Habbit';
                                 $estadoInfo  = habbit_catalogo_estados_ticket()[$estadoMostrado] ?? ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'label' => ucfirst($estadoMostrado)];
                                 $estadoBadge = $estadoInfo['bg'] . ' ' . $estadoInfo['text'];
                                 $estadoLabel = $estadoInfo['label'];
-                                $soloLectura = $t['destino_rol'] === 'convivencia'
-                                    && !empty($t['visible_admin_exencion'])
-                                    && empty($t['escalado_admin']);
+                                // «Gestionable» = el admin puede modificar el caso: el que va
+                                // directo a administración o el que Convivencia reenvió.
+                                // Lo demás (Convivencia en curso, exenciones de Contaduría)
+                                // solo se ve: el detalle queda en lectura.
+                                $gestionable = $t['destino_rol'] === 'administrador' || !empty($t['escalado_admin']);
+                                $soloLectura = !$gestionable;
                                 $asignadoA = match(true) {
                                     !empty($t['escalado_admin'])        => 'Escalado desde Convivencia',
                                     $t['destino_rol'] === 'convivencia' => 'Convivencia (solo lectura)',
-                                    $t['destino_rol'] === 'contador'    => 'Contaduría',
+                                    $t['destino_rol'] === 'contador'    => 'Contaduría (solo lectura)',
                                     default => ($t['asignado_nombre'] ?? '') ?: 'Administración',
                                 };
                                 $comsTicket = $comentariosMap[$t['id']] ?? [];
@@ -156,13 +159,15 @@ $pageTitle = 'Solicitudes – Habbit';
                                 // las notas internas se muestran aparte y nunca salen del staff.
                                 $coms  = habbit_sol_comentarios($comsTicket, 0);
                                 $notas = habbit_sol_comentarios($comsTicket, 1);
-                                // Comprobantes del proceso: el admin ve y gestiona los de todas sus solicitudes
-                                $docs = habbit_sol_documentos($documentosMap[$t['id']] ?? [], fn($d) => true);
+                                // Comprobantes del proceso: el admin los gestiona solo en
+                                // las solicitudes que administra; el resto es solo lectura.
+                                $docs = habbit_sol_documentos($documentosMap[$t['id']] ?? [], fn($d) => $gestionable);
                                 $td = habbit_sol_datos($t) + [
                                     // Ciclo propio del Admin en casos escalados (NULL si no lo es).
                                     'estadoAdmin' => $t['estado_admin'] ?? null,
                                     'escalado'    => (int) ($t['escalado_admin'] ?? 0),
                                     'asignado'    => $asignadoA,
+                                    'gestionable' => $gestionable,
                                     'soloLectura' => $soloLectura,
                                     'destinoRol'  => $t['destino_rol'],
                                     'comentarios' => $coms,
@@ -270,7 +275,7 @@ const BASE_URL  = '<?= addslashes(BASE_URL) ?>';
 const CSRF_NAME = '_csrf';
 const CSRF      = '<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>';
 // Lo que cambia de esta vista para el código compartido de assets/js/solicitudes.js
-const SOLICITUDES = { prefijo: 'tkt', csvArchivo: 'solicitudes.csv', csvAsignado: true, paramsMes: <?= json_encode(['rol_creador' => $tabActual]) ?> };
+const SOLICITUDES = { prefijo: 'tkt', rol: 'administrador', csvArchivo: 'solicitudes.csv', csvAsignado: true, paramsMes: <?= json_encode(['rol_creador' => $tabActual]) ?> };
 
 function abrirDetalle(t, rowEl) {
     if (activeRow) activeRow.classList.remove('selected');
@@ -296,9 +301,11 @@ function abrirDetalle(t, rowEl) {
         .map(e => `<option value="${e}" ${estadoActual===e?'selected':''}>${ESTADOS_ADMIN[e]}</option>`)
         .join('');
 
-
-
-    const PUEDE_ADJUNTAR = true;
+    // «Gestionable» = el admin puede actuar: solicitudes destinadas a administración y
+    // las reenviadas desde Convivencia. Las demás (Convivencia en curso, exenciones de
+    // Contaduría) quedan en solo lectura: se ven los detalles y nada más.
+    const GESTIONABLE = !!t.gestionable;
+    const PUEDE_ADJUNTAR = GESTIONABLE;
     // ── Comprobantes del proceso (solo Administración y Convivencia los ven) ──
     const docsHtml = solHtmlDocumentos(t, PUEDE_ADJUNTAR, {
         titulo:    'Documentos del proceso',
@@ -331,6 +338,7 @@ function abrirDetalle(t, rowEl) {
                 Solo las ven Administración y Convivencia. No se le avisa a quien radicó la solicitud.
             </p>
             ${notasLista}
+            ${GESTIONABLE ? `
             <form method="POST" action="${BASE_URL}routes/tickets.php" class="mt-2">
                 <input type="hidden" name="action"    value="comentario_interno">
                 <input type="hidden" name="ticket_id" value="${t.id}">
@@ -341,11 +349,24 @@ function abrirDetalle(t, rowEl) {
                         class="mt-1.5 w-full py-2 rounded-xl bg-slate-700 hover:bg-dark text-white text-xs font-semibold transition">
                     <i class="fa-solid fa-user-lock mr-1"></i> Guardar nota interna
                 </button>
-            </form>
+            </form>` : `
+            <p class="text-[10px] text-slate-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-eye text-[9px]"></i>
+                Solo lectura: puedes consultar las notas del caso, no agregarlas.
+            </p>`}
         </div>`;
 
     // ── Medidas aplicadas: checklist exclusivo del Administrador.
     // Se envía la lista completa de lo marcado; lo que no viaje queda desmarcado.
+    // En solo lectura la lista se muestra igual, pero sin poder modificarla.
+    const medidasChecks = Object.keys(MEDIDAS).map(k => `
+                    <label class="flex items-start gap-2 px-3 py-2 rounded-xl border border-slate-200 ${GESTIONABLE ? 'cursor-pointer hover:bg-slate-50 transition' : 'bg-slate-50 opacity-70'}">
+                        <input type="checkbox" name="medidas[]" value="${k}"
+                               ${t.medidas.includes(k) ? 'checked' : ''}
+                               ${GESTIONABLE ? '' : 'disabled'}
+                               class="mt-0.5 accent-primary">
+                        <span class="text-xs text-slate-700 leading-snug">${MEDIDAS[k]}</span>
+                    </label>`).join('');
     const medidasHtml = `
         <div class="border-t border-slate-100 pt-4">
             <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
@@ -353,26 +374,20 @@ function abrirDetalle(t, rowEl) {
             </p>
             <p class="text-[10px] text-slate-400 mb-2 flex items-center gap-1.5">
                 <i class="fa-solid fa-gavel text-[9px]"></i>
-                Marca las que se hayan tomado sobre esta solicitud.
+                ${GESTIONABLE ? 'Marca las que se hayan tomado sobre esta solicitud.' : 'Solo lectura: las medidas las registra quien gestiona el caso.'}
             </p>
+            ${GESTIONABLE ? `
             <form method="POST" action="${BASE_URL}routes/tickets.php">
                 <input type="hidden" name="action"    value="actualizar_medidas">
                 <input type="hidden" name="ticket_id" value="${t.id}">
                 <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
-                <div class="space-y-1.5">
-                    ${Object.keys(MEDIDAS).map(k => `
-                    <label class="flex items-start gap-2 px-3 py-2 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
-                        <input type="checkbox" name="medidas[]" value="${k}"
-                               ${t.medidas.includes(k) ? 'checked' : ''}
-                               class="mt-0.5 accent-primary">
-                        <span class="text-xs text-slate-700 leading-snug">${MEDIDAS[k]}</span>
-                    </label>`).join('')}
-                </div>
+                <div class="space-y-1.5">${medidasChecks}</div>
                 <button type="submit"
                         class="mt-2 w-full py-2 rounded-xl bg-primary hover:bg-blue-500 text-white text-xs font-semibold transition">
                     <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar medidas
                 </button>
-            </form>
+            </form>` : `
+            <div class="space-y-1.5">${medidasChecks}</div>`}
         </div>`;
 
     const esPermisoVeh = !!t.permisoVeh;
@@ -453,6 +468,7 @@ function abrirDetalle(t, rowEl) {
         <!-- Respuesta -->
         <div>
             <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Respuesta al residente</p>
+            ${GESTIONABLE ? `
             <form method="POST" action="${BASE_URL}routes/tickets.php">
                 <input type="hidden" name="action"    value="responder">
                 <input type="hidden" name="ticket_id" value="${t.id}">
@@ -464,13 +480,13 @@ function abrirDetalle(t, rowEl) {
                         class="w-full mt-2 flex items-center justify-center gap-2 bg-primary hover:bg-blue-500 text-white py-2.5 rounded-xl text-sm font-semibold transition shadow-sm shadow-primary/20">
                     <i class="fa-solid fa-paper-plane text-xs"></i> Responder
                 </button>
-            </form>
-
-            ${esPermisoVeh ? '' : (t.soloLectura ? `
+            </form>` : `
             <p class="mt-2 flex items-center gap-2 text-xs text-slate-400 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">
                 <i class="fa-solid fa-eye text-xs"></i>
-                Caso de Convivencia — solo puedes leer y comentar. El estado lo gestiona Convivencia.
-            </p>` : `
+                La respuesta la escribe ${t.destinoRol === 'contador' ? 'Contaduría' : 'Convivencia'} mientras gestiona el caso.
+            </p>`}
+
+            ${esPermisoVeh ? '' : (GESTIONABLE ? `
             <!-- Cambiar estado -->
             <form method="POST" action="${BASE_URL}routes/tickets.php" class="flex gap-1.5 mt-2">
                 <input type="hidden" name="action"    value="actualizar_estado">
@@ -489,6 +505,11 @@ function abrirDetalle(t, rowEl) {
                 Estado actual: <span class="font-semibold text-slate-500">${ESTADOS_CATALOGO[estadoActual] ?? estadoActual}</span>
                 ${esEscalado ? ` · Convivencia lo dejó en <span class="font-semibold text-slate-500">${ESTADOS_CATALOGO[t.estado] ?? t.estado}</span>` : ''}
                 ${t.archivada ? ' · la solicitud está archivada' : ''}
+            </p>` : `
+            <p class="mt-2 flex items-center gap-2 text-xs text-slate-400 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2.5">
+                <i class="fa-solid fa-eye text-xs"></i>
+                Solo lectura: esta solicitud la está gestionando ${t.destinoRol === 'contador' ? 'Contaduría' : 'Convivencia'}.
+                Podrás actuar sobre ella cuando te la reenvíen (${t.destinoRol === 'contador' ? 'Contaduría' : 'Convivencia'} · Reenviar a administración).
             </p>`)}
         </div>
 
