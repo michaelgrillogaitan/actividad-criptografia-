@@ -69,6 +69,17 @@ class TicketModel extends BaseModel {
         )->fetchColumn();
     }
 
+    // Categoría de la solicitud de ingreso de trasteo, que se resuelve con
+    // Autorizar / No autorizar y un código que valida el celador en portería.
+    public function getIdCategoriaTrasteo(): int
+    {
+        return (int) $this->query(
+            "SELECT id FROM categorias_ticket
+             WHERE nombre = 'Solicitud ingreso de trasteo' AND rol = 'titular'
+             ORDER BY id ASC LIMIT 1"
+        )->fetchColumn();
+    }
+
     public function getCategoriaPorId(int $id): array|false {
         return $this->query(
             "SELECT * FROM categorias_ticket WHERE id = ? AND activo = 1",

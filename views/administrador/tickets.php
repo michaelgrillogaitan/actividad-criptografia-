@@ -42,6 +42,10 @@ $medidasMap      = $tm->getMedidasPorTickets(array_column($tickets, 'id'));
 require_once __DIR__ . '/../../models/PermisoVehiculoModel.php';
 $permisoVehModel = new PermisoVehiculoModel();
 $catPermisoVeh   = $tm->getIdCategoriaPermisoVehiculo();
+// Las solicitudes de ingreso de trasteo solo se resuelven con Autorizar / No autorizar.
+require_once __DIR__ . '/../../models/TrasteoModel.php';
+$trasteoModel = new TrasteoModel();
+$catTrasteo   = $tm->getIdCategoriaTrasteo();
 
 $csrfToken = Auth::generarCsrf();
 
@@ -176,6 +180,11 @@ $pageTitle = 'Solicitudes – Habbit';
                                     // Datos del permiso de vehículo, solo si la solicitud es de ese tipo.
                                     'permisoVeh'  => ((int) $t['categoria_id'] === (int) $catPermisoVeh)
                                                    ? ($permisoVehModel->getPorTicket((int) $t['id']) ?: ['estado' => 'pendiente'])
+                                                   : null,
+                                    // Datos de la autorización de trasteo, solo si la solicitud es de ese tipo.
+                                    'trasteo'     => ((int) $t['categoria_id'] === (int) $catTrasteo)
+                                                   ? ($trasteoModel->getPorTicket((int) $t['id'])
+                                                       ?: ['estado' => habbit_estado_ticket_es_final($t['estado']) ? 'sin_registro' : 'pendiente'])
                                                    : null,
                                     'documentos'  => $docs,
                                     'archivada'   => !empty($t['status_archivado']),
@@ -446,25 +455,94 @@ function abrirDetalle(t, rowEl) {
             </form>
         </div>`);
 
-    const histItems = solHtmlHistorial(t);
+    const esTrasteo = !!t.trasteo;
+    // ── Ingreso de trasteo: solo Autorizar / No autorizar. Al autorizar se emite
+    // el código que el titular presenta en portería; al no autorizar, el motivo
+    // es obligatorio y le llega al titular.
+    const trasteoHtml = !t.trasteo ? '' : (() => {
+        const tr = t.trasteo;
 
-    const panel = solAbrirVentanaDetalle();
-    if (!panel) return;
-    panel.innerHTML = `
-    ${solHtmlCabeceraDetalle(t)}
+        if (tr.estado === 'aprobado') {
+            const usado = Number(tr.usado) === 1;
+            return `
+            <div class="border-t border-slate-100 pt-4">
+                <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                    Autorización de ingreso de trasteo
+                </p>
+                <div class="rounded-xl px-3 py-2 bg-emerald-50 border border-emerald-200">
+                    <p class="text-xs font-semibold text-emerald-800">Trasteo autorizado</p>
+                    <p class="text-[11px] text-slate-600 mt-1">
+                        Código de portería:
+                        <span class="font-mono font-bold tracking-widest text-dark">${tr.codigo ?? ''}</span>
+                    </p>
+                    <p class="text-[11px] ${usado ? 'text-slate-500' : 'text-emerald-700'} mt-0.5">
+                        ${usado ? 'Utilizado en portería el ' + solFmtFecha(tr.verificado_en) : 'Pendiente de presentar en portería.'}
+                    </p>
+                    ${tr.respuesta ? `<p class="text-xs text-slate-600 mt-1 whitespace-pre-line">${tr.respuesta}</p>` : ''}
+                </div>
+            </div>`;
+        }
 
-    <div class="p-5 space-y-5">
-        ${solHtmlAsunto(t)}
+        if (tr.estado === 'denegado') {
+            return `
+            <div class="border-t border-slate-100 pt-4">
+                <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                    Autorización de ingreso de trasteo
+                </p>
+                <div class="rounded-xl px-3 py-2 bg-red-50 border border-red-200">
+                    <p class="text-xs font-semibold text-red-800">Trasteo no autorizado</p>
+                    ${tr.respuesta ? `<p class="text-xs text-slate-600 mt-1 whitespace-pre-line">${tr.respuesta}</p>` : ''}
+                </div>
+            </div>`;
+        }
 
-        ${solHtmlSolicitante(t, PUEDE_ADJUNTAR)}
+        if (tr.estado === 'sin_registro') {
+            return `
+            <div class="border-t border-slate-100 pt-4">
+                <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                    Autorización de ingreso de trasteo
+                </p>
+                <p class="text-xs text-slate-400 italic">
+                    Esta solicitud se cerró antes de registrar una autorización de trasteo.
+                </p>
+            </div>`;
+        }
 
-        ${solHtmlMensaje(t, 'Mensaje del residente')}
+        return `
+        <div class="border-t border-slate-100 pt-4">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                Autorización de ingreso de trasteo
+            </p>
+            <p class="text-[11px] text-slate-400 mb-2">
+                Autoriza o niega el ingreso. Si no autorizas, debes explicar el motivo:
+                el titular recibirá esa respuesta.
+            </p>
+            <form method="POST" action="${BASE_URL}routes/trasteos.php">
+                <input type="hidden" name="action"    value="resolver">
+                <input type="hidden" name="ticket_id" value="${t.id}">
+                <input type="hidden" name="${CSRF_NAME}" value="${CSRF}">
+                <textarea name="respuesta" rows="3" aria-label="Motivo o nota para el titular"
+                          placeholder="Motivo si no autorizas (obligatorio) o nota para el titular…"
+                          class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40"></textarea>
+                <div class="flex gap-2 mt-2">
+                    <button type="submit" name="decision" value="autorizar"
+                            onclick="return confirm('¿Autorizar el ingreso del trasteo? Se generará un código para el titular.')"
+                            class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition">
+                        <i class="fa-solid fa-check mr-1"></i> Autorizar
+                    </button>
+                    <button type="submit" name="decision" value="denegar"
+                            onclick="return solTrasteoDenegar(this.form)"
+                            class="flex-1 py-2 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition">
+                        <i class="fa-solid fa-xmark mr-1"></i> No autorizar
+                    </button>
+                </div>
+            </form>
+        </div>`;
+    })();
 
-        ${permisoVehHtml}
-        ${esPermisoVeh ? '' : docsHtml}
-        ${esPermisoVeh ? '' : notasHtml}
-        ${esPermisoVeh ? '' : medidasHtml}
-
+    // La respuesta genérica y el ciclo de estados no aplican al trasteo: esa
+    // solicitud solo se resuelve con Autorizar / No autorizar.
+    const respuestaHtml = esTrasteo ? '' : `
         <!-- Respuesta -->
         <div>
             <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Respuesta al residente</p>
@@ -511,7 +589,29 @@ function abrirDetalle(t, rowEl) {
                 Solo lectura: esta solicitud la está gestionando ${t.destinoRol === 'contador' ? 'Contaduría' : 'Convivencia'}.
                 Podrás actuar sobre ella cuando te la reenvíen (${t.destinoRol === 'contador' ? 'Contaduría' : 'Convivencia'} · Reenviar a administración).
             </p>`)}
-        </div>
+        </div>`;
+
+    const histItems = solHtmlHistorial(t);
+
+    const panel = solAbrirVentanaDetalle();
+    if (!panel) return;
+    panel.innerHTML = `
+    ${solHtmlCabeceraDetalle(t)}
+
+    <div class="p-5 space-y-5">
+        ${solHtmlAsunto(t)}
+
+        ${solHtmlSolicitante(t, PUEDE_ADJUNTAR && !esTrasteo)}
+
+        ${solHtmlMensaje(t, 'Mensaje del residente')}
+
+        ${trasteoHtml}
+        ${permisoVehHtml}
+        ${(esPermisoVeh || esTrasteo) ? '' : docsHtml}
+        ${(esPermisoVeh || esTrasteo) ? '' : notasHtml}
+        ${(esPermisoVeh || esTrasteo) ? '' : medidasHtml}
+
+        ${respuestaHtml}
 
         <!-- Historial -->
         <div class="border-t border-slate-100 pt-4">
@@ -521,6 +621,17 @@ function abrirDetalle(t, rowEl) {
 
         ${solHtmlDescargarCaso(t)}
     </div>`;
+}
+
+// No autorizar un trasteo exige explicar el motivo: sin él no se envía el formulario.
+function solTrasteoDenegar(form) {
+    const txt = form.querySelector('textarea[name="respuesta"]');
+    if (!txt || !txt.value.trim()) {
+        alert('Para no autorizar el trasteo debes explicar el motivo.');
+        if (txt) txt.focus();
+        return false;
+    }
+    return confirm('¿No autorizar el ingreso del trasteo? El motivo se le enviará al titular.');
 }
 
 // ── Init ───────────────────────────────────────────────────────

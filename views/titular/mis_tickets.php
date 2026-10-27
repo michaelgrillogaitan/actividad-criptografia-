@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/TicketModel.php';
+require_once __DIR__ . '/../../models/TrasteoModel.php';
 
 Auth::requerir('titular');
 
@@ -19,6 +20,8 @@ $ticketIds   = array_column($tickets, 'id');
 $comentarios = $tm->getComentariosPorTickets($ticketIds);
 // Solo los documentos que el Contador dirigió al propietario
 $documentos  = $tm->getDocumentosPorTickets($ticketIds, true);
+// Autorizaciones de trasteo con su código de portería, si hay alguna.
+$trasteos    = (new TrasteoModel())->getPorTickets($ticketIds);
 $pageTitle = 'Mis Solicitudes – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
@@ -113,6 +116,50 @@ $pageTitle = 'Mis Solicitudes – Habbit';
                class="flex items-center gap-2 text-primary text-xs hover:underline">
                 <i class="fa-solid fa-paperclip"></i> Ver evidencia adjunta
             </a>
+            <?php endif; ?>
+
+            <!-- Autorización de ingreso de trasteo -->
+            <?php $trasteo = $trasteos[(int) $t['id']] ?? null; ?>
+            <?php if ($trasteo): ?>
+            <?php if ($trasteo['estado'] === 'aprobado'): ?>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <p class="text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-check"></i> Ingreso de trasteo autorizado
+                </p>
+                <p class="text-[11px] text-slate-500 mt-1">Presenta este código en portería:</p>
+                <p class="font-mono text-2xl font-black tracking-widest text-emerald-700 mt-0.5">
+                    <?= htmlspecialchars($trasteo['codigo']) ?>
+                </p>
+                <p class="text-[11px] <?= !empty($trasteo['usado']) ? 'text-slate-500' : 'text-emerald-700' ?> mt-1">
+                    <?php if (!empty($trasteo['usado'])): ?>
+                    Ya fue utilizado en portería el <?= date('d/m/Y H:i', strtotime($trasteo['verificado_en'])) ?>.
+                    <?php else: ?>
+                    Válido para un solo ingreso.
+                    <?php endif; ?>
+                </p>
+                <?php if (!empty($trasteo['respuesta'])): ?>
+                <p class="text-xs text-slate-600 mt-1.5 whitespace-pre-line"><?= nl2br(htmlspecialchars($trasteo['respuesta'])) ?></p>
+                <?php endif; ?>
+            </div>
+            <?php elseif ($trasteo['estado'] === 'denegado'): ?>
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                <p class="text-xs font-semibold text-red-800 flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-xmark"></i> Solicitud de trasteo denegada
+                </p>
+                <?php if (!empty($trasteo['respuesta'])): ?>
+                <p class="text-xs text-slate-600 mt-1 whitespace-pre-line"><?= nl2br(htmlspecialchars($trasteo['respuesta'])) ?></p>
+                <?php endif; ?>
+            </div>
+            <?php else: ?>
+            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                <p class="text-xs font-semibold text-amber-800 flex items-center gap-1.5">
+                    <i class="fa-solid fa-clock"></i> Solicitud de trasteo en revisión
+                </p>
+                <p class="text-[11px] text-slate-500 mt-1">
+                    La administración revisará tu solicitud y te enviará aquí el código de portería.
+                </p>
+            </div>
+            <?php endif; ?>
             <?php endif; ?>
 
             <!-- Footer -->

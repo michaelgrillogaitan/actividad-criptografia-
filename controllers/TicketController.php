@@ -49,6 +49,14 @@ class TicketController {
             ];
 
             $ticketId = $this->tickets->crear($data);
+
+            // Las solicitudes de ingreso de trasteo se resuelven con un código que
+            // valida el celador en portería: se les crea su autorización pendiente.
+            if ($categoriaId === $this->tickets->getIdCategoriaTrasteo()) {
+                require_once __DIR__ . '/../models/TrasteoModel.php';
+                (new TrasteoModel())->crear($ticketId, (int) $_SESSION['usuario_id']);
+            }
+
             $_SESSION['success'] = 'Solicitud creada exitosamente.';
 
             // Email al rol responsable (administrador / contador / convivencia)
@@ -235,6 +243,14 @@ class TicketController {
         $rol      = $this->rolStaff();
 
         $ticket = $this->tickets->getConPropietario($ticketId);
+
+        // Las solicitudes de ingreso de trasteo NO usan el ciclo de estados: se
+        // resuelven únicamente con Autorizar / No autorizar en routes/trasteos.php.
+        if ($ticket && (int) $ticket['categoria_id'] === $this->tickets->getIdCategoriaTrasteo()) {
+            $_SESSION['error'] = 'Las solicitudes de ingreso de trasteo se resuelven con «Autorizar» o «No autorizar».';
+            header('Location: ' . $this->destinoStaff($rol));
+            exit;
+        }
 
         // Un caso de Convivencia ya escalado lo gestiona el Admin, pero con SU propio
         // ciclo (En Revisión / En Trámite / Tramitado) y sobre la columna `estado_admin`.

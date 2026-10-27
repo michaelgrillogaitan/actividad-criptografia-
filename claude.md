@@ -66,7 +66,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Wompi, Auth, migraciones v3–v33
+│   ├── config.php      → DB, SMTP, Gemini, Wompi, Auth, migraciones v3–v34
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -115,6 +115,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 │   │   ├── codigo_2fa.php             → Código de 2FA (administrador / ingeniero)
 │   │   ├── codigo_verificacion.php    → Código para cambiar contraseña sin la actual
 │   │   ├── vehiculo_permiso.php       → Resultado del permiso de cambio de vehículo (lleva el código)
+│   │   ├── trasteo_permiso.php        → Resultado de la solicitud de trasteo (lleva el código de portería)
 │   │   └── recuperar_contrasena.php   → Clave temporal de recuperación de contraseña
 │   ├── /layouts
 │   │   ├── head.php                   → <head> completo, favicon y estilos (Tailwind compilado al final)
@@ -227,7 +228,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 > el flag se marca **aunque la migración falle** (como antes), y cada cuerpo es ahora una función: sus
 > variables `$__…` son locales, así que una migración no puede usar las de otra.
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -257,6 +258,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `facturas` | `fecha_pago TIMESTAMP NULL` — cuándo se pagó. La fija `FacturaModel::marcarPagado()` (los dos caminos de pago pasan por ahí) y `actualizar()` al editar a mano; las ya pagadas se rellenaron con su último `pagos.fecha_pago` (las marcadas a mano sin pago quedan en NULL) | v26 |
 | *(tabla nueva)* `documentos_llamado` | Soportes (PDF/Word/JPG/PNG) adjuntos a un llamado de atención — ver «Documentos adjuntos al llamado» | v25 |
 | *(tabla nueva)* `permisos_vehiculo` | Permiso para cambiar la información de vehículo: las dos fotos, el estado y el código de un solo uso. Siembra además la categoría de ticket «Autorización de cambio de información de vehículo» con `activo = 0` | v24 |
+| *(tabla nueva)* `permisos_trasteo` | Autorización de ingreso de trasteo: estado (`pendiente`/`aprobado`/`denegado`), código de un solo uso, motivo, quién y cuándo la resolvió, y quién y cuándo validó el código en portería. Vincula las solicitudes abiertas existentes de la categoría «Solicitud ingreso de trasteo» | v34 |
 | *(tabla nueva)* `medidas_ticket` | Medidas (sanciones) marcadas por el Admin sobre una solicitud, una fila por medida con quién y cuándo | v23 |
 | `comentarios_ticket` | `interno TINYINT(1) NOT NULL DEFAULT 0` — separa las notas internas del staff de la conversación con quien radicó la solicitud | v22 |
 | `tickets` | `estado_admin ENUM('en_revision','en_tramite','tramitado') NULL` — ciclo propio del Admin sobre un caso escalado; `NULL` = nunca se designó al Admin | v21 |
@@ -299,6 +301,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `documentos_ticket` | Documentos (PDF/Word) adjuntos por administrador, convivencia y contador; `visibilidad` define a quién van dirigidos (`interno` = staff, `titular` = quien radicó la solicitud); el archivo vive en `uploads/documentos/` (bloqueada por `.htaccess`) y solo se sirve por `routes/tickets.php?action=descargar_documento` |
 | `medidas_ticket` | Checklist de medidas aplicadas a una solicitud. Ver «Medidas aplicadas» |
 | `permisos_vehiculo` | Permisos de cambio de información de vehículo. Ver «Permiso de cambio de vehículo» |
+| `permisos_trasteo` | Autorización de ingreso de trasteo y su código de portería. Ver «Ingreso de trasteo» |
 | `llamados_atencion` | Llamados de atención emitidos a titulares por celador/convivencia/administrador; `activo = 0` marca los retirados (se conserva el historial con `retirado_por`/`retirado_en`) |
 | `noticias` | Comunicados publicados por el admin. `imagen_url` es la imagen única de las noticias viejas; las nuevas usan `adjuntos_noticia` |
 | `adjuntos_noticia` | Fotos (`tipo='imagen'`) y documentos (`tipo='documento'`) de una noticia. Ver «Adjuntos de noticias» |
@@ -442,6 +445,39 @@ de solicitudes del admin y del titular, que es solo un `UPDATE`.
 - Solo puede haber **una solicitud pendiente** por titular a la vez.
 - Código: `VehiculoController` + `PermisoVehiculoModel` + `routes/vehiculos.php`
   (`pedir_permiso` · `desbloquear` · `resolver` · `ver_foto`).
+
+---
+
+## Ingreso de trasteo (v34)
+
+La categoría **«Solicitud ingreso de trasteo»** (`categorias_ticket.id = 1`, rol `titular`,
+destino `administrador`) tiene un flujo propio, separado del ciclo genérico de estados:
+
+1. El titular radica la solicitud como cualquier otra. `TicketController::crear()` crea además
+   una fila **pendiente** en `permisos_trasteo` (`TrasteoModel::crear()`).
+2. En el detalle del Administrador solo aparecen **Autorizar** y **No autorizar**; el JS
+   (`esTrasteo` en `views/administrador/tickets.php`) suprime respuesta genérica, cambio de
+   estado, medidas, documentos, notas internas y edición del posible implicado.
+3. **Autorizar** (`TrasteoController::resolver()`) genera un código de 6 caracteres
+   hexadecimales y lo guarda en `permisos_trasteo.codigo`. El código llega al titular como
+   **comentario/respuesta de la solicitud** (lo ve en «Mis Solicitudes») y por correo
+   (`trasteo_permiso`). La solicitud se cierra con `TicketModel::cerrarSinArchivar()` para que
+   siga visible en «Mis Solicitudes»; **no se archiva** porque el código debe servir hasta el
+   día del trasteo.
+4. **No autorizar** exige un motivo no vacío, validado en cliente (`solTrasteoDenegar()`) y en
+   servidor. El motivo se guarda en `permisos_trasteo.respuesta`, se agrega como comentario y
+   se envía al titular. No se genera código.
+5. El celador escribe el código en la tarjeta **«Autorización de trasteo»** de
+   **«Reservas y Autorizaciones»** (`views/celador/reservas.php` →
+   `TrasteoController::confirmarCodigo()`). `buscarPorCodigo()` devuelve titular, torre y
+   apartamento; `marcarVerificado()` consume el código (`usado = 1`) y deja `verificado_por` /
+   `verificado_en`. Un código usado, inexistente, pendiente o denegado se rechaza con un aviso.
+
+- La tabla se crea en la migración **v34** y también está en los dos scripts de instalación
+  (`database/kabash_retail.sql` y `database/kabash_retail - copia.sql`), con su `DROP` en el
+  encabezado.
+- Código: `TrasteoController` + `TrasteoModel` + `routes/trasteos.php`
+  (`resolver` · `confirmar_codigo`).
 
 ---
 
@@ -1347,6 +1383,7 @@ $mailer->enviar('destino@email.com', 'Asunto', $html);
 | Reserva cancelada por no pagar en 24 h (cron) | Titular | `reserva_cancelacion` + la variable opcional `motivo` |
 | Llamado de atención emitido | Titular | `llamado_atencion` |
 | Cambio de vehículo aprobado o denegado | Titular | `vehiculo_permiso` (el aprobado lleva el código) |
+| Ingreso de trasteo autorizado o denegado | Titular | `trasteo_permiso` (el autorizado lleva el código de portería) |
 | Noticia publicada | Titulares con `notif_noticias = 1` | `noticia_circular` |
 | Encuesta creada como **activa**, o programada que llega a su fecha (la publica y avisa el cron) | Titulares con `notif_noticias = 1`; si es por torre, solo los de esa torre (`EncuestaModel::getDestinatarios()`, misma regla que `getActivasParaTitular()`). Sale después del redirect, por `enviarLote()` | `encuesta_nueva` |
 | Recuperación de contraseña | Usuario solicitante | `recuperar_contrasena` |
@@ -1954,7 +1991,7 @@ Dos pasos, los dos en `views/auth/recuperar.php` y `routes/recuperar.php` (rehec
   armar una clase por partes** (`bg-<?= $color ?>-50`, `'text-' + c + '-600'`): el compilador solo ve nombres
   completos. Ver «Tailwind compilado»
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v33**)
+- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v34**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
   (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión

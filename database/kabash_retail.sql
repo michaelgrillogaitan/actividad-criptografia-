@@ -59,6 +59,7 @@ DROP TABLE IF EXISTS opciones_encuesta;
 DROP TABLE IF EXISTS encuestas;
 DROP TABLE IF EXISTS logs_auditoria;
 DROP TABLE IF EXISTS documentos_ticket;
+DROP TABLE IF EXISTS permisos_trasteo;
 DROP TABLE IF EXISTS permisos_vehiculo;
 DROP TABLE IF EXISTS medidas_ticket;
 DROP TABLE IF EXISTS comentarios_ticket;
@@ -490,6 +491,29 @@ CREATE TABLE permisos_vehiculo (
     INDEX idx_pv_usuario (usuario_id, estado, usado),
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
     FOREIGN KEY (ticket_id)  REFERENCES tickets(id)  ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Autorización de ingreso de trasteo: código de un solo uso que valida el celador.
+CREATE TABLE permisos_trasteo (
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ticket_id      INT UNSIGNED NOT NULL,
+    usuario_id     INT UNSIGNED NOT NULL,
+    estado         ENUM('pendiente','aprobado','denegado') NOT NULL DEFAULT 'pendiente',
+    codigo         VARCHAR(12)  DEFAULT NULL,
+    usado          TINYINT(1)   NOT NULL DEFAULT 0,
+    respuesta      TEXT         DEFAULT NULL,
+    resuelto_por   INT UNSIGNED DEFAULT NULL,
+    resuelto_en    TIMESTAMP    NULL DEFAULT NULL,
+    verificado_por INT UNSIGNED DEFAULT NULL,
+    verificado_en  TIMESTAMP    NULL DEFAULT NULL,
+    creado_en      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_pt_ticket (ticket_id),
+    INDEX idx_pt_codigo (codigo),
+    INDEX idx_pt_usuario (usuario_id, estado),
+    FOREIGN KEY (ticket_id)      REFERENCES tickets(id)  ON DELETE CASCADE,
+    FOREIGN KEY (usuario_id)     REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (resuelto_por)   REFERENCES usuarios(id) ON DELETE SET NULL,
+    FOREIGN KEY (verificado_por) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE medidas_ticket (

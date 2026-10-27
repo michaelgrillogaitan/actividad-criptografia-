@@ -924,4 +924,60 @@ habbit_migracion('v32', function (PDO $__pdo): void {
 // instalación nueva; esta la agrega donde la tabla nació sin ella (07/10/2026).
 habbit_migracion('v33', fn (PDO $__pdo) => habbit_agregar_columna($__pdo, 'transacciones_wompi', 'costo_centavos', "BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER monto_centavos"));
 
+// ─── Migración v34: autorización de ingreso de trasteo ──────────────────────
+// El titular pide permiso para ingresar un trasteo. El Administrador solo puede
+// autorizarlo (genera un código de portería de un solo uso) o no autorizarlo
+// (con el motivo obligatorio). El celador valida el código en «Reservas y
+// Autorizaciones». Cada ticket de la categoría «Solicitud ingreso de trasteo»
+// tiene una fila aquí.
+habbit_migracion('v34', function (PDO $__pdo): void {
+    $__pdo->exec(
+        "CREATE TABLE IF NOT EXISTS permisos_trasteo (
+            id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            ticket_id      INT UNSIGNED NOT NULL,
+            usuario_id     INT UNSIGNED NOT NULL,
+            estado         ENUM('pendiente','aprobado','denegado') NOT NULL DEFAULT 'pendiente',
+            codigo         VARCHAR(12)  DEFAULT NULL,
+            usado          TINYINT(1)   NOT NULL DEFAULT 0,
+            respuesta      TEXT         DEFAULT NULL,
+            resuelto_por   INT UNSIGNED DEFAULT NULL,
+            resuelto_en    TIMESTAMP    NULL DEFAULT NULL,
+            verificado_por INT UNSIGNED DEFAULT NULL,
+            verificado_en  TIMESTAMP    NULL DEFAULT NULL,
+            creado_en      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_pt_ticket (ticket_id),
+            INDEX idx_pt_codigo (codigo),
+            INDEX idx_pt_usuario (usuario_id, estado),
+            FOREIGN KEY (ticket_id)      REFERENCES tickets(id)  ON DELETE CASCADE,
+            FOREIGN KEY (usuario_id)     REFERENCES usuarios(id) ON DELETE CASCADE,
+            FOREIGN KEY (resuelto_por)   REFERENCES usuarios(id) ON DELETE SET NULL,
+            FOREIGN KEY (verificado_por) REFERENCES usuarios(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+
+    // Las solicitudes de trasteo que ya estaban abiertas antes de esta migración
+    // también entran al flujo (una fila pendiente por ticket, sin duplicar).
+    $__pdo->exec(
+        "INSERT IGNORE INTO permisos_trasteo (ticket_id, usuario_id)
+         SELECT t.id, t.creado_por
+         FROM tickets t
+         JOIN categorias_ticket c ON c.id = t.categoria_id
+         WHERE c.nombre = 'Solicitud ingreso de trasteo'
+           AND t.status_archivado = 0
+           AND t.cerrado_en IS NULL
+           AND t.estado NOT IN ('cerrado', 'tramitado', 'archivado')"
+    );
+
+    // En una instalación vieja la categoría pudo no existir (la siembra la v11).
+    $__existe = $__pdo->query(
+        "SELECT id FROM categorias_ticket WHERE nombre = 'Solicitud ingreso de trasteo' LIMIT 1"
+    )->fetchColumn();
+    if (!$__existe) {
+        $__pdo->exec(
+            "INSERT INTO categorias_ticket (nombre, rol, criticidad, destino_rol, exencion_admin, activo)
+             VALUES ('Solicitud ingreso de trasteo', 'titular', 'baja', 'administrador', 0, 1)"
+        );
+    }
+});
+
 require_once __DIR__ . '/helpers.php';
