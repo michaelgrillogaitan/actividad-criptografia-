@@ -48,6 +48,20 @@ class EncuestaModel extends BaseModel {
                     FOREIGN KEY (opcion_id)   REFERENCES opciones_encuesta(id) ON DELETE SET NULL
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
             }
+            if (!$this->tablaExiste('adjuntos_encuesta')) {
+                $this->db->exec("CREATE TABLE adjuntos_encuesta (
+                    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                    encuesta_id     INT UNSIGNED NOT NULL,
+                    tipo            ENUM('imagen','documento') NOT NULL,
+                    nombre_original VARCHAR(255) NOT NULL,
+                    archivo         VARCHAR(255) NOT NULL,
+                    extension       VARCHAR(10)  NOT NULL,
+                    tamano          INT UNSIGNED NOT NULL DEFAULT 0,
+                    creado_en       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_ae_encuesta (encuesta_id),
+                    FOREIGN KEY (encuesta_id) REFERENCES encuestas(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            }
             // Auto-crear opciones para encuestas si_no/calificacion sin opciones
             if ($this->tablaExiste('encuestas') && $this->tablaExiste('opciones_encuesta')) {
                 $sinOps = $this->query(
@@ -204,6 +218,18 @@ class EncuestaModel extends BaseModel {
     }
 
 
+
+    public function getTorreUsuario(int $usuarioId): ?int {
+        $res = $this->query(
+            "SELECT a.torre_id
+             FROM historial_propiedad hp
+             JOIN apartamentos a ON a.id = hp.apartamento_id
+             WHERE hp.usuario_id = ? AND hp.fecha_fin IS NULL
+             LIMIT 1",
+            [$usuarioId]
+        )->fetchColumn();
+        return ($res !== false && $res !== null) ? (int)$res : null;
+    }
 
     public function getActivasParaTitular(int $usuarioId): array {
         return $this->query(

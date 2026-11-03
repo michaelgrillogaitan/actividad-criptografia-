@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
 require_once __DIR__ . '/../../models/ReservaModel.php';
 require_once __DIR__ . '/../../models/EncuestaModel.php';
+require_once __DIR__ . '/../../models/EncuestaAdjuntoModel.php';
 require_once __DIR__ . '/../../models/NoticiaAdjuntoModel.php';
 
 Auth::requerir(['titular','administrador','contador','celador']);
@@ -35,12 +36,14 @@ $usuarioId     = (int) $_SESSION['usuario_id'];
 $notifNoticias = $nm->getNotifNoticias($usuarioId);
 $em        = new EncuestaModel();
 $encuestas = [];
+$adjuntosEncuestas = [];
 if ($_SESSION['usuario_rol'] === 'titular') {
     $encuestas    = $em->getActivasParaTitular($usuarioId);
     $opcionesMap  = [];
     foreach ($encuestas as $enc) {
         $opcionesMap[$enc['id']] = $em->getOpciones((int)$enc['id']);
     }
+    $adjuntosEncuestas = (new EncuestaAdjuntoModel())->getPorEncuestas(array_column($encuestas, 'id'));
 }
 
 $pageTitle = 'Noticias – Habbit';
@@ -166,6 +169,11 @@ function renderContenidoNoticia(string $texto): string {
                 </div>
                 <p class="text-xs text-slate-400 shrink-0">Cierra <?= date('d/m/Y', strtotime($enc['fecha_cierre'])) ?></p>
             </div>
+
+            <?php
+            include_once __DIR__ . '/../layouts/_adjuntos_encuesta.php';
+            habbit_vista_adjuntos_encuesta($adjuntosEncuestas[$eid] ?? []);
+            ?>
 
             <?php if ($recienVoto): ?>
             <!-- Confirmación inmediata de voto -->

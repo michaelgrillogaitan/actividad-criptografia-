@@ -2,10 +2,12 @@
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/EncuestaModel.php';
+require_once __DIR__ . '/../../models/EncuestaAdjuntoModel.php';
 
 Auth::requerir('administrador');
 
 $em     = new EncuestaModel();
+$adjModel = new EncuestaAdjuntoModel();
 $torres = $em->getTorres();
 
 /* ── Filtros ── */
@@ -28,6 +30,7 @@ $listaTabla    = $filtros['estado'] === 'cerrada' ? $listaCerradas : $listaActiv
 /* ── Detalle encuesta seleccionada ── */
 $verId  = (int)(filter_input(INPUT_GET, 'ver', FILTER_SANITIZE_NUMBER_INT) ?? 0);
 $enc    = $verId ? $em->getById($verId) : null;
+$adjuntosEnc = $verId ? $adjModel->getPorEncuesta($verId) : ['imagen' => [], 'documento' => []];
 $opciones = ($enc && $enc['tipo'] !== 'texto_libre') ? $em->getOpciones($verId) : [];
 $totalVotos = array_sum(array_column($opciones, 'votos'));
 
@@ -297,6 +300,12 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                         "<?= htmlspecialchars($enc['pregunta']) ?>"
                     </p>
 
+                    <!-- Fotos y documentos adjuntos -->
+                    <?php
+                    include_once __DIR__ . '/../layouts/_adjuntos_encuesta.php';
+                    habbit_vista_adjuntos_encuesta($adjuntosEnc, true, $csrfToken);
+                    ?>
+
                     <!-- Resultados / Barras -->
                     <?php if (!empty($opciones)): ?>
                     <div class="space-y-3 mb-4">
@@ -357,7 +366,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                     <p class="font-semibold text-dark text-sm">Configuración de encuesta</p>
                 </div>
                 <div class="p-5">
-                    <form method="POST" action="<?= BASE_URL ?>routes/encuestas.php">
+                    <form method="POST" action="<?= BASE_URL ?>routes/encuestas.php" enctype="multipart/form-data">
                         <input type="hidden" name="_csrf" value="<?= $csrfToken ?>">
                         <input type="hidden" name="action" value="guardar">
                         <input type="hidden" name="encuesta_id" value="<?= $enc['id'] ?>">
@@ -443,6 +452,42 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                             </div>
                         </div>
 
+                        <!-- Adjuntar más fotos o documentos -->
+                        <div class="mb-5 pt-4 border-t border-slate-100 space-y-3">
+                            <p class="text-xs font-semibold text-slate-700">Agregar más fotos o documentos</p>
+                            <div>
+                                <label for="editInputFotos"
+                                       class="flex items-center justify-center gap-2 w-full py-2.5 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition text-slate-400 text-xs">
+                                    <i class="fa-solid fa-images text-primary"></i>
+                                    <span>Agregar fotos (JPG, PNG, GIF, WEBP)</span>
+                                </label>
+                                <input type="file" name="fotos[]" id="editInputFotos" multiple
+                                       accept="image/jpeg,image/png,image/gif,image/webp"
+                                       class="sr-only" onchange="previsualizarFotosEncuesta(this, 'previewFotosEdit', 'gridFotosEdit')">
+                                <div id="previewFotosEdit" class="hidden mt-2">
+                                    <div id="gridFotosEdit" class="grid grid-cols-4 gap-2"></div>
+                                    <button type="button" onclick="limpiarArchivosEncuesta('editInputFotos', 'previewFotosEdit', 'gridFotosEdit')"
+                                            class="text-xs text-red-500 hover:underline mt-1.5">Quitar fotos</button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="editInputDocs"
+                                       class="flex items-center justify-center gap-2 w-full py-2.5 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition text-slate-400 text-xs">
+                                    <i class="fa-solid fa-paperclip text-primary"></i>
+                                    <span>Agregar documentos (PDF, Word, Excel)</span>
+                                </label>
+                                <input type="file" name="documentos[]" id="editInputDocs" multiple
+                                       accept=".pdf,.doc,.docx,.xls,.xlsx"
+                                       class="sr-only" onchange="listarDocsEncuesta(this, 'previewDocsEdit', 'listaDocsEdit')">
+                                <div id="previewDocsEdit" class="hidden mt-2">
+                                    <ul id="listaDocsEdit" class="space-y-1"></ul>
+                                    <button type="button" onclick="limpiarArchivosEncuesta('editInputDocs', 'previewDocsEdit', 'listaDocsEdit')"
+                                            class="text-xs text-red-500 hover:underline mt-1.5">Quitar documentos</button>
+                                </div>
+                            </div>
+                        </div>
+
                         <button type="submit"
                                 class="w-full bg-primary hover:bg-blue-500 text-white font-semibold text-sm py-2.5 rounded-xl transition">
                             <i class="fa-solid fa-floppy-disk mr-1.5"></i> Guardar encuesta
@@ -511,7 +556,7 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                 <i class="fa-solid fa-xmark text-slate-500 text-sm"></i>
             </button>
         </div>
-        <form method="POST" action="<?= BASE_URL ?>routes/encuestas.php" class="p-6 space-y-4">
+        <form method="POST" action="<?= BASE_URL ?>routes/encuestas.php" enctype="multipart/form-data" class="p-6 space-y-4">
             <input type="hidden" name="_csrf" value="<?= $csrfToken ?>">
             <input type="hidden" name="action" value="crear">
 
@@ -609,6 +654,46 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                             <i class="fa-solid fa-trash-can text-xs"></i>
                         </button>
                     </div>
+                </div>
+            </div>
+
+            <!-- Fotos adjuntas (opcional) -->
+            <div>
+                <p class="text-xs text-slate-500 font-medium mb-1.5">
+                    Fotos <span class="text-slate-400 font-normal">(opcional · JPG, PNG, GIF, WEBP · hasta 10 de 8 MB)</span>
+                </p>
+                <label for="modalInputFotos"
+                       class="flex flex-col items-center justify-center w-full py-4 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition text-slate-400 gap-1">
+                    <i class="fa-solid fa-images text-xl"></i>
+                    <span class="text-xs">Haz clic para seleccionar fotos</span>
+                </label>
+                <input type="file" name="fotos[]" id="modalInputFotos" multiple
+                       accept="image/jpeg,image/png,image/gif,image/webp"
+                       class="sr-only" onchange="previsualizarFotosEncuesta(this, 'previewFotosModal', 'gridFotosModal')">
+                <div id="previewFotosModal" class="hidden mt-2">
+                    <div id="gridFotosModal" class="grid grid-cols-4 gap-2"></div>
+                    <button type="button" onclick="limpiarArchivosEncuesta('modalInputFotos', 'previewFotosModal', 'gridFotosModal')"
+                            class="text-xs text-red-500 hover:underline mt-1.5">Quitar fotos</button>
+                </div>
+            </div>
+
+            <!-- Documentos adjuntos (opcional) -->
+            <div>
+                <p class="text-xs text-slate-500 font-medium mb-1.5">
+                    Documentos <span class="text-slate-400 font-normal">(opcional · PDF, Word, Excel · hasta 5 de 10 MB)</span>
+                </p>
+                <label for="modalInputDocs"
+                       class="flex items-center justify-center gap-2 w-full py-2.5 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition text-slate-400">
+                    <i class="fa-solid fa-paperclip"></i>
+                    <span class="text-xs">Adjuntar documentos</span>
+                </label>
+                <input type="file" name="documentos[]" id="modalInputDocs" multiple
+                       accept=".pdf,.doc,.docx,.xls,.xlsx"
+                       class="sr-only" onchange="listarDocsEncuesta(this, 'previewDocsModal', 'listaDocsModal')">
+                <div id="previewDocsModal" class="hidden mt-2">
+                    <ul id="listaDocsModal" class="space-y-1"></ul>
+                    <button type="button" onclick="limpiarArchivosEncuesta('modalInputDocs', 'previewDocsModal', 'listaDocsModal')"
+                            class="text-xs text-red-500 hover:underline mt-1.5">Quitar documentos</button>
                 </div>
             </div>
 
@@ -748,6 +833,46 @@ function descargarCSV() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+}
+/* ── Previsualización de archivos adjuntos ── */
+function previsualizarFotosEncuesta(input, previewId, gridId) {
+    var grid = document.getElementById(gridId);
+    if (!grid) return;
+    grid.innerHTML = '';
+    var fotos = Array.from(input.files || []);
+    fotos.forEach(function(file) {
+        var img = document.createElement('img');
+        img.className = 'w-full h-16 object-cover rounded-lg bg-slate-100 border border-slate-200';
+        img.alt = file.name;
+        var reader = new FileReader();
+        reader.onload = function(e) { img.src = e.target.result; };
+        reader.readAsDataURL(file);
+        grid.appendChild(img);
+    });
+    document.getElementById(previewId)?.classList.toggle('hidden', fotos.length === 0);
+}
+
+function listarDocsEncuesta(input, previewId, listaId) {
+    var lista = document.getElementById(listaId);
+    if (!lista) return;
+    lista.innerHTML = '';
+    var docs = Array.from(input.files || []);
+    docs.forEach(function(file) {
+        var li = document.createElement('li');
+        li.className = 'text-xs text-slate-600 flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200';
+        li.innerHTML = '<span class="truncate max-w-[200px]"><i class="fa-solid fa-file mr-1 text-slate-400"></i> ' + file.name + '</span>' +
+                       '<span class="text-slate-400 text-[11px]">' + (file.size / 1024 / 1024).toFixed(1) + ' MB</span>';
+        lista.appendChild(li);
+    });
+    document.getElementById(previewId)?.classList.toggle('hidden', docs.length === 0);
+}
+
+function limpiarArchivosEncuesta(inputId, previewId, contId) {
+    var input = document.getElementById(inputId);
+    if (input) input.value = '';
+    var cont = document.getElementById(contId);
+    if (cont) cont.innerHTML = '';
+    document.getElementById(previewId)?.classList.add('hidden');
 }
 </script>
 

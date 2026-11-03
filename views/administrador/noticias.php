@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
 require_once __DIR__ . '/../../models/ReservaModel.php';
 require_once __DIR__ . '/../../models/EncuestaModel.php';
+require_once __DIR__ . '/../../models/EncuestaAdjuntoModel.php';
 require_once __DIR__ . '/../../models/NoticiaAdjuntoModel.php';
 
 Auth::requerir('administrador');
@@ -166,6 +167,7 @@ $opcionesMap = [];
 foreach ($encuestas as $enc) {
     $opcionesMap[$enc['id']] = $em->getOpciones((int)$enc['id']);
 }
+$adjuntosEncuestas = (new EncuestaAdjuntoModel())->getPorEncuestas(array_column($encuestas, 'id'));
 $pageTitle = 'Noticias – Habbit';
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
@@ -300,6 +302,11 @@ $pageTitle = 'Noticias – Habbit';
                     <p class="text-xs font-semibold text-primary mt-0.5"><?= $total ?> voto<?= $total !== 1 ? 's' : '' ?></p>
                 </div>
             </div>
+
+            <?php
+            include_once __DIR__ . '/../layouts/_adjuntos_encuesta.php';
+            habbit_vista_adjuntos_encuesta($adjuntosEncuestas[$eid] ?? []);
+            ?>
 
             <?php if (empty($opciones)): ?>
             <p class="text-sm text-slate-400 italic">Sin opciones configuradas.</p>

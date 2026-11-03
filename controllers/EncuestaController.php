@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../models/EncuestaModel.php';
+require_once __DIR__ . '/../models/EncuestaAdjuntoModel.php';
 require_once __DIR__ . '/../config/auth.php';
 
 class EncuestaController {
@@ -30,6 +31,21 @@ class EncuestaController {
 
         if (!$titulo || !$pregunta || !$fechaCierre) {
             $_SESSION['error'] = 'Completa todos los campos obligatorios.';
+            header('Location: ' . BASE_URL . 'views/administrador/encuestas.php');
+            exit;
+        }
+
+        // Valida fotos y documentos adjuntos
+        $fotosValidas = EncuestaAdjuntoModel::validar('fotos', 'imagen');
+        if (is_string($fotosValidas)) {
+            $_SESSION['error'] = $fotosValidas;
+            header('Location: ' . BASE_URL . 'views/administrador/encuestas.php');
+            exit;
+        }
+
+        $docsValidos = EncuestaAdjuntoModel::validar('documentos', 'documento');
+        if (is_string($docsValidos)) {
+            $_SESSION['error'] = $docsValidos;
             header('Location: ' . BASE_URL . 'views/administrador/encuestas.php');
             exit;
         }
@@ -75,6 +91,12 @@ class EncuestaController {
                         $this->em->agregarOpcion($id, $v);
                     }
                 }
+            }
+
+            // Guardar fotos y documentos adjuntos
+            $todosAdj = array_merge($fotosValidas, $docsValidos);
+            if (!empty($todosAdj)) {
+                (new EncuestaAdjuntoModel())->guardar($id, $todosAdj);
             }
         } catch (PDOException $e) {
             $_SESSION['error'] = 'Error al guardar la encuesta: ' . $e->getMessage();
@@ -138,6 +160,20 @@ class EncuestaController {
             exit;
         }
 
+        // Valida fotos y documentos adicionales (si se subieron en la edición)
+        $fotosValidas = EncuestaAdjuntoModel::validar('fotos', 'imagen');
+        if (is_string($fotosValidas)) {
+            $_SESSION['error'] = $fotosValidas;
+            header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $id);
+            exit;
+        }
+        $docsValidos = EncuestaAdjuntoModel::validar('documentos', 'documento');
+        if (is_string($docsValidos)) {
+            $_SESSION['error'] = $docsValidos;
+            header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $id);
+            exit;
+        }
+
         $encuesta = $this->em->getById($id);
         $nuevoEstado = $estadoActiva ? 'activa' : 'cerrada';
         // Sigue programada: se puede mover su fecha de publicación (el formulario solo
@@ -167,8 +203,73 @@ class EncuestaController {
             'fecha_inicio' => $nuevaFechaInicio,
         ]);
 
+        // Guardar nuevos adjuntos si se enviaron
+        $nuevosAdj = array_merge($fotosValidas, $docsValidos);
+        if (!empty($nuevosAdj)) {
+            (new EncuestaAdjuntoModel())->guardar($id, $nuevosAdj);
+        }
+
         $_SESSION['success'] = 'Encuesta actualizada correctamente.';
         header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $id);
+        exit;
+    }
+
+    public function eliminarAdjunto(): void {
+        Auth::requerir('administrador');
+        Auth::verificarCsrf();
+
+        $adjuntoId  = (int)(filter_input(INPUT_POST, 'adjunto_id',  FILTER_SANITIZE_NUMBER_INT) ?? 0);
+        $encuestaId = (int)(filter_input(INPUT_POST, 'encuesta_id', FILTER_SANITIZE_NUMBER_INT) ?? 0);
+
+        if ($adjuntoId) {
+            (new EncuestaAdjuntoModel())->eliminar($adjuntoId);
+            $_SESSION['success'] = 'Archivo adjunto eliminado.';
+        }
+
+        header('Location: ' . BASE_URL . 'views/administrador/encuestas.php?ver=' . $encuestaId);
+        exit;
+    }
+
+    public function descargar(): void {
+        Auth::requerir(['titular', 'administrador', 'contador', 'celador', 'convivencia']);
+
+        $id  = (int) filter_input(INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT);
+        $adj = $id ? (new EncuestaAdjuntoModel())->getById($id) : null;
+
+        if (!$adj || $adj['tipo'] !== 'documento') {
+            header('HTTP/1.1 404 Not Found');
+            exit('El documento no existe.');
+        }
+
+        // Si es titular, comprobar que la encuesta esté accesible para él
+        if (Auth::rolActual() === 'titular') {
+            $usuarioId = (int) $_SESSION['usuario_id'];
+            if ($adj['estado'] === 'programada') {
+                header('HTTP/1.1 403 Forbidden');
+                exit('No tienes acceso a este documento.');
+            }
+            if ($adj['destinatario'] === 'torre' && !empty($adj['torre_id'])) {
+                $torreUsuario = $this->em->getTorreUsuario($usuarioId);
+                if ($torreUsuario !== (int)$adj['torre_id']) {
+                    header('HTTP/1.1 403 Forbidden');
+                    exit('No tienes acceso a este documento.');
+                }
+            }
+        }
+
+        $ruta = EncuestaAdjuntoModel::dirDocumentos() . basename($adj['archivo']);
+        if (!is_file($ruta)) {
+            header('HTTP/1.1 404 Not Found');
+            exit('El archivo ya no está disponible en el servidor.');
+        }
+
+        while (ob_get_level() > 0) { ob_end_clean(); }
+        header('Content-Type: ' . (EncuestaAdjuntoModel::TIPOS_DESCARGA[$adj['extension']] ?? 'application/octet-stream'));
+        header('Content-Length: ' . filesize($ruta));
+        header('Content-Disposition: inline; filename="' . str_replace('"', '', $adj['nombre_original']) . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        readfile($ruta);
         exit;
     }
 

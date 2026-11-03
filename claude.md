@@ -66,7 +66,7 @@ El sistema tiene **5 roles visibles**, más **1 rol interno oculto** (`ingeniero
 /project-root
 │
 ├── /config
-│   ├── config.php      → DB, SMTP, Gemini, Wompi, Auth, migraciones v3–v34
+│   ├── config.php      → DB, SMTP, Gemini, Wompi, Auth, migraciones v3–v35
 │   ├── auth.php        → clase Auth (requerir, CSRF, sesión)
 │   ├── database.php    → clase Database (PDO singleton)
 │   └── helpers.php     → habbit_notif_mora() y helpers globales
@@ -228,7 +228,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 > el flag se marca **aunque la migración falle** (como antes), y cada cuerpo es ahora una función: sus
 > variables `$__…` son locales, así que una migración no puede usar las de otra.
 
-**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34 (corren automáticamente al iniciar sesión)
+**Migraciones aplicadas**: v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35 (corren automáticamente al iniciar sesión)
 
 ### Columnas añadidas por migraciones (no están en el SQL original)
 
@@ -259,6 +259,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | *(tabla nueva)* `documentos_llamado` | Soportes (PDF/Word/JPG/PNG) adjuntos a un llamado de atención — ver «Documentos adjuntos al llamado» | v25 |
 | *(tabla nueva)* `permisos_vehiculo` | Permiso para cambiar la información de vehículo: las dos fotos, el estado y el código de un solo uso. Siembra además la categoría de ticket «Autorización de cambio de información de vehículo» con `activo = 0` | v24 |
 | *(tabla nueva)* `permisos_trasteo` | Autorización de ingreso de trasteo: estado (`pendiente`/`aprobado`/`denegado`), código de un solo uso, motivo, quién y cuándo la resolvió, y quién y cuándo validó el código en portería. Vincula las solicitudes abiertas existentes de la categoría «Solicitud ingreso de trasteo» | v34 |
+| *(tabla nueva)* `adjuntos_encuesta` | Fotos y documentos de una encuesta (varios por encuesta) — ver «Adjuntos de encuestas» | v35 |
 | *(tabla nueva)* `medidas_ticket` | Medidas (sanciones) marcadas por el Admin sobre una solicitud, una fila por medida con quién y cuándo | v23 |
 | `comentarios_ticket` | `interno TINYINT(1) NOT NULL DEFAULT 0` — separa las notas internas del staff de la conversación con quien radicó la solicitud | v22 |
 | `tickets` | `estado_admin ENUM('en_revision','en_tramite','tramitado') NULL` — ciclo propio del Admin sobre un caso escalado; `NULL` = nunca se designó al Admin | v21 |
@@ -310,6 +311,7 @@ no como arreglos PHP**: SonarQube trata todos los textos como iguales, así que 
 | `encuestas` | Encuestas con tipos opcion_multiple, si_no, calificacion |
 | `opciones_encuesta` | Opciones de cada encuesta |
 | `votos_encuesta` | Votos con UNIQUE KEY (encuesta_id, usuario_id) |
+| `adjuntos_encuesta` | Fotos (`tipo='imagen'`) y documentos (`tipo='documento'`) de una encuesta. Ver «Adjuntos de encuestas» |
 | `espacios_reserva` | Espacios comunes reservables; `precio_hora` define el cobro. **No se siembra ninguno**: los crea el admin |
 | `reservas` | Reservas con fecha, hora_inicio, hora_fin, `precio_total`, `codigo_confirmacion`, `factura_id` y estado `pendiente_pago`/`confirmada`/`cancelada`. Una `pendiente_pago` se cancela sola al pasar su plazo (ver «Plazo de 24 h para pagar») |
 
@@ -1335,6 +1337,14 @@ porque las dos vistas de noticias declaran cada una su clase local).
   notificaciones, que también está limitado al titular.
 - Selección via `elegirOpcion()` en JS (NO `peer-checked:` de Tailwind)
 - **Aviso por correo al crear** una encuesta activa: ver la fila `encuesta_nueva` en «Notificaciones implementadas»
+- **Adjuntos de encuestas (v35)**:
+  - Al crear o editar una encuesta, el admin puede adjuntar **hasta 10 fotos** (JPG/PNG/GIF/WEBP, 8 MB c/u) y **hasta 5 documentos** (PDF/Word/Excel, 10 MB c/u).
+  - Tabla `adjuntos_encuesta`, lógica en `models/EncuestaAdjuntoModel.php`.
+  - **Fotos** → `uploads/encuestas/` (servidas directamente en línea dentro de la encuesta).
+  - **Documentos** → `uploads/encuestas_docs/` (directorio protegido por `.htaccess`) y servidos por `routes/encuestas.php?action=descargar` con validación de roles/torre.
+  - Partial reutilizable: `views/layouts/_adjuntos_encuesta.php` (`include_once` + `habbit_vista_adjuntos_encuesta($adjEncuesta, $permitirBorrar, $csrfToken)`).
+  - Visible en el detalle de la encuesta para el Administrador (con botón para eliminar adjuntos individuales), en `views/titular/noticias.php` para que los titulares vean las fotos/documentos antes de votar, y en `views/administrador/noticias.php`.
+  - Limpieza automática de archivos de disco en `LimpiezaModel::borrarEncuestas()`.
 - **Encuestas programadas**: al crear como «Programada» el formulario pide la **fecha de publicación**
   (`encuestas.fecha_inicio`, obligatoria, posterior a hoy y no posterior al cierre; `errorFechaPublicacion()`).
   `cron/diario.php` la pasa a `activa` ese día con `EncuestaModel::activarProgramadas()` y avisa con
@@ -1992,7 +2002,7 @@ Dos pasos, los dos en `views/auth/recuperar.php` y `routes/recuperar.php` (rehec
   armar una clase por partes** (`bg-<?= $color ?>-50`, `'text-' + c + '-600'`): el compilador solo ve nombres
   completos. Ver «Tailwind compilado»
 - Selector de mes de las vistas de solicitudes (admin/contador/convivencia): el `<input type="month">` va encima del botón **solo** para que el calendario nativo quede anclado ahí, por eso lleva `pointer-events-none` — si se le quita, el input se traga el clic y el botón solo responde en el borde (que es donde el navegador pinta su ícono). Abrirlo siempre por `abrirSelectorMes()`: `showPicker()` devuelve `undefined`, así que `showPicker?.() ?? click()` ejecuta **las dos** y el picker se abre y se cierra
-- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v34**)
+- Para nuevas tablas: agregar migración en `config/config.php` con `habbit_migracion('vN', function (PDO $__pdo): void { … });` (última: **v35**)
 - Al ampliar un `ENUM` cuyos valores viejos desaparecen: ampliar primero, migrar las filas y recién entonces recortar — si se recorta de una, MySQL deja las filas afectadas con un valor vacío inválido (ya pasó con `conceptos_cobro.tipo`)
 - **Toda migración de sesión que haga `ALTER TABLE … MODIFY` sobre un `ENUM` tiene que ir detrás de una guarda**
   (`SHOW COLUMNS … LIKE` + `strpos` del valor que agrega, como la v16). Las migraciones corren en **cada sesión

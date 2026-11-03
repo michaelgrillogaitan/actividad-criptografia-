@@ -980,4 +980,22 @@ habbit_migracion('v34', function (PDO $__pdo): void {
     }
 });
 
+// ─── Migración v35: fotos y documentos adjuntos a las encuestas ───────────────
+habbit_migracion('v35', function (PDO $__pdo): void {
+    $__pdo->exec(
+        "CREATE TABLE IF NOT EXISTS adjuntos_encuesta (
+            id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            encuesta_id     INT UNSIGNED NOT NULL,
+            tipo            ENUM('imagen','documento') NOT NULL,
+            nombre_original VARCHAR(255) NOT NULL,
+            archivo         VARCHAR(255) NOT NULL,
+            extension       VARCHAR(10)  NOT NULL,
+            tamano          INT UNSIGNED NOT NULL DEFAULT 0,
+            creado_en       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_ae_encuesta (encuesta_id),
+            FOREIGN KEY (encuesta_id) REFERENCES encuestas(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+});
+
 require_once __DIR__ . '/helpers.php';

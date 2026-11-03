@@ -141,9 +141,17 @@ class LimpiezaModel extends BaseModel
         );
         if ($simular || !$ids) return count($ids);
 
-        // opciones y votos se van por ON DELETE CASCADE.
-        return $this->enTransaccion(fn (): int =>
-            $this->query("DELETE FROM encuestas WHERE id IN (" . $this->marcas($ids) . ")", $ids)->rowCount());
+        // opciones, votos y adjuntos_encuesta se van por ON DELETE CASCADE en BD;
+        // aquí limpiamos los archivos del disco antes de borrarlas.
+        return $this->enTransaccion(function () use ($ids): int {
+            $marcas = $this->marcas($ids);
+            if ($this->tablaExiste('adjuntos_encuesta')) {
+                foreach ($this->query("SELECT tipo, archivo FROM adjuntos_encuesta WHERE encuesta_id IN ($marcas)", $ids)->fetchAll() as $a) {
+                    $this->borrarArchivo(UPLOAD_DIR . ($a['tipo'] === 'imagen' ? 'encuestas/' : 'encuestas_docs/'), $a['archivo']);
+                }
+            }
+            return $this->query("DELETE FROM encuestas WHERE id IN ($marcas)", $ids)->rowCount();
+        });
     }
 
     /** Reservas cuyo día fue hace más de 1 año, en cualquier estado. */

@@ -9,13 +9,15 @@ $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS)
 
 $esFallback = false;
 match ($action) {
-    'crear'          => $ctrl->crear(),
-    'guardar'        => $ctrl->guardar(),
-    'cerrar'         => $ctrl->cerrar(),
-    'agregar_opcion' => $ctrl->agregarOpcion(),
-    'eliminar_opcion'=> $ctrl->eliminarOpcion(),
-    'votar'          => $ctrl->votar(),
-    default          => ($esFallback = true),
+    'crear'            => $ctrl->crear(),
+    'guardar'          => $ctrl->guardar(),
+    'cerrar'           => $ctrl->cerrar(),
+    'agregar_opcion'   => $ctrl->agregarOpcion(),
+    'eliminar_opcion'  => $ctrl->eliminarOpcion(),
+    'eliminar_adjunto' => $ctrl->eliminarAdjunto(),
+    'votar'            => $ctrl->votar(),
+    'descargar'        => $ctrl->descargar(),
+    default            => ($esFallback = true),
 };
 
 if ($esFallback) {
