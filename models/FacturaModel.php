@@ -450,7 +450,8 @@ class FacturaModel extends BaseModel {
     /**
      * Monto y vigencia del descuento por pago puntual de una factura, o null si no aplica
      * (factura no pendiente o descuento desactivado en parámetros). 'hasta' es un timestamp:
-     * creado_en + dias_descuento_puntual; 'monto' es el descuento_puntual (%) aplicado al total.
+     * creado_en + dias_descuento_puntual; 'monto' es el descuento_puntual (%) aplicado solo al
+     * cobro (monto_base), sin incluir el cargo de gestión, la mora ni el costo de transacción.
      * Lo usan el pago (calcularDescuentoPuntual) y el correo de la factura, para que la cifra
      * anunciada sea la misma que se descuenta.
      */
@@ -460,10 +461,10 @@ class FacturaModel extends BaseModel {
         $pct  = $this->getParametro('descuento_puntual');
         if ($dias <= 0 || $pct <= 0) return null;
         $pct   = min($pct, 100); // tope: el porcentaje no puede pasar del 100 %
-        $monto = round((float) $factura['total'] * $pct / 100, 2);
+        $monto = round((float) $factura['monto_base'] * $pct / 100, 2);
         return [
             'porcentaje' => $pct,
-            'monto'      => min($monto, (float) $factura['total']), // nunca descontar más que el total
+            'monto'      => min($monto, (float) $factura['monto_base']), // nunca descontar más que el cobro
             'hasta'      => strtotime("+{$dias} days", strtotime($factura['creado_en'])),
         ];
     }

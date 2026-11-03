@@ -678,7 +678,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                 </div>
                 <p class="text-xs text-slate-400 mt-1">
                     <i class="fa-solid fa-circle-info mr-1"></i>
-                    Se descontará el <strong><?= $pctDescuento ?>%</strong> del total de la factura si se paga dentro del plazo indicado.
+                    Se descontará el <strong><?= (float) $pctDescuento ?>%</strong> del cobro (concepto), sin incluir el cargo de gestión ni el costo de transacción, si se paga dentro del plazo indicado.
                 </p>
             </div>
             <!-- Cuota admin -->

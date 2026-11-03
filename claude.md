@@ -491,9 +491,10 @@ destino `administrador`) tiene un flujo propio, separado del ciclo genérico de 
   `administrador/facturas.php`, `titular/estado_cuenta.php`, `titular/estado_pdf.php`, el detalle de
   `contador/reporte.php` y las exportaciones Excel/CSV (en estas se corrió la fila de totales una columna).
   Va en la factura y no se deriva de `pagos` porque `marcarPagado()` del admin no crea fila en `pagos`
-- **Descuento por pago puntual**: `parametros.descuento_puntual` (monto) + `dias_descuento_puntual` (días desde
-  `creado_en`). **Un solo cálculo**: `FacturaModel::getDescuentoPuntual($factura)` devuelve `['monto','hasta']`
-  o `null` (factura no pendiente o descuento apagado); `calcularDescuentoPuntual()` lo usa al pagar y
+- **Descuento por pago puntual**: `parametros.descuento_puntual` (porcentaje 0-100) + `dias_descuento_puntual` (días desde
+  `creado_en`). **Un solo cálculo**: `FacturaModel::getDescuentoPuntual($factura)` devuelve `['porcentaje','monto','hasta']`
+  o `null` (factura no pendiente o descuento apagado); el porcentaje se aplica **solo al cobro** (`facturas.monto_base`),
+  sin incluir el cargo de gestión, la mora ni el costo de transacción; `calcularDescuentoPuntual()` lo usa al pagar y
   `crearCobro()` lo pasa a los correos `factura_administracion` / `factura_multa` (`descuento_monto`,
   `descuento_hasta`), que pintan un recuadro verde con el monto, la fecha y hora límite y el valor con descuento.
   Sin descuento el recuadro no aparece. El correo de multa recibe además `total` (multa + cargo de gestión):
