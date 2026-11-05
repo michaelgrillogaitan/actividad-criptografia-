@@ -44,9 +44,6 @@ try {
     error_log('[Wompi] Costos pagados: ' . $e->getMessage());
 }
 
-$diasDescuento  = (int) $fm->getParametro('dias_descuento_puntual');
-$pctDescuento   = $fm->getParametro('descuento_puntual');
-
 $pageTitle = 'Estado de Cuenta – Habbit';
 $filtro    = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'todos';
 
@@ -80,179 +77,306 @@ $totalDeuda = array_sum(array_map(
     fn($f) => $f['estado'] !== 'pagado' ? (float)$f['total'] : 0,
     $facturas
 ));
+
+// Contadores de las pestañas del semáforo (Todos, Pagados, Pendientes, En mora).
+$conteos = ['todos' => count($facturas), 'pagado' => 0, 'pendiente' => 0, 'mora' => 0];
+foreach ($facturas as $f) {
+    if (isset($conteos[$f['estado']])) {
+        $conteos[$f['estado']]++;
+    }
+}
+$hayMora       = $conteos['mora'] > 0;
+$hayPendientes = $conteos['pendiente'] > 0;
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
-<main class="p-6 min-h-screen">
-    <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
-        <div>
-            <h1 class="text-2xl font-bold text-dark">Estado de Cuenta</h1>
-            <p class="text-slate-500">Gestiona y paga tus obligaciones pendientes.</p>
+<main class="ec-page p-5 sm:p-6 min-h-screen">
+    <div class="mx-auto max-w-[1200px]">
+
+        <!-- Encabezado -->
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-dark tracking-tight">Estado de Cuenta</h1>
+                <p class="text-slate-500 mt-1">Gestiona y paga tus obligaciones pendientes.</p>
+            </div>
+            <a href="<?= BASE_URL ?>views/titular/estado_pdf.php"
+               target="_blank"
+               class="flex items-center gap-2 bg-white border border-slate-200 hover:border-danger text-slate-700 hover:text-danger px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm">
+                <i class="fa-solid fa-file-pdf text-danger text-lg"></i> Descargar Estado
+            </a>
         </div>
-        <a href="<?= BASE_URL ?>views/titular/estado_pdf.php"
-           target="_blank"
-           class="flex items-center gap-2 bg-white border border-slate-200 hover:border-danger text-slate-700 hover:text-danger px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
-            <i class="fa-solid fa-file-pdf text-danger"></i> Descargar Estado
-        </a>
-    </div>
 
-    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
+        <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
-    <!-- Pagos en línea que el banco todavía no confirma -->
-    <?php foreach ($pagosEnProceso as $p): ?>
-    <div class="bg-blue-50 border border-blue-200 text-blue-700 rounded-xl px-4 py-3 mb-5 flex items-center gap-2 text-sm">
-        <i class="fa-solid fa-spinner fa-spin"></i>
-        <span>
-            Tienes un pago en proceso de <b>$<?= number_format($p['monto_centavos'] / 100, 0, ',', '.') ?></b>
-            (<?= htmlspecialchars($p['concepto']) ?>). Se aplicará solo cuando el banco lo confirme:
-            no hace falta pagarlo de nuevo.
-        </span>
-    </div>
-    <?php endforeach; ?>
-
-    <!-- Banner de deuda -->
-    <?php if ($totalDeuda > 0): ?>
-    <div class="bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl p-5 mb-6 flex items-center justify-between shadow-lg">
-        <div>
-            <p class="text-red-100 text-sm">Saldo pendiente total</p>
-            <p class="text-3xl font-black">$<?= number_format($totalDeuda, 0, ',', '.') ?></p>
+        <!-- Aviso del estado general de la cuenta (mora / pendientes / al día) -->
+        <?php
+        if ($hayMora) {
+            $aviso = [
+                'clase'  => 'bg-red-50 border-red-200 text-red-700',
+                'icono'  => 'fa-circle-exclamation text-red-500',
+                'titulo' => '¡Ups! Tienes pagos en mora',
+                'texto'  => 'Te invitamos a ponerte al día',
+            ];
+        } elseif ($hayPendientes) {
+            $aviso = [
+                'clase'  => 'bg-amber-50 border-amber-200 text-amber-800',
+                'icono'  => 'fa-triangle-exclamation text-amber-500',
+                'titulo' => '¡Atención! Actualmente tienes pagos pendientes',
+                'texto'  => '',
+            ];
+        } else {
+            $aviso = [
+                'clase'  => 'bg-green-50 border-green-200 text-green-700',
+                'icono'  => 'fa-circle-check text-green-500',
+                'titulo' => '¡Felicidades! Estás al día en tus pagos',
+                'texto'  => '',
+            ];
+        }
+        ?>
+        <div class="ec-aviso <?= $aviso['clase'] ?> border rounded-xl px-4 py-3.5 mb-5 flex items-center gap-3 shadow-sm">
+            <i class="fa-solid <?= $aviso['icono'] ?> text-xl shrink-0"></i>
+            <p class="flex-1 text-[15px] leading-snug">
+                <span class="font-bold"><?= $aviso['titulo'] ?></span>
+                <?php if ($aviso['texto'] !== ''): ?>
+                <span class="font-normal opacity-90">· <?= $aviso['texto'] ?></span>
+                <?php endif; ?>
+            </p>
+            <button type="button" onclick="this.closest('.ec-aviso').remove()"
+                    class="shrink-0 p-1.5 rounded-lg hover:bg-black/5 transition opacity-70 hover:opacity-100"
+                    aria-label="Cerrar aviso">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
         </div>
-        <i class="fa-solid fa-triangle-exclamation text-red-200 text-5xl"></i>
-    </div>
-    <?php else: ?>
-    <div class="bg-gradient-to-r from-green-500 to-green-600 text-white rounded-2xl p-5 mb-6 flex items-center gap-4 shadow-lg">
-        <i class="fa-solid fa-circle-check text-4xl text-green-200"></i>
-        <div>
-            <p class="font-bold text-lg">¡Estás al día!</p>
-            <p class="text-green-100 text-sm">No tienes pagos pendientes.</p>
-        </div>
-    </div>
-    <?php endif; ?>
 
-    <!-- Filtros semáforo + orden del listado -->
-    <div class="flex flex-wrap items-center justify-between gap-x-4">
-    <div class="flex flex-wrap gap-2 mb-5">
+        <!-- Pagos en línea que el banco todavía no confirma -->
+        <?php foreach ($pagosEnProceso as $p): ?>
+        <div class="bg-blue-50 border border-blue-200 text-blue-700 rounded-xl px-4 py-3 mb-5 flex items-center gap-2 text-sm">
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            <span>
+                Tienes un pago en proceso de <b>$<?= number_format($p['monto_centavos'] / 100, 0, ',', '.') ?></b>
+                (<?= htmlspecialchars($p['concepto']) ?>). Se aplicará solo cuando el banco lo confirme:
+                no hace falta pagarlo de nuevo.
+            </span>
+        </div>
+        <?php endforeach; ?>
+
+        <!-- Saldo pendiente total -->
+        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1e8bff] to-[#0b63e5] text-white px-6 py-5 mb-6 shadow-lg shadow-blue-500/25">
+            <i class="fa-solid fa-building absolute -right-2 -bottom-5 text-[120px] text-white/10 pointer-events-none"></i>
+            <div class="relative flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7">
+                <div class="w-16 h-16 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-wallet text-2xl"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-blue-100 text-sm font-medium">Saldo pendiente total</p>
+                    <p class="text-4xl font-black leading-tight">$<?= number_format($totalDeuda, 0, ',', '.') ?></p>
+                </div>
+                <div class="sm:border-l sm:border-white/25 sm:pl-7 text-sm text-blue-50/90 max-w-xs">
+                    Este valor incluye tus obligaciones pendientes, cargos y descuentos.
+                </div>
+            </div>
+        </div>
+
+        <!-- Filtros semáforo + orden del listado -->
         <?php
         $filtros = [
-            'todos'     => ['label' => 'Todos',    'color' => 'bg-slate-100 text-slate-600'],
-            'pagado'    => ['label' => 'Pagados',   'color' => 'bg-green-100 text-green-700'],
-            'pendiente' => ['label' => 'Pendientes','color' => 'bg-yellow-100 text-yellow-700'],
-            'mora'      => ['label' => 'En mora',   'color' => 'bg-red-100 text-red-700'],
+            'todos'     => ['label' => 'Todos',      'inactivo' => 'bg-slate-50 text-slate-600 border-slate-200', 'activo' => 'bg-white text-blue-600 border-blue-500 shadow-sm'],
+            'pagado'    => ['label' => 'Pagados',    'inactivo' => 'bg-green-50 text-green-700 border-green-100', 'activo' => 'bg-white text-green-600 border-green-500 shadow-sm'],
+            'pendiente' => ['label' => 'Pendientes', 'inactivo' => 'bg-amber-50 text-amber-700 border-amber-100', 'activo' => 'bg-white text-amber-600 border-amber-500 shadow-sm'],
+            'mora'      => ['label' => 'En mora',    'inactivo' => 'bg-red-50 text-red-700 border-red-100',       'activo' => 'bg-white text-red-600 border-red-500 shadow-sm'],
         ];
-        foreach ($filtros as $val => $f):
-            $active = $filtro === $val ? 'ring-2 ring-offset-1 ring-slate-400' : '';
         ?>
-        <a href="?estado=<?= $val ?><?= $orden !== '' ? '&amp;orden=' . $orden : '' ?>"
-           class="px-4 py-1.5 rounded-full text-sm font-medium <?= $f['color'] ?> <?= $active ?> transition">
-            <?= $f['label'] ?>
-        </a>
-        <?php endforeach; ?>
-    </div>
-    <?php // Orden: se aplica al elegirlo y conserva el filtro de estado (y los filtros, el orden). ?>
-    <form method="GET" class="flex items-center gap-2 mb-5">
-        <input type="hidden" name="estado" value="<?= htmlspecialchars($filtro) ?>">
-        <label for="ordenFacturas" class="text-sm text-slate-500 whitespace-nowrap">Ordenar por</label>
-        <select id="ordenFacturas" name="orden" onchange="this.form.submit()"
-                class="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/40">
-            <?php foreach ($ordenes as $v => $l): ?>
-            <option value="<?= $v ?>" <?= $orden === $v ? 'selected' : '' ?>><?= $l ?></option>
-            <?php endforeach; ?>
-        </select>
-    </form>
-    </div>
-
-    <!-- Tabla de facturas. Celdas angostas (px-3) y la columna Descuento solo cuando el
-         descuento por pago puntual está encendido: así la columna Acción cabe sin deslizar. -->
-    <?php $hayDescuento = $diasDescuento > 0 && $pctDescuento > 0; ?>
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
-                    <tr>
-                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium">Estado</th>
-                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium">Concepto</th>
-                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium hidden xl:table-cell">Período</th>
-                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium">Vencimiento</th>
-                        <th class="px-3 py-3 whitespace-nowrap text-left font-medium">Fecha de pago</th>
-                        <th class="px-3 py-3 whitespace-nowrap text-right font-medium">Base</th>
-                        <th class="px-3 py-3 whitespace-nowrap text-right font-medium">Mora</th>
-                        <th class="px-3 py-3 whitespace-nowrap text-right font-medium">Total</th>
-                        <?php if ($hayDescuento): ?>
-                        <th class="px-3 py-3 whitespace-nowrap text-right font-medium text-green-600">Descuento</th>
-                        <?php endif; ?>
-                        <th class="px-3 py-3 whitespace-nowrap text-center font-medium sticky right-0 bg-slate-50">Acción</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-50">
-                    <?php if (empty($facturasFiltradas)): ?>
-                    <tr>
-                        <td colspan="<?= $hayDescuento ? 10 : 9 ?>" class="px-3 py-12 text-center text-slate-400">
-                            <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>
-                            No hay facturas para este filtro.
-                        </td>
-                    </tr>
-                    <?php endif; ?>
-
-                    <?php foreach ($facturasFiltradas as $f): ?>
-                    <?php
-                    $badge = match($f['estado']) {
-                        'pagado'    => 'bg-green-100 text-green-700',
-                        'mora'      => 'bg-red-100 text-red-700',
-                        default     => 'bg-yellow-100 text-yellow-700',
-                    };
-                    $dot = match($f['semaforo']) {
-                        'verde'    => 'semaforo-verde',
-                        'rojo'     => 'semaforo-rojo',
-                        default    => 'semaforo-amarillo',
-                    };
-                    $descuento = $fm->calcularDescuentoPuntual($f);
-                    $totalConDescuento = (float)$f['total'] - $descuento;
-                    ?>
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="px-3 py-4 whitespace-nowrap">
-                            <div class="flex items-center gap-2">
-                                <div class="w-2.5 h-2.5 rounded-full <?= $dot ?>"></div>
-                                <span class="<?= $badge ?> text-xs font-medium px-2 py-0.5 rounded-full capitalize">
-                                    <?= $f['estado'] ?>
-                                </span>
-                            </div>
-                        </td>
-                        <td class="px-3 py-4 font-medium text-dark"><?= htmlspecialchars($f['concepto']) ?></td>
-                        <td class="px-3 py-4 whitespace-nowrap text-slate-500 hidden xl:table-cell"><?= habbit_fecha_es('M Y', $f['periodo']) ?></td>
-                        <td class="px-3 py-4 whitespace-nowrap text-slate-500"><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
-                        <td class="px-3 py-4 whitespace-nowrap <?= !empty($f['fecha_pago']) ? 'text-green-600 font-medium' : 'text-slate-300' ?>"><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
-                        <td class="px-3 py-4 whitespace-nowrap text-right">$<?= number_format($f['monto_base'], 0, ',', '.') ?></td>
-                        <td class="px-3 py-4 whitespace-nowrap text-right <?= $f['mora_acumulada'] > 0 ? 'text-red-600 font-medium' : 'text-slate-400' ?>">
-                            $<?= number_format($f['mora_acumulada'], 0, ',', '.') ?>
-                        </td>
-                        <td class="px-3 py-4 whitespace-nowrap text-right font-bold text-dark">$<?= number_format($f['total'], 0, ',', '.') ?></td>
-                        <?php if ($hayDescuento): ?>
-                        <td class="px-3 py-4 whitespace-nowrap text-right">
-                            <?php if ($descuento > 0): ?>
-                            <span class="text-green-600 font-semibold text-sm">-$<?= number_format($descuento, 0, ',', '.') ?></span>
-                            <?php else: ?>
-                            <span class="text-slate-300 text-xs">—</span>
-                            <?php endif; ?>
-                        </td>
-                        <?php endif; ?>
-                        <td class="px-3 py-4 whitespace-nowrap text-center sticky right-0 bg-white">
-                            <?php if ($f['estado'] !== 'pagado'): ?>
-                            <button onclick="abrirFactura(<?= (int) $f['id'] ?>)"
-                                    class="bg-primary hover:bg-blue-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition whitespace-nowrap">
-                                <?= $wompiActivo ? 'Pagar' : 'Ver factura' ?>
-                            </button>
-                            <?php else: ?>
-                            <button onclick="abrirFactura(<?= (int) $f['id'] ?>)"
-                                    class="bg-green-500 hover:bg-green-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition whitespace-nowrap">
-                                Ver factura
-                            </button>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex flex-wrap gap-2">
+                <?php foreach ($filtros as $val => $f): ?>
+                <a href="?estado=<?= $val ?><?= $orden !== '' ? '&amp;orden=' . $orden : '' ?>"
+                   class="inline-flex items-center gap-1 px-4 py-1.5 rounded-full border text-sm font-semibold transition <?= $filtro === $val ? $f['activo'] : $f['inactivo'] ?>">
+                    <?= $f['label'] ?> <span class="font-normal opacity-75">(<?= $conteos[$val] ?>)</span>
+                </a>
+                <?php endforeach; ?>
+            </div>
+            <?php // Orden: se aplica al elegirlo y conserva el filtro de estado (y los filtros, el orden). ?>
+            <form method="GET" class="flex items-center gap-2">
+                <input type="hidden" name="estado" value="<?= htmlspecialchars($filtro) ?>">
+                <label for="ordenFacturas" class="text-sm text-slate-500 whitespace-nowrap">Ordenar por</label>
+                <select id="ordenFacturas" name="orden" onchange="this.form.submit()"
+                        class="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <?php foreach ($ordenes as $v => $l): ?>
+                    <option value="<?= $v ?>" <?= $orden === $v ? 'selected' : '' ?>><?= $l ?></option>
                     <?php endforeach; ?>
-                </tbody>
-            </table>
+                </select>
+            </form>
+        </div>
+
+        <!-- Tabla de facturas -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[920px] text-sm">
+                    <thead class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wide">
+                        <tr>
+                            <th class="px-4 py-3 whitespace-nowrap text-left font-semibold">Estado</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-left font-semibold">Concepto</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-left font-semibold hidden lg:table-cell">Período</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Valor base</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Intereses</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Descuento</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Total a pagar</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Fecha de pago</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-center font-semibold">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <?php if (empty($facturasFiltradas)): ?>
+                        <tr>
+                            <td colspan="9" class="px-4 py-12 text-center text-slate-400">
+                                <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>
+                                No hay facturas para este filtro.
+                            </td>
+                        </tr>
+                        <?php endif; ?>
+
+                        <?php foreach ($facturasFiltradas as $f):
+                            $badge = match($f['estado']) {
+                                'pagado'    => 'bg-green-100 text-green-700',
+                                'mora'      => 'bg-red-100 text-red-700',
+                                default     => 'bg-yellow-100 text-yellow-700',
+                            };
+                            $dot = match($f['semaforo']) {
+                                'verde'    => 'semaforo-verde',
+                                'rojo'     => 'semaforo-rojo',
+                                default    => 'semaforo-amarillo',
+                            };
+                            $etiqueta = match($f['estado']) {
+                                'pagado'    => 'Pagado',
+                                'mora'      => 'En mora',
+                                default     => 'Pendiente',
+                            };
+                            $descuento         = $fm->calcularDescuentoPuntual($f);
+                            $totalConDescuento = (float) $f['total'] - $descuento;
+                            $idFila            = (int) $f['id'];
+                        ?>
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-4 whitespace-nowrap">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full <?= $dot ?>"></div>
+                                    <span class="<?= $badge ?> text-xs font-semibold px-2.5 py-0.5 rounded-full">
+                                        <?= $etiqueta ?>
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 font-semibold text-dark"><?= htmlspecialchars($f['concepto']) ?></td>
+                            <td class="px-4 py-4 whitespace-nowrap text-slate-500 hidden lg:table-cell"><?= habbit_fecha_es('M Y', $f['periodo']) ?></td>
+                            <td class="px-4 py-4 whitespace-nowrap text-right text-slate-600">$<?= number_format($f['monto_base'], 0, ',', '.') ?></td>
+                            <td class="px-4 py-4 whitespace-nowrap text-right <?= $f['mora_acumulada'] > 0 ? 'text-red-600 font-semibold' : 'text-slate-400' ?>">
+                                $<?= number_format($f['mora_acumulada'], 0, ',', '.') ?>
+                            </td>
+                            <td class="px-4 py-4 whitespace-nowrap text-right">
+                                <?php if ($descuento > 0): ?>
+                                <span class="text-green-600 font-semibold">-$<?= number_format($descuento, 0, ',', '.') ?></span>
+                                <?php else: ?>
+                                <span class="text-slate-400">$0</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="px-4 py-4 whitespace-nowrap text-right">
+                                <p class="font-bold text-dark">$<?= number_format($totalConDescuento, 0, ',', '.') ?></p>
+                                <button type="button" onclick="toggleDetalle(<?= $idFila ?>)"
+                                        class="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline">
+                                    Ver detalle
+                                    <i id="chevron-<?= $idFila ?>" class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200"></i>
+                                </button>
+                            </td>
+                            <td class="px-4 py-4 whitespace-nowrap text-right <?= !empty($f['fecha_pago']) ? 'text-green-600 font-semibold' : 'text-slate-400' ?>">
+                                <?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?>
+                            </td>
+                            <td class="px-4 py-4 whitespace-nowrap text-center">
+                                <?php if ($f['estado'] !== 'pagado'): ?>
+                                <button onclick="abrirFactura(<?= $idFila ?>)"
+                                        class="bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap">
+                                    <?= $wompiActivo ? 'Pagar' : 'Ver factura' ?>
+                                </button>
+                                <?php else: ?>
+                                <button onclick="abrirFactura(<?= $idFila ?>)"
+                                        class="bg-green-500 hover:bg-green-600 text-white text-xs font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap">
+                                    Ver factura
+                                </button>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+
+                        <!-- Detalle del cobro: se despliega con «Ver detalle» -->
+                        <tr id="detalle-<?= $idFila ?>" data-detalle class="hidden">
+                            <td colspan="9" class="px-4 pb-5 pt-0">
+                                <div class="rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5">
+                                    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between mb-4">
+                                        <div class="flex items-start gap-3">
+                                            <div class="w-10 h-10 rounded-xl bg-white/70 text-blue-500 flex items-center justify-center shrink-0">
+                                                <i class="fa-solid fa-building"></i>
+                                            </div>
+                                            <div>
+                                                <p class="font-bold text-dark leading-tight">Detalle del cobro</p>
+                                                <p class="text-sm text-slate-500">Desglose de los conceptos que conforman el total a pagar.</p>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-start gap-2 text-xs text-slate-500 lg:max-w-[300px] lg:pt-1">
+                                            <i class="fa-solid fa-circle-info text-blue-400 mt-0.5 shrink-0"></i>
+                                            <span>Verás siempre el total a pagar y podrás consultar el detalle antes de confirmar tu pago.</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="overflow-hidden rounded-xl border border-blue-100 bg-white">
+                                        <table class="w-full text-sm">
+                                            <thead>
+                                                <tr class="border-b border-slate-100 text-[11px] uppercase tracking-wide text-slate-400">
+                                                    <th class="px-4 py-2.5 text-left font-semibold">Concepto</th>
+                                                    <th class="px-4 py-2.5 text-right font-semibold">Valor</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100">
+                                                <tr>
+                                                    <td class="px-4 py-2 text-slate-600">
+                                                        <i class="fa-solid fa-house w-5 text-center text-slate-400 mr-1"></i> Administración
+                                                    </td>
+                                                    <td class="px-4 py-2 text-right text-slate-700">$<?= number_format($f['monto_base'], 0, ',', '.') ?></td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="px-4 py-2 text-slate-600">
+                                                        <i class="fa-solid fa-gears w-5 text-center text-slate-400 mr-1"></i> Servicio Habbit
+                                                    </td>
+                                                    <td class="px-4 py-2 text-right text-slate-700">$<?= number_format($f['cargo_gestion'], 0, ',', '.') ?></td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="px-4 py-2 text-slate-600">
+                                                        <i class="fa-solid fa-percent w-5 text-center text-slate-400 mr-1"></i> Intereses
+                                                    </td>
+                                                    <td class="px-4 py-2 text-right text-slate-700">$<?= number_format($f['mora_acumulada'], 0, ',', '.') ?></td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="px-4 py-2 text-slate-600">
+                                                        <i class="fa-solid fa-tag w-5 text-center text-slate-400 mr-1"></i> Descuento
+                                                    </td>
+                                                    <td class="px-4 py-2 text-right <?= $descuento > 0 ? 'text-green-600 font-semibold' : 'text-slate-700' ?>">
+                                                        <?= $descuento > 0 ? '-$' . number_format($descuento, 0, ',', '.') : '$0' ?>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                            <tfoot>
+                                                <tr class="border-t-2 border-blue-100 bg-blue-50 font-bold text-dark">
+                                                    <td class="px-4 py-2.5">
+                                                        <i class="fa-solid fa-list w-5 text-center text-blue-400 mr-1"></i> Total a pagar
+                                                    </td>
+                                                    <td class="px-4 py-2.5 text-right">$<?= number_format($totalConDescuento, 0, ',', '.') ?></td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </main>
@@ -261,6 +385,12 @@ $totalDeuda = array_sum(array_map(
      clases bg-white/bg-slate de Tailwind, para que se vea como documento en papel
      también en modo oscuro (dark.css repinta esas clases) y al imprimir. -->
 <style>
+    /* Fondo suave verde/azul del estado de cuenta (igual que el diseño de referencia). */
+    .ec-page { background: linear-gradient(135deg, #f1fbf5 0%, #f7fcfb 45%, #eef6ff 100%); }
+    html.dark .ec-page { background: transparent; }
+    .ec-aviso { animation: ecAviso .25s ease-out; }
+    @keyframes ecAviso { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
+
     .fac-doc { background:#fff; color:#111827; font-size:14px; line-height:1.45; }
     .fac-doc * { color:inherit; }
     .fac-brand { color:#0b4ea2 !important; }
@@ -535,6 +665,20 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
 </div>
 
 <script>
+// Muestra u oculta el desglose de una factura. Solo queda abierto un detalle a la vez,
+// igual que en el diseño: al abrir otro se cierra el anterior.
+function toggleDetalle(id) {
+    const fila = document.getElementById('detalle-' + id);
+    if (!fila) return;
+    const abrir = fila.classList.contains('hidden');
+    document.querySelectorAll('[data-detalle]').forEach(r => r.classList.add('hidden'));
+    document.querySelectorAll('[id^="chevron-"]').forEach(i => i.classList.remove('rotate-180'));
+    if (abrir) {
+        fila.classList.remove('hidden');
+        document.getElementById('chevron-' + id)?.classList.add('rotate-180');
+    }
+}
+
 function abrirFactura(id) {
     let monto = null, pagada = false;
     document.querySelectorAll('#modalPago .fac-doc').forEach(doc => {

@@ -248,9 +248,12 @@ class ImportController {
      * Placas de una celda de las columnas carro / moto. Devuelve la lista de placas o un
      * string con el error.
      *   ""                       → sin vehículos
-     *   "ABC123"                 → un vehículo
+     *   "ABC123" / "ABC 123"     → un vehículo (los espacios internos se ignoran al limpiar)
      *   "1.ABC123 2.DEF456"      → varios, numerados (separados por espacio, coma, «;» o Enter)
-     * Cada placa se limpia como en el perfil: mayúsculas, solo letras, números y «-», máx. 10.
+     *   "1. ABC 123 2. DEF 456"  → varios, con espacios dentro de cada placa
+     * Los números con punto marcan dónde empieza cada vehículo: todo lo que queda hasta la
+     * siguiente marca es la placa, por eso puede llevar espacios. Cada placa se limpia como
+     * en el perfil: mayúsculas, solo letras, números y «-», máximo 10 caracteres.
      */
     private function leerPlacas(string $celda): array|string {
         $celda = trim($celda);
@@ -259,32 +262,40 @@ class ImportController {
         }
 
         if (preg_match('/^\s*\d+\s*\./', $celda)) {
-            // Numeradas: «1.ABC123 2.DEF456»
-            preg_match_all('/(\d+)\s*\.\s*([^\s,;]+)/u', $celda, $m, PREG_SET_ORDER);
-            $resto = trim(preg_replace('/(\d+)\s*\.\s*([^\s,;]+)/u', '', $celda), " \t\n\r,;");
-            if ($resto !== '') {
-                return "no se entiende «{$resto}». Usa el formato 1.ABC123 2.DEF456";
-            }
+            // Numeradas: «1.ABC123 2.DEF456» o «1. ABC 123 2. DEF 456». Se corta en cada
+            // marca «N.» y el texto entre marcas es la placa completa (con sus espacios).
+            preg_match_all('/(\d+)\s*\./', $celda, $marcas, PREG_OFFSET_CAPTURE);
             $placas = [];
-            foreach ($m as $k => [, $num, $placa]) {
+            $total  = count($marcas[0]);
+            for ($k = 0; $k < $total; $k++) {
+                $num    = $marcas[1][$k][0];
+                $inicio = $marcas[0][$k][1] + strlen($marcas[0][$k][0]);
+                $fin    = $k + 1 < $total ? $marcas[0][$k + 1][1] : strlen($celda);
+                $placa  = trim(substr($celda, $inicio, $fin - $inicio), " \t\n\r,;");
                 if ((int) $num !== $k + 1) {
                     return "la numeración debe ir 1, 2, 3… en orden (se encontró {$num}. en la posición " . ($k + 1) . ').';
+                }
+                if ($placa === '') {
+                    return "falta la placa del vehículo {$num}.";
                 }
                 $placas[] = $placa;
             }
         } else {
-            // Sin numerar solo se admite una placa
-            if (preg_match('/[\s,;]/', $celda)) {
-                return "hay más de una placa sin numerar. Si son varios vehículos escríbelos así: 1.ABC123 2.DEF456";
+            // Sin numerar: una sola placa. Se permiten espacios dentro de ella («ABC 123»).
+            // Una coma, un «;» o un texto que al limpiarse pase de 10 caracteres indica que
+            // en realidad hay varias placas y falta numerarlas.
+            $placa = trim($celda, " \t\n\r,;");
+            if (preg_match('/[,;]/', $placa) || strlen($this->limpiarPlaca($placa)) > 10) {
+                return 'hay más de una placa sin numerar. Si son varios vehículos escríbelos así: 1.ABC123 2.DEF456';
             }
-            $placas = [$celda];
+            $placas = [$placa];
         }
 
         if (count($placas) > ParqueaderoModel::MAX_VEHICULOS_POR_TIPO) {
             return 'máximo ' . ParqueaderoModel::MAX_VEHICULOS_POR_TIPO . ' vehículos por tipo.';
         }
         foreach ($placas as $i => $placa) {
-            $limpia = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', $placa));
+            $limpia = $this->limpiarPlaca($placa);
             if (strlen($limpia) < 3 || strlen($limpia) > 10) {
                 return "la placa «{$placa}» no es válida (de 3 a 10 letras, números o guiones).";
             }
@@ -294,6 +305,11 @@ class ImportController {
             return 'hay placas repetidas.';
         }
         return $placas;
+    }
+
+    /** Limpia una placa igual que el perfil: mayúsculas, solo letras, números y guiones. */
+    private function limpiarPlaca(string $placa): string {
+        return strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', $placa));
     }
 
     private function leerCSV(string $path): array {

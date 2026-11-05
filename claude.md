@@ -379,8 +379,9 @@ muestra **cuántos vehículos tiene en total y la placa de cada uno**, con ícon
 ### Importación masiva con placas
 
 La plantilla de `importar_usuarios` trae las columnas **`carro`** y **`moto`** en lugar de `tipo_vehiculo`:
-la placa sola si es un vehículo (`ABC123`) o numeradas si son varios (`1.ABC123 2.DEF456`, separadas por
-espacio, coma, `;` o Enter dentro de la celda). `ImportController::leerPlacas()` las valida (numeración 1, 2, 3…
+la placa sola si es un vehículo (`ABC123` o con espacios, `ABC 123`) o numeradas si son varios
+(`1.ABC123 2.DEF456`, separadas por espacio, coma, `;` o Enter dentro de la celda; también se aceptan espacios
+dentro de cada placa, `1.ABC 123 2.DEF 456`). `ImportController::leerPlacas()` las valida (numeración 1, 2, 3…
 en orden, 3–10 caracteres, sin repetidas, máx. `MAX_VEHICULOS_POR_TIPO`) y las limpia igual que el perfil; una
 celda que no entiende rechaza la fila con el motivo. El tipo (`carro`/`moto`/`ambos`/`ninguno`) se deduce de
 qué columnas traen placas, y se guardan con `ParqueaderoModel::guardarVehiculos()`, así que cuentan como el

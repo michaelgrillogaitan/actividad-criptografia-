@@ -189,8 +189,8 @@ $pageTitle = 'Importar Usuarios – Habbit';
                         ['torre',               'text-warning',    'Obligatorio para titular · se crea automáticamente si no existe'],
                         ['apartamento',         'text-warning',    'Obligatorio para titular · p.ej: 101 · se crea si no existe'],
                         ['dia_cobro',           'text-warning',    'Obligatorio para titular · 1–28'],
-                        ['carro',               'text-slate-400',  'Opcional · placa del carro del titular (ABC123). Si tiene varios: 1.ABC123 2.DEF456 (máx. 5)'],
-                        ['moto',                'text-slate-400',  'Opcional · placa de la moto, mismo formato. El tipo de vehículo se deduce de estas dos columnas'],
+                        ['carro',               'text-slate-400',  'Opcional · placa del carro (ABC123 o ABC 123). Si tiene varios: 1.ABC123 2.DEF456 (máx. 5)'],
+                        ['moto',                'text-slate-400',  'Opcional · placa de la moto, mismo formato (se aceptan espacios). El tipo de vehículo se deduce de estas dos columnas'],
                     ];
                     foreach ($cols as [$col, $color, $desc]):
                     ?>
