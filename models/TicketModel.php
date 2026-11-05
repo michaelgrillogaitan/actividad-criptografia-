@@ -88,7 +88,10 @@ class TicketModel extends BaseModel {
     }
 
     public function getByUsuario(int $usuarioId, array $filtros = []): array {
-        $where  = ["t.creado_por = ?", "t.status_archivado = 0"];
+        // Por defecto solo las vigentes; con 'archivados' se consulta el archivo
+        // (mismo patrón que getPorDestino() para los listados del staff).
+        $archivadas = !empty($filtros['archivados']) ? 1 : 0;
+        $where  = ["t.creado_por = ?", "t.status_archivado = $archivadas"];
         $params = [$usuarioId];
 
         if (!empty($filtros['estado'])) {

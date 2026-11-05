@@ -433,8 +433,9 @@ El recorrido:
 
 Al resolver, `VehiculoController::resolver()` llama a **`TicketModel::cerrarSinArchivar()`**, no a
 `cambiarEstado()`. El motivo es concreto: `cambiarEstado()` con `tramitado` pone `status_archivado = 1`, y
-`getByUsuario()` filtra `status_archivado = 0` — la solicitud **desaparecía de «Mis Solicitudes» del titular
-justo cuando le llegaba el código**, que es donde tiene que leerlo.
+`getByUsuario()` oculta por defecto las archivadas (`status_archivado = 0`) — la solicitud **desaparecía de
+«Mis Solicitudes» del titular justo cuando le llegaba el código**, que es donde tiene que leerlo. Ahora sigue
+disponible en la pestaña «Archivadas» de esa vista.
 
 `TicketModel::archivarPermisosVehiculoVencidos()` la archiva **24 h después de `cerrado_en`**, no de la
 creación: contar desde la creación escondería una solicitud que el admin todavía no revisó. Una pendiente
@@ -823,6 +824,12 @@ Al crear una solicitud, el usuario solo escoge **categoría** + **descripción**
 Cada tarjeta de `titular/mis_tickets.php` muestra el **número de la solicitud** (`#id`, el mismo que ve el
 staff en su tabla) arriba a la derecha, y sobre la etiqueta de estado el rótulo **«Acciones tomadas»**.
 
+La vista tiene dos pestañas: **Activas** (por defecto) y **Archivadas** (`?archivadas=1`). Las solicitudes que
+Administración o Convivencia terminan se archivan y salen de «Activas», pero el titular las conserva en
+«Archivadas» con su estado final, respuestas y documentos. El filtro se pasa al modelo como
+`$filtros['archivados']` (mismo patrón que los listados del staff) y el formulario de filtros conserva la
+pestaña con un campo oculto. En un caso escalado la tarjeta pinta `estado_admin`, igual que la vista del staff.
+
 ### Filtros responsive en las vistas de solicitudes
 
 En celular los filtros de `administrador/tickets.php`, `contador/tickets.php` y `convivencia/tickets.php` son una
@@ -972,7 +979,8 @@ Cuando Convivencia escala un caso, **la solicitud pasa a tener dos estados a la 
 anterior lo desarchiva. Una solicitud archivada desaparece de todos los listados normales —incluido el
 del titular, que filtra `status_archivado = 0`— y solo se consulta con el checkbox «Ver archivadas» de
 las vistas de Administrador y Convivencia (`?archivadas=1` → `$filtros['archivados']` en
-`TicketModel::getPorDestino()`). Ambos estados son también «finales» para `habbit_estado_ticket_es_final()`,
+`TicketModel::getPorDestino()`) o con la pestaña «Archivadas» de «Mis Solicitudes» del titular
+(`TicketModel::getByUsuario()`). Ambos estados son también «finales» para `habbit_estado_ticket_es_final()`,
 así que fijan `cerrado_en`.
 
 ### Documentos de proceso (v16 · destinatario en v17)
@@ -2265,7 +2273,7 @@ falta generar llaves nuevas de Wompi y hacer un pago real de principio a fin (ve
 - Noticias con toggle de notificaciones por titular
 - Sistema de Solicitudes/Tickets rediseñado (v11): prioridad automática por categoría (el usuario no la elige ni la ve), enrutamiento a Administrador/Contador/Convivencia según categoría, excepción de visibilidad para casos graves de Convivencia (solo lectura para admin), escalamiento Convivencia→Admin con transferencia de control, nueva vista de gestión para Contador
 - Ciclo de estados propio del Administrador (v16): En Revisión → En Trámite → Tramitado / Terminado para las solicitudes con `destino_rol='administrador'` (el Contador conserva Abierto/En proceso/Cerrado)
-- Archivado automático (v16): pasar un caso a «Tramitado / Terminado» (Admin) o «Archivado» (Convivencia) marca `status_archivado = 1` y saca la solicitud de todos los listados; se recupera con el filtro «Ver archivadas» de Admin y Convivencia
+- Archivado automático (v16): pasar un caso a «Tramitado / Terminado» (Admin) o «Archivado» (Convivencia) marca `status_archivado = 1` y saca la solicitud de todos los listados; se recupera con el filtro «Ver archivadas» de Admin y Convivencia y con la pestaña «Archivadas» de «Mis Solicitudes» del titular
 - Documentos de proceso en solicitudes (v16-v17): administrador y convivencia adjuntan comprobantes PDF/Word **internos** (nunca salen del staff), y el contador adjunta documentos **dirigidos al propietario**, que los descarga desde «Mis Solicitudes». Todos se guardan fuera del alcance web directo y solo se sirven, tras revalidar rol y destinatario, por `routes/tickets.php?action=descargar_documento`
 - Ciclo de estados propio para casos de Convivencia (v13): 8 estados (En Revisión de Convivencia → ... → Archivado) en vez de Abierto/En proceso/Cerrado, visibles para Convivencia, Administrador (casos escalados) y el titular que reportó; edición sigue la misma regla de propiedad que el escalamiento (Convivencia edita hasta que se escala a Admin, luego solo Admin)
 - Aviso de "reporte responsable" antes de crear una solicitud: al titular le aparece un modal con el aviso al entrar a "Nueva solicitud", que debe aceptar ("Acepto los términos") antes de ver el formulario

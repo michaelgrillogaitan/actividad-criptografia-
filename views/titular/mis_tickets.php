@@ -7,9 +7,13 @@ require_once __DIR__ . '/../../models/TrasteoModel.php';
 Auth::requerir('titular');
 
 $tm      = new TicketModel();
+// Las solicitudes terminadas por Administración o Convivencia se archivan y salen
+// del listado normal; con este filtro el titular puede consultarlas.
+$verArchivadas = !empty(filter_input(INPUT_GET, 'archivadas', FILTER_SANITIZE_NUMBER_INT));
 $filtros = [
     'estado'      => filter_input(INPUT_GET, 'estado',      FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
     'categoria_id'=> filter_input(INPUT_GET, 'categoria_id', FILTER_SANITIZE_SPECIAL_CHARS) ?? '',
+    'archivados'  => $verArchivadas ? 1 : 0,
 ];
 $categorias  = $tm->getCategorias('titular');
 // Igual que en la vista del admin: archiva las autorizaciones de vehículo
@@ -28,21 +32,38 @@ $pageTitle = 'Mis Solicitudes – Habbit';
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
-    <div class="flex items-center justify-between mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
             <h1 class="text-2xl font-bold text-dark">Mis Solicitudes</h1>
-            <p class="text-slate-500">Seguimiento de tus reportes e incidencias.</p>
+            <p class="text-slate-500"><?= $verArchivadas ? 'Solicitudes que Administración o Convivencia ya terminaron.' : 'Seguimiento de tus reportes e incidencias.' ?></p>
         </div>
-        <a href="<?= BASE_URL ?>views/celador/crear_ticket.php"
-           class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
-            <i class="fa-solid fa-plus"></i> Nueva solicitud
-        </a>
+        <div class="flex flex-wrap items-center gap-2 no-print">
+            <div class="flex rounded-xl overflow-hidden border border-slate-200">
+                <a href="mis_tickets.php"
+                   class="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold transition
+                          <?= $verArchivadas ? 'bg-white text-slate-600 hover:bg-slate-50' : 'bg-primary text-white' ?>">
+                    <i class="fa-solid fa-inbox text-xs"></i> Activas
+                </a>
+                <a href="mis_tickets.php?archivadas=1"
+                   class="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold transition
+                          <?= $verArchivadas ? 'bg-primary text-white' : 'bg-white text-slate-600 hover:bg-slate-50' ?>">
+                    <i class="fa-solid fa-box-archive text-xs"></i> Archivadas
+                </a>
+            </div>
+            <a href="<?= BASE_URL ?>views/celador/crear_ticket.php"
+               class="bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition shadow-lg shadow-primary/30 flex items-center gap-2">
+                <i class="fa-solid fa-plus"></i> Nueva solicitud
+            </a>
+        </div>
     </div>
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <!-- Filtros -->
     <form method="GET" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-5 flex flex-wrap gap-3 items-end">
+        <?php if ($verArchivadas): ?>
+        <input type="hidden" name="archivadas" value="1">
+        <?php endif; ?>
         <div>
             <label for="titEstado" class="block text-xs font-medium text-slate-500 mb-1">Estado</label>
             <select id="titEstado" name="estado" class="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
@@ -68,7 +89,8 @@ $pageTitle = 'Mis Solicitudes – Habbit';
         <button type="submit" class="bg-primary text-white px-4 py-2 rounded-xl text-sm hover:bg-blue-500 transition">
             <i class="fa-solid fa-filter mr-1.5"></i>Filtrar
         </button>
-        <a href="mis_tickets.php" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
+        <a href="<?= $verArchivadas ? 'mis_tickets.php?archivadas=1' : 'mis_tickets.php' ?>"
+           class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition">
             Limpiar
         </a>
         <span class="ml-auto text-sm text-slate-400"><?= count($tickets) ?> resultado(s)</span>
@@ -76,14 +98,21 @@ $pageTitle = 'Mis Solicitudes – Habbit';
 
     <?php if (empty($tickets)): ?>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">
-        <i class="fa-solid fa-ticket text-slate-200 text-6xl mb-4"></i>
-        <p class="text-slate-500 font-medium">No tienes solicitudes registradas</p>
-        <p class="text-slate-400 text-sm mb-5">Reporta una incidencia usando el botón de arriba.</p>
+        <i class="fa-solid <?= $verArchivadas ? 'fa-box-archive' : 'fa-ticket' ?> text-slate-200 text-6xl mb-4"></i>
+        <p class="text-slate-500 font-medium"><?= $verArchivadas ? 'No tienes solicitudes archivadas' : 'No tienes solicitudes registradas' ?></p>
+        <p class="text-slate-400 text-sm mb-5"><?= $verArchivadas ? 'Aquí aparecerán las solicitudes que Administración o Convivencia hayan terminado.' : 'Reporta una incidencia usando el botón de arriba.' ?></p>
     </div>
     <?php else: ?>
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <?php foreach ($tickets as $t): ?>
-        <?php $ec = habbit_catalogo_estados_ticket()[$t['estado']] ?? ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'dot' => 'bg-slate-400', 'label' => ucfirst($t['estado'])]; ?>
+        <?php
+        // En un caso escalado a Administración, el estado que manda es `estado_admin`;
+        // el `estado` de Convivencia queda como historial (igual que en la vista del staff).
+        $estadoMostrado = !empty($t['escalado_admin']) && !empty($t['estado_admin'])
+                        ? $t['estado_admin']
+                        : $t['estado'];
+        $ec = habbit_catalogo_estados_ticket()[$estadoMostrado] ?? ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'dot' => 'bg-slate-400', 'label' => ucfirst($estadoMostrado)];
+        ?>
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col gap-3">
             <!-- Cabecera -->
             <div class="flex items-start justify-between gap-2">
@@ -208,7 +237,7 @@ $pageTitle = 'Mis Solicitudes – Habbit';
                 </div>
                 <?php endif; ?>
 
-                <?php if (!habbit_estado_ticket_es_final($t['estado'])): ?>
+                <?php if (!habbit_estado_ticket_es_final($estadoMostrado)): ?>
                 <form method="POST" action="<?= BASE_URL ?>routes/tickets.php?action=responder" class="flex gap-2">
                     <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
                     <?= Auth::campoCsrf() ?>
