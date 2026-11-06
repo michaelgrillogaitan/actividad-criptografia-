@@ -5,6 +5,9 @@ require_once __DIR__ . '/../../models/TicketModel.php';
 
 Auth::requerir('contador');
 
+// Rol del listado para los botones PDF / Excel de los filtros (_filtros_solicitudes.php).
+$filtroExportRol = 'contador';
+
 $tm         = new TicketModel();
 [$fechaDesde, $fechaHasta] = habbit_sol_rango_get();
 

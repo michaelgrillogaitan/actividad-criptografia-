@@ -376,10 +376,20 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                             <option value="mora">En mora</option>
                         </select>
                     </div>
-                    <button onclick="descargarReportePeriodo()"
-                            class="w-full flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-medium transition">
-                        <i class="fa-solid fa-download text-primary"></i> Descargar
-                    </button>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="descargarReportePeriodo('pdf')"
+                                class="flex items-center justify-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 py-2.5 rounded-xl text-sm font-medium transition">
+                            <i class="fa-solid fa-file-pdf"></i> PDF
+                        </button>
+                        <button onclick="descargarReportePeriodo('excel')"
+                                class="flex items-center justify-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 py-2.5 rounded-xl text-sm font-medium transition">
+                            <i class="fa-solid fa-file-excel"></i> Excel
+                        </button>
+                        <button onclick="descargarReportePeriodo('csv')"
+                                class="flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-medium transition">
+                            <i class="fa-solid fa-file-csv text-primary"></i> CSV
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -1051,14 +1061,19 @@ document.getElementById('formNuevoCobro')?.querySelector('[name="concepto_id"]')
     if (val) setVal('montoCobro', val);
 });
 
-// ── Reportes: descargar CSV por periodo ──
-function descargarReportePeriodo() {
+// ── Reportes: descargar CSV/PDF/Excel por periodo ──
+function descargarReportePeriodo(formato) {
+    const fmt    = formato || 'csv';
     const desde  = document.getElementById('rptDesde')?.value ?? '';
     const hasta  = document.getElementById('rptHasta')?.value ?? '';
     const estado = document.getElementById('rptEstado')?.value ?? '';
-    let url = BASE_URL + 'views/contador/exportar.php?format=csv&desde=' + desde + '&hasta=' + hasta;
+    let url = BASE_URL + 'views/contador/exportar.php?format=' + fmt + '&desde=' + desde + '&hasta=' + hasta;
     if (estado) url += '&estado=' + estado;
-    window.location.href = url;
+    if (fmt === 'pdf') {
+        window.open(url, '_blank');
+    } else {
+        window.location.href = url;
+    }
 }
 
 // ── Reporte: cargar aptos según torre ──

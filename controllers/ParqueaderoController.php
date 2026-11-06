@@ -207,7 +207,59 @@ class ParqueaderoController {
     public function reporte(): void {
         Auth::requerir('administrador');
         $filas = $this->pm->getReporteParqueaderos();
+
+        // Mismo reporte en Excel real (.xlsx). El PDF se obtiene imprimiendo la vista.
+        $formato = filter_input(INPUT_GET, 'format', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
+        if ($formato === 'excel') {
+            $this->descargarReporteExcel($filas);
+            return;
+        }
+
         include_once __DIR__ . '/../views/administrador/reporte_parqueaderos.php';
+    }
+
+    /** Descarga el inventario de parqueaderos en .xlsx (una fila por puesto). */
+    private function descargarReporteExcel(array $filas): void {
+        require_once __DIR__ . '/../services/XlsxWriter.php';
+
+        $etiquetaVehiculo = fn(?string $t) => match ($t) {
+            'carro' => 'Carro',
+            'moto'  => 'Moto',
+            'ambos' => 'Carro y moto',
+            default => '—',
+        };
+
+        $xlsx = new XlsxWriter();
+        $xlsx->addSheet('Parqueaderos');
+        $xlsx->setColumnTypes([
+            'string','string','string','string','string','string','string',
+            'string','string','string','string','string','string',
+        ]);
+        $xlsx->addRow([
+            'Zona', 'Tipo', 'Puesto', 'Estado', 'Torre', 'Apto', 'Titular',
+            'Documento', 'Teléfono', 'Vehículo', 'Placa', 'Desde', 'Asignación',
+        ], true);
+
+        foreach ($filas as $f) {
+            $ocupado = !empty($f['titular_nombre']);
+            $xlsx->addRow([
+                (string) $f['zona'],
+                ucfirst((string) $f['tipo_zona']),
+                (string) $f['puesto'],
+                $ocupado ? 'Asignado' : 'Libre',
+                $ocupado ? (string) ($f['torre'] ?? '') : '',
+                $ocupado ? (string) ($f['apartamento'] ?? '') : '',
+                $ocupado ? trim($f['titular_nombre'] . ' ' . $f['titular_apellido']) : '',
+                $ocupado ? (string) ($f['documento_identidad'] ?? '') : '',
+                $ocupado ? (string) ($f['telefono'] ?? '') : '',
+                $ocupado ? $etiquetaVehiculo($f['tipo_vehiculo'] ?? null) : '',
+                $ocupado ? (string) ($f['placa_vehiculo'] ?? '') : '',
+                $ocupado && !empty($f['fecha_inicio']) ? date('d/m/Y', strtotime($f['fecha_inicio'])) : '',
+                $ocupado ? ucfirst((string) ($f['tipo_asignacion'] ?? '')) : '',
+            ]);
+        }
+
+        $xlsx->download('parqueaderos_' . date('Y-m-d') . '.xlsx');
     }
 
     /**

@@ -50,6 +50,14 @@ $tipoLabel = fn(string $t): string => match($t) {
 };
 
 $pageTitle = 'Encuestas Masivas – Habbit';
+
+// Enlaces de descarga con los filtros actuales (PDF y Excel los genera
+// exportar_encuestas.php; el CSV sigue saliendo del listado visible).
+$exportParams = $_GET;
+unset($exportParams['ver'], $exportParams['format']);
+$exportQuery  = http_build_query($exportParams);
+$exportUrl    = fn(string $formato): string => 'exportar_encuestas.php?format=' . $formato
+    . ($exportQuery !== '' ? '&' . $exportQuery : '');
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
@@ -111,16 +119,24 @@ $pageTitle = 'Encuestas Masivas – Habbit';
                     <option value="calificacion"    <?= $filtros['tipo']==='calificacion'    ? 'selected':'' ?>>Calificación</option>
                 </select>
             </div>
-            <div class="col-span-2 grid grid-cols-2 gap-2 sm:flex">
+            <div class="col-span-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 <button type="submit" class="flex-1 whitespace-nowrap bg-primary hover:bg-blue-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition">
                     <i class="fa-solid fa-filter mr-1"></i> Filtrar
                 </button>
                 <a href="encuestas.php" class="flex-1 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2 rounded-lg transition">
                     Limpiar
                 </a>
+                <a href="<?= htmlspecialchars($exportUrl('pdf')) ?>" target="_blank"
+                   class="flex-1 flex items-center justify-center whitespace-nowrap bg-red-50 hover:bg-red-100 text-red-700 text-sm font-semibold px-4 py-2 rounded-lg transition border border-red-200">
+                    <i class="fa-solid fa-file-pdf mr-1"></i> PDF
+                </a>
+                <a href="<?= htmlspecialchars($exportUrl('excel')) ?>"
+                   class="flex-1 flex items-center justify-center whitespace-nowrap bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-semibold px-4 py-2 rounded-lg transition border border-emerald-200">
+                    <i class="fa-solid fa-file-excel mr-1"></i> Excel
+                </a>
                 <button type="button" onclick="descargarCSV()"
-                        class="col-span-2 flex-1 whitespace-nowrap bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-semibold px-4 py-2 rounded-lg transition border border-emerald-200">
-                    <i class="fa-solid fa-file-arrow-down mr-1"></i> Descargar
+                        class="flex-1 flex items-center justify-center whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold px-4 py-2 rounded-lg transition">
+                    <i class="fa-solid fa-file-csv mr-1"></i> CSV
                 </button>
             </div>
         </div>

@@ -56,7 +56,11 @@ $pageTitle = 'Parqueaderos – Habbit';
         <div class="flex flex-wrap gap-2">
             <a href="<?= BASE_URL ?>routes/parqueaderos.php?action=reporte" target="_blank"
                class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
-                <i class="fa-solid fa-file-lines"></i> Reporte
+                <i class="fa-solid fa-file-pdf text-red-500"></i> Reporte PDF
+            </a>
+            <a href="<?= BASE_URL ?>routes/parqueaderos.php?action=reporte&format=excel"
+               class="bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
+                <i class="fa-solid fa-file-excel"></i> Excel
             </a>
 
             <?php // Sorteo total: solo si los dos sorteos por tipo (más abajo) están habilitados.

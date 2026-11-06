@@ -57,6 +57,8 @@ $etiquetaVehiculo = fn(?string $t) => match ($t) {
         .btn { background: #38b6ff; color: #fff; border: 0; padding: 10px 18px; border-radius: 10px;
                font-size: 13px; font-weight: 600; cursor: pointer; }
         .btn.sec { background: #fff; color: #475569; border: 1px solid #cbd5e1; margin-left: 8px; }
+        .btn.excel { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; margin-left: 8px;
+                     text-decoration: none; display: inline-block; }
         @media print {
             body { background: #fff; padding: 0; }
             .hoja { box-shadow: none; border-radius: 0; padding: 0; max-width: none; }
@@ -68,7 +70,10 @@ $etiquetaVehiculo = fn(?string $t) => match ($t) {
 <body>
 
 <div class="no-print">
-    <button class="btn" onclick="window.print()">Imprimir o guardar como PDF</button>
+    <button class="btn" onclick="window.print()">Descargar PDF / Imprimir</button>
+    <a class="btn excel" href="<?= BASE_URL ?>routes/parqueaderos.php?action=reporte&amp;format=excel">
+        Descargar Excel
+    </a>
     <a class="btn sec" href="<?= BASE_URL ?>views/administrador/parqueaderos.php">Volver</a>
 </div>
 

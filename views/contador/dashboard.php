@@ -79,6 +79,10 @@ $pageTitle = 'Panel Financiero – Habbit';
                class="flex items-center gap-2 bg-white border border-slate-200 hover:border-primary text-slate-700 hover:text-primary px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
                 <i class="fa-solid fa-chart-bar text-primary"></i> Reportes detallados
             </a>
+            <a href="exportar.php?format=excel&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
+               class="flex items-center gap-2 bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 hover:text-emerald-600 px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
+                <i class="fa-solid fa-file-excel text-emerald-600"></i> Exportar Excel
+            </a>
             <a href="exportar.php?format=csv&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
                class="flex items-center gap-2 bg-white border border-slate-200 hover:border-success text-slate-700 hover:text-success px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
                 <i class="fa-solid fa-download text-success"></i> Exportar CSV
@@ -280,6 +284,10 @@ $pageTitle = 'Panel Financiero – Habbit';
                    class="text-xs px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 font-medium transition">
                     <i class="fa-solid fa-chart-bar mr-1"></i> Ver detalle
                 </a>
+                <a href="exportar.php?format=excel&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
+                   class="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-medium transition">
+                    <i class="fa-solid fa-file-excel mr-1"></i> Excel
+                </a>
                 <a href="exportar.php?format=csv&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
                    class="text-xs px-3 py-1.5 rounded-lg bg-success/10 text-success hover:bg-success/20 font-medium transition">
                     <i class="fa-solid fa-download mr-1"></i> CSV
@@ -292,7 +300,7 @@ $pageTitle = 'Panel Financiero – Habbit';
     </div>
 
     <!-- ═══ ACCESOS RÁPIDOS ═══ -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <button type="button" onclick="toggleModal('modalMorosidad')"
                 class="bg-white border border-slate-100 hover:border-danger rounded-2xl p-5 flex items-center gap-4 shadow-sm hover:shadow-md transition group text-left w-full">
             <div class="w-12 h-12 rounded-2xl bg-danger/10 flex items-center justify-center flex-shrink-0 group-hover:bg-danger/20 transition">
@@ -313,7 +321,7 @@ $pageTitle = 'Panel Financiero – Habbit';
             </div>
             <div>
                 <p class="font-semibold text-dark text-sm">Reportes financieros</p>
-                <p class="text-xs text-slate-400 mt-0.5">Filtrar por período y exportar en CSV o PDF</p>
+                <p class="text-xs text-slate-400 mt-0.5">Filtrar por período y exportar en CSV, PDF o Excel</p>
             </div>
             <i class="fa-solid fa-chevron-right text-slate-300 ml-auto group-hover:text-primary transition"></i>
         </a>
@@ -327,6 +335,17 @@ $pageTitle = 'Panel Financiero – Habbit';
                 <p class="text-xs text-slate-400 mt-0.5">Reporte <?= date('Y') ?> listo para imprimir</p>
             </div>
             <i class="fa-solid fa-chevron-right text-slate-300 ml-auto group-hover:text-danger transition"></i>
+        </a>
+        <a href="exportar.php?format=excel&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
+           class="bg-white border border-slate-100 hover:border-emerald-500 rounded-2xl p-5 flex items-center gap-4 shadow-sm hover:shadow-md transition group">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0 group-hover:bg-emerald-100 transition">
+                <i class="fa-solid fa-file-excel text-emerald-600 text-lg"></i>
+            </div>
+            <div>
+                <p class="font-semibold text-dark text-sm">Generar Excel del año</p>
+                <p class="text-xs text-slate-400 mt-0.5">Datos <?= date('Y') ?> para analizar</p>
+            </div>
+            <i class="fa-solid fa-chevron-right text-slate-300 ml-auto group-hover:text-emerald-600 transition"></i>
         </a>
     </div>
 

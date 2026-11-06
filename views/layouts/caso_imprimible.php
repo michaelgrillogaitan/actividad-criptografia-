@@ -6,7 +6,8 @@
  *   $caso        → la solicitud con su categoría, quien la radicó, su unidad y el implicado
  *   $comentarios → conversación con quien radicó (interno = 0) y, si el rol las ve, notas internas (1)
  *   $documentos  → documentos adjuntos (solo se listan; se descargan desde la plataforma)
- *   $medidas     → claves de las medidas aplicadas (solo administrador), o null si no aplica
+ *   $medidas     → claves de las medidas aplicadas (administrador, y convivencia en solo lectura
+ *                  cuando el caso ya se reenvió), o null si no aplica
  *   $antecedentes→ habbit_sol_antecedentes() de quien radicó
  *   $rolCaso     → rol con que se está viendo
  *

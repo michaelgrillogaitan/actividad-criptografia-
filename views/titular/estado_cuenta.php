@@ -100,11 +100,17 @@ $hayPendientes = $conteos['pendiente'] > 0;
                 <h1 class="text-3xl font-black text-dark tracking-tight">Estado de Cuenta</h1>
                 <p class="text-slate-500 mt-1">Gestiona y paga tus obligaciones pendientes.</p>
             </div>
-            <a href="<?= BASE_URL ?>views/titular/estado_pdf.php"
-               target="_blank"
-               class="flex items-center gap-2 bg-white border border-slate-200 hover:border-danger text-slate-700 hover:text-danger px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm">
-                <i class="fa-solid fa-file-pdf text-danger text-lg"></i> Descargar Estado
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="<?= BASE_URL ?>views/titular/estado_pdf.php"
+                   target="_blank"
+                   class="flex items-center gap-2 bg-white border border-slate-200 hover:border-danger text-slate-700 hover:text-danger px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm">
+                    <i class="fa-solid fa-file-pdf text-danger text-lg"></i> Descargar PDF
+                </a>
+                <a href="<?= BASE_URL ?>views/titular/estado_excel.php"
+                   class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm">
+                    <i class="fa-solid fa-file-excel text-lg"></i> Descargar Excel
+                </a>
+            </div>
         </div>
 
         <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
@@ -280,6 +286,12 @@ $hayPendientes = $conteos['pendiente'] > 0;
                             </td>
                             <td class="px-4 py-4 whitespace-nowrap text-right">
                                 <p class="font-bold text-dark">$<?= number_format($totalConDescuento, 0, ',', '.') ?></p>
+                                <?php if ($wompiActivo && $f['estado'] !== 'pagado'): ?>
+                                    <p class="text-xs text-slate-500 mt-0.5">
+                                        <i class="fa-solid fa-truck text-slate-400 mr-1"></i>
+                                        Costo de transacción: $<?= number_format(WompiService::costoTransaccion($totalConDescuento), 0, ',', '.') ?>
+                                    </p>
+                                <?php endif; ?>
                                 <button type="button" onclick="toggleDetalle(<?= $idFila ?>)"
                                         class="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline">
                                     Ver detalle
@@ -359,13 +371,21 @@ $hayPendientes = $conteos['pendiente'] > 0;
                                                         <?= $descuento > 0 ? '-$' . number_format($descuento, 0, ',', '.') : '$0' ?>
                                                     </td>
                                                 </tr>
+                                                <?php if ($wompiActivo && $f['estado'] !== 'pagado'): ?>
+                                                <tr>
+                                                    <td class="px-4 py-2 text-slate-600">
+                                                        <i class="fa-solid fa-truck w-5 text-center text-slate-400 mr-1"></i> Costo de transacción
+                                                    </td>
+                                                    <td class="px-4 py-2 text-right text-slate-700">$<?= number_format(WompiService::costoTransaccion($totalConDescuento), 0, ',', '.') ?></td>
+                                                </tr>
+                                                <?php endif; ?>
                                             </tbody>
                                             <tfoot>
                                                 <tr class="border-t-2 border-blue-100 bg-blue-50 font-bold text-dark">
                                                     <td class="px-4 py-2.5">
                                                         <i class="fa-solid fa-list w-5 text-center text-blue-400 mr-1"></i> Total a pagar
                                                     </td>
-                                                    <td class="px-4 py-2.5 text-right">$<?= number_format($totalConDescuento, 0, ',', '.') ?></td>
+                                                    <td class="px-4 py-2.5 text-right">$<?= number_format($totalConDescuento + ($wompiActivo && $f['estado'] !== 'pagado' ? WompiService::costoTransaccion($totalConDescuento) : 0), 0, ',', '.') ?></td>
                                                 </tr>
                                             </tfoot>
                                         </table>
@@ -557,6 +577,12 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
                         <td class="tracking-wide border-t-2 border-r-2" style="border-color:#e2e2e2">Intereses de Mora</td>
                         <td class="text-center border-t-2" style="border-color:#e2e2e2"><?= $fmtFac($moraFac) ?></td>
                     </tr>
+                    <?php if ($costoTx > 0): ?>
+                    <tr>
+                        <td class="tracking-wide border-t-2 border-r-2" style="border-color:#e2e2e2">Costo de Transacción</td>
+                        <td class="text-center border-t-2" style="border-color:#e2e2e2"><?= $fmtFac($costoTx) ?></td>
+                    </tr>
+                    <?php endif; ?>
                 </tbody>
             </table>
 

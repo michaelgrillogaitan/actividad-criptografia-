@@ -5,6 +5,9 @@ require_once __DIR__ . '/../../models/TicketModel.php';
 
 Auth::requerir('administrador');
 
+// Rol del listado para los botones PDF / Excel de los filtros (_filtros_solicitudes.php).
+$filtroExportRol = 'administrador';
+
 $tm        = new TicketModel();
 $tabActual = filter_input(INPUT_GET, 'rol_creador', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'titular';
 [$fechaDesde, $fechaHasta] = habbit_sol_rango_get();

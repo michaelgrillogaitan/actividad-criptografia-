@@ -9,6 +9,7 @@
  *   array       $filtroOcultos  → [name => value] de campos ocultos (el admin pasa rol_creador)
  *   string      $filtroLimpiar  → href del botón «Limpiar»
  *   string|null $filtroArchivo  → texto del checkbox de archivadas, o null para no mostrarlo
+ *   string      $filtroExportRol → 'administrador' | 'contador' | 'convivencia' para PDF/Excel
  *
  * Además usa las variables que ya tenía cada vista: $fechaDesde, $fechaHasta, $filtros,
  * $categorias, $torresFiltro y, si hay checkbox de archivo, $verArchivadas.
@@ -17,6 +18,17 @@
  * «Filtros responsive en las vistas de solicitudes»).
  */
 $fp = $filtroPrefijo;
+
+// Enlaces de exportación con los mismos filtros de la URL. El PDF abre la versión
+// imprimible en otra pestaña; el Excel descarga el .xlsx directamente.
+$filtroExportRol = $filtroExportRol ?? '';
+$exportParams    = $_GET;
+unset($exportParams['format'], $exportParams['rol']);
+$exportQuery = http_build_query($exportParams);
+$exportUrl   = fn(string $formato): string => BASE_URL . 'views/reportes/exportar_solicitudes.php'
+    . '?rol=' . urlencode($filtroExportRol)
+    . ($exportQuery !== '' ? '&' . $exportQuery : '')
+    . '&format=' . $formato;
 ?>
     <!-- ═══ FILTERS ═══ -->
     <form method="GET" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-5 no-print">
@@ -123,9 +135,19 @@ $fp = $filtroPrefijo;
                class="flex items-center justify-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition">
                 <i class="fa-solid fa-rotate"></i> Limpiar
             </a>
-            <button type="button" onclick="descargarCSV()"
-                    class="col-span-2 flex items-center justify-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition sm:ml-auto">
-                <i class="fa-solid fa-download"></i> Descargar reporte
-            </button>
+            <div class="col-span-2 flex flex-wrap gap-2 sm:ml-auto">
+                <a href="<?= htmlspecialchars($exportUrl('pdf')) ?>" target="_blank"
+                   class="flex items-center justify-center gap-1.5 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-4 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i class="fa-solid fa-file-pdf"></i> PDF
+                </a>
+                <a href="<?= htmlspecialchars($exportUrl('excel')) ?>"
+                   class="flex items-center justify-center gap-1.5 border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-4 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i class="fa-solid fa-file-excel"></i> Excel
+                </a>
+                <button type="button" onclick="descargarCSV()"
+                        class="flex items-center justify-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i class="fa-solid fa-file-csv"></i> CSV
+                </button>
+            </div>
         </div>
     </form>

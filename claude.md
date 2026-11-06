@@ -1091,7 +1091,8 @@ Sección de comentarios **privada del staff** en el detalle de la solicitud, vis
 
 ### Medidas aplicadas (v23)
 
-Checklist en el detalle de la solicitud, **solo en la vista del Administrador**. Opciones actuales:
+Checklist en el detalle de la solicitud. **El Administrador las marca**; **Convivencia las consulta
+en solo lectura** en los casos que ya le reenvió (en la web y en el caso imprimible). Opciones actuales:
 Llamado de atención formal · Restricción de Zonas Comunes · Multa económica · Retiro de Parqueadero ·
 Proceso Legal / Autoridades / Policía / Juzgado.
 
@@ -1180,7 +1181,8 @@ para imprimir o guardar como PDF, igual que el reporte de parqueaderos (no hay l
   implicado, descripción, historial de respuestas y la relación de documentos adjuntos (solo los nombres: los
   archivos se bajan desde la plataforma).
 - **Cada rol ve en la hoja lo mismo que en pantalla**: las notas internas solo administrador y convivencia; las
-  medidas aplicadas solo el administrador. El contador no ve ninguna de las dos.
+  medidas aplicadas el administrador (las registra) y convivencia en solo lectura cuando el caso ya se le reenvió.
+  El contador no ve ninguna de las dos.
 - **Acceso**: solo staff, y solo sobre una solicitud que le aparece en su listado (`puedeVerDocumentos()`). Otro rol,
   una solicitud ajena o inexistente → 403. Sirve también para solicitudes archivadas (`TicketModel::getCaso()` no
   filtra `status_archivado`).
@@ -1639,6 +1641,68 @@ Estilos disponibles: `s=0` normal · `s=1` negrita · `s=2` moneda (`$#,##0.00`)
 
 ---
 
+## Exportaciones PDF y Excel de los reportes
+
+Todos los reportes tienen salida **PDF** (HTML imprimible + `window.print()`, sin librería externa) y
+**Excel real `.xlsx`** (`services/XlsxWriter.php`). Donde ya existía CSV se conserva.
+
+### Solicitudes (Administración, Contaduría y Convivencia)
+
+`views/reportes/exportar_solicitudes.php` recibe `?rol=administrador|contador|convivencia`, `?format=pdf|excel`
+y los mismos filtros de la vista (`fecha_desde`, `fecha_hasta`, `estado`, `prioridad`, `categoria_id`,
+`torre_id`, `apartamento_id`, `orden`, `archivadas` y, en Administración, `rol_creador`).
+
+- `Auth::requerir($rol)` impide que un rol descargue el listado de otro (un contador que pide
+  `rol=administrador` recibe 403).
+- Reutiliza `TicketModel::getParaAdministrador()`, `getParaContador()` y `getParaConvivencia()`, y filtra por
+  fecha con `habbit_sol_por_fecha()`: el archivo coincide con lo que muestra la pantalla.
+- **PDF**: cabecera con logo y conjunto, filtros aplicados, KPIs y tabla; abre la impresión del navegador.
+- **Excel**: hoja «Solicitudes» con ID, categoría, asunto, residente, unidad, prioridad, estado, fecha y —solo
+  en Administración— «Asignado a».
+- Los botones **PDF / Excel / CSV** viven en `views/layouts/_filtros_solicitudes.php`; cada vista define
+  `$filtroExportRol` y los enlaces conservan la URL actual (incluida la pestaña y «Ver archivadas»).
+- El botón «Generar reporte» de `views/layouts/_solicitudes_mes.php` ya no imprime la página completa: abre
+  el PDF del listado con los filtros y el mes actuales.
+
+### Encuestas
+
+`views/administrador/exportar_encuestas.php` usa los filtros de `encuestas.php` (estado, tipo y rango de
+creación) y respeta el mismo criterio del listado: las cerradas se muestran al filtrar por «Cerrada»; el
+resto del tiempo se exportan activas y programadas.
+
+- **Excel**: dos hojas, «Encuestas» (código, título, pregunta, tipo, estado, destinatario, inicio, cierre,
+  votos y fecha de creación) y «Resultados» (votos por opción).
+- **PDF**: tabla resumen y, debajo, resultados por encuesta con votos y porcentaje.
+- Los botones PDF / Excel / CSV están en el formulario de filtros de `views/administrador/encuestas.php`.
+
+### Parqueaderos
+
+`ParqueaderoController::reporte()` responde a `?action=reporte&format=excel` con el inventario completo
+(incluye puestos libres). El PDF sigue siendo la página imprimible
+(`views/administrador/reporte_parqueaderos.php`). Los botones «Reporte PDF» y «Excel» están en
+`views/administrador/parqueaderos.php`, y la propia página del reporte tiene «Descargar PDF / Imprimir» y
+«Descargar Excel».
+
+### Estado de cuenta del titular
+
+`views/titular/estado_excel.php` genera el `.xlsx` con todas las facturas del titular (período, concepto,
+vencimiento, fecha de pago, base, mora, total y estado), la fila de totales y el resumen de pagado /
+pendiente. El PDF sigue saliendo de `views/titular/estado_pdf.php`. Ambos botones están en el encabezado de
+`views/titular/estado_cuenta.php`.
+
+### Reportes financieros
+
+`views/contador/exportar.php` ya generaba PDF, Excel (tres hojas) y CSV según `?format=`. Además:
+
+- El panel «Reportes financieros» de `views/administrador/facturas.php` ahora tiene botones **PDF / Excel /
+  CSV** que usan las fechas y el estado elegidos en el formulario (`descargarReportePeriodo(formato)`).
+- `views/contador/dashboard.php` añade accesos rápidos a Excel (cabecera, desglose por concepto y tarjeta de
+  accesos rápidos) además del PDF/CSV existentes.
+
+No hay migraciones de base de datos para estas exportaciones.
+
+---
+
 ## Módulo Chatbot IA (PHP puro)
 
 Implementado completamente en PHP. **No requiere Node.js ni puertos adicionales.**
@@ -1859,7 +1923,8 @@ por separado generaría dos avisos a todos los titulares; ese era el punto del b
 
 `action=reporte` → `ParqueaderoController::reporte()` → `views/administrador/reporte_parqueaderos.php`.
 Página **independiente** (sin sidebar) pensada para imprimir o guardar como PDF desde el navegador; abre en
-pestaña nueva y tiene su propio CSS con reglas `@media print`.
+pestaña nueva y tiene su propio CSS con reglas `@media print`. El mismo `action=reporte` con
+`&format=excel` descarga el inventario en `.xlsx` (`ParqueaderoController::descargarReporteExcel()`).
 
 - Los datos salen de `ParqueaderoModel::getReporteParqueaderos()`: un `LEFT JOIN` desde `parqueaderos`, así
   que **incluye los puestos libres** (con las columnas del titular en NULL) y el total cuadra con el
@@ -2338,8 +2403,9 @@ falta generar llaves nuevas de Wompi y hacer un pago real de principio a fin (ve
 - Gestión de residentes del hogar (por titular). En `titular/mis_residentes.php` la lista se titula «Personas que
   residen en el apartamento» y el formulario lleva arriba la nota «Si tu habitas en el apartamento, por favor
   diligencia tus datos como residente.»
-- Exportar estado de cuenta PDF (titular)
-- Reportes financieros: Excel real multi-hoja (.xlsx), CSV tab-aware, PDF imprimible
+- Exportar estado de cuenta PDF y Excel (titular)
+- Reportes financieros: Excel real multi-hoja (.xlsx), CSV tab-aware, PDF imprimible; botones PDF/Excel/CSV en el panel de Cartera y accesos a Excel en el dashboard del contador
+- Exportación PDF/Excel en solicitudes (Admin, Contaduría y Convivencia), encuestas, parqueaderos y estado de cuenta
 - Admin tiene acceso a reportes financieros (mismo que contador)
 - Chatbot IA con RAG en PHP puro (sin Node.js)
 - Panel contador con gráficas (`views/contador/dashboard.php`): gráfica de barras de recaudo mensual (cobrado vs mora, 12 meses) y gráfica de cartera por torre (cobrado / pendiente / mora). Usa Chart.js 4 vía CDN. Datos desde `getReporteMensual()` y `getReportePorTorre()`.

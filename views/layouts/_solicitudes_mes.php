@@ -17,8 +17,15 @@
                        class="absolute inset-0 w-full h-full opacity-0 pointer-events-none"
                        onchange="cambiarMes(this.value)">
             </div>
-            <!-- Generar reporte -->
-            <button onclick="window.print()"
+            <!-- Generar reporte: PDF imprimible con los filtros y el mes actuales -->
+            <?php
+            $pdfParams = $_GET;
+            unset($pdfParams['format'], $pdfParams['rol']);
+            $pdfQuery = http_build_query($pdfParams);
+            $pdfUrl   = BASE_URL . 'views/reportes/exportar_solicitudes.php?rol=' . urlencode($filtroExportRol)
+                      . ($pdfQuery !== '' ? '&' . $pdfQuery : '') . '&format=pdf';
+            ?>
+            <a href="<?= htmlspecialchars($pdfUrl) ?>" target="_blank"
                     class="flex items-center gap-2 bg-primary hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-lg shadow-primary/30">
                 <i class="fa-solid fa-chart-bar"></i> Generar reporte
-            </button>
+            </a>

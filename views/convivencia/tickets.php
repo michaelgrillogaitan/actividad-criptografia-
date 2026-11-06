@@ -5,6 +5,9 @@ require_once __DIR__ . '/../../models/TicketModel.php';
 
 Auth::requerir('convivencia');
 
+// Rol del listado para los botones PDF / Excel de los filtros (_filtros_solicitudes.php).
+$filtroExportRol = 'convivencia';
+
 $tm         = new TicketModel();
 [$fechaDesde, $fechaHasta] = habbit_sol_rango_get();
 
@@ -29,6 +32,9 @@ $tickets = habbit_sol_por_fecha($tickets, $fechaDesde, $fechaHasta);
 // Solo administrador y convivencia piden las notas internas (segundo parámetro).
 $comentariosMap = $tm->getComentariosPorTickets(array_column($tickets, 'id'), true);
 $documentosMap  = $tm->getDocumentosPorTickets(array_column($tickets, 'id'));
+// Medidas aplicadas: las registra el Admin en los casos que Convivencia le reenvía;
+// aquí solo se consultan, en modo lectura.
+$medidasMap     = $tm->getMedidasPorTickets(array_column($tickets, 'id'));
 
 $csrfToken = Auth::generarCsrf();
 
@@ -130,6 +136,8 @@ $pageTitle = 'Solicitudes – Convivencia';
                                     'notas'           => $notas,
                                     'documentos'    => $docs,
                                     'puedeAdjuntar' => $puedeAdjuntar,
+                                    // Solo trae filas en casos ya reenviados al Admin.
+                                    'medidas'       => $medidasMap[$t['id']] ?? [],
                                 ];
                             ?>
                             <?php include_once __DIR__ . '/../layouts/_fila_solicitud_inicio.php'; habbit_vista_fila_solicitud_inicio($t, $td, $prioBadge, $prioLabel, $estadoBadge, $estadoLabel); ?>
@@ -174,6 +182,10 @@ function abrirDetalle(t, rowEl) {
         habbit_estados_convivencia(),
         array_map(fn($v) => habbit_catalogo_estados_ticket()[$v]['label'], habbit_estados_convivencia())
     ), JSON_UNESCAPED_UNICODE) ?>;
+
+    // Catálogo de medidas aplicadas. En esta vista solo se consultan: quien las
+    // registra es la Administración, una vez el caso se le reenvía.
+    const MEDIDAS = <?= json_encode(habbit_medidas_solicitud(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
 
     const estadoOpts = Object.keys(ESTADOS_CONVIVENCIA)
         .map(e => `<option value="${e}" ${t.estado===e?'selected':''}>${ESTADOS_CONVIVENCIA[e]}</option>`)
@@ -227,6 +239,30 @@ function abrirDetalle(t, rowEl) {
             </form>
         </div>`;
 
+    // ── Medidas aplicadas: las registra la Administración y Convivencia solo las
+    // consulta. Se muestran cuando el caso ya fue reenviado al Admin (o si, por
+    // alguna razón, ya trae medidas registradas).
+    const medidasChecks = Object.keys(MEDIDAS).map(k => `
+                    <label class="flex items-start gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 opacity-70">
+                        <input type="checkbox" value="${k}"
+                               ${t.medidas.includes(k) ? 'checked' : ''}
+                               disabled
+                               class="mt-0.5 accent-primary">
+                        <span class="text-xs text-slate-700 leading-snug">${MEDIDAS[k]}</span>
+                    </label>`).join('');
+    const medidasHtml = (!t.escaladoAdmin && !t.medidas.length) ? '' : `
+        <div class="border-t border-slate-100 pt-4">
+            <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
+                Medidas aplicadas
+            </p>
+            <p class="text-[10px] text-slate-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-gavel text-[9px]"></i>
+                Solo lectura: las medidas las registra la Administración tras el reenvío del caso.
+            </p>
+            <div class="space-y-1.5">${medidasChecks}</div>
+            ${t.medidas.length ? '' : '<p class="text-xs text-slate-400 italic mt-2">Aún no se han registrado medidas.</p>'}
+        </div>`;
+
     const histItems = solHtmlHistorial(t);
 
     const panel = solAbrirVentanaDetalle();
@@ -243,6 +279,7 @@ function abrirDetalle(t, rowEl) {
 
         ${docsHtml}
         ${notasHtml}
+        ${medidasHtml}
 
         <!-- Respuesta -->
         <div>

@@ -698,7 +698,8 @@ class TicketController {
      * (botón «Descargar caso» del detalle). Solo el staff, y solo sobre una solicitud que le
      * aparece en su listado: mismo criterio que puedeVerDocumentos(). Cada rol ve en la hoja
      * lo mismo que ve en pantalla: las notas internas y los comprobantes internos solo
-     * administrador y convivencia; las medidas, solo el administrador.
+     * administrador y convivencia; las medidas, el administrador (las registra) y
+     * convivencia en solo lectura cuando el caso ya se le reenvió.
      */
     public function descargarCaso(): void {
         Auth::requerir(['administrador', 'convivencia', 'contador']);
@@ -714,7 +715,15 @@ class TicketController {
         $verInternos  = in_array($rol, ['administrador', 'convivencia'], true);
         $comentarios  = $this->tickets->getComentariosPorTickets([$id], $verInternos)[$id] ?? [];
         $documentos   = $this->tickets->getDocumentosPorTickets([$id])[$id] ?? [];
-        $medidas      = $rol === 'administrador' ? ($this->tickets->getMedidasPorTickets([$id])[$id] ?? []) : null;
+        $medidas      = null;
+        if (in_array($rol, ['administrador', 'convivencia'], true)) {
+            $medidas = $this->tickets->getMedidasPorTickets([$id])[$id] ?? [];
+            // Convivencia las consulta solo en los casos que ya reenvió al Admin,
+            // igual que en el panel de la solicitud.
+            if ($rol === 'convivencia' && (int) ($caso['escalado_admin'] ?? 0) !== 1 && !$medidas) {
+                $medidas = null;
+            }
+        }
         $antecedentes = habbit_sol_antecedentes((int) $caso['creado_por']);
         $rolCaso      = $rol;
 
