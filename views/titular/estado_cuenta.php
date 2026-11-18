@@ -73,8 +73,19 @@ usort($facturasFiltradas, match ($orden) {
     default        => fn ($a, $b) => $porFactura($b) <=> $porFactura($a),
 });
 
+// Saldo pendiente total = suma de lo que realmente se paga en cada factura, es decir,
+// el total menos el descuento por pago puntual que se muestra en la columna «Total a pagar».
+// Antes se sumaba el total bruto (sin descuento) y la tarjeta no coincidía con la tabla.
 $totalDeuda = array_sum(array_map(
-    fn($f) => $f['estado'] !== 'pagado' ? (float)$f['total'] : 0,
+    function ($f) use ($fm, $wompiActivo) {
+        if ($f['estado'] === 'pagado') return 0;
+        $descuento = $fm->calcularDescuentoPuntual($f);
+        $base = max(0, (float)$f['total'] - $descuento);
+        if ($wompiActivo) {
+            $base += WompiService::costoTransaccion($base);
+        }
+        return $base;
+    },
     $facturas
 ));
 
@@ -227,6 +238,7 @@ $hayPendientes = $conteos['pendiente'] > 0;
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Valor base</th>
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Intereses</th>
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Descuento</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Costo de transacción</th>
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Total a pagar</th>
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Fecha de pago</th>
                             <th class="px-4 py-3 whitespace-nowrap text-center font-semibold">Acción</th>
@@ -235,7 +247,7 @@ $hayPendientes = $conteos['pendiente'] > 0;
                     <tbody class="divide-y divide-slate-100">
                         <?php if (empty($facturasFiltradas)): ?>
                         <tr>
-                            <td colspan="9" class="px-4 py-12 text-center text-slate-400">
+                            <td colspan="10" class="px-4 py-12 text-center text-slate-400">
                                 <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>
                                 No hay facturas para este filtro.
                             </td>
@@ -284,14 +296,15 @@ $hayPendientes = $conteos['pendiente'] > 0;
                                 <span class="text-slate-400">$0</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="px-4 py-4 whitespace-nowrap text-right">
-                                <p class="font-bold text-dark">$<?= number_format($totalConDescuento, 0, ',', '.') ?></p>
+                            <td class="px-4 py-4 whitespace-nowrap text-right text-slate-600">
                                 <?php if ($wompiActivo && $f['estado'] !== 'pagado'): ?>
-                                    <p class="text-xs text-slate-500 mt-0.5">
-                                        <i class="fa-solid fa-truck text-slate-400 mr-1"></i>
-                                        Costo de transacción: $<?= number_format(WompiService::costoTransaccion($totalConDescuento), 0, ',', '.') ?>
-                                    </p>
+                                    $<?= number_format(WompiService::costoTransaccion($totalConDescuento), 0, ',', '.') ?>
+                                <?php else: ?>
+                                    $0
                                 <?php endif; ?>
+                            </td>
+                            <td class="px-4 py-4 whitespace-nowrap text-right">
+                                <p class="font-bold text-dark">$<?= number_format($totalConDescuento + ($wompiActivo && $f['estado'] !== 'pagado' ? WompiService::costoTransaccion($totalConDescuento) : 0), 0, ',', '.') ?></p>
                                 <button type="button" onclick="toggleDetalle(<?= $idFila ?>)"
                                         class="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline">
                                     Ver detalle
@@ -318,7 +331,7 @@ $hayPendientes = $conteos['pendiente'] > 0;
 
                         <!-- Detalle del cobro: se despliega con «Ver detalle» -->
                         <tr id="detalle-<?= $idFila ?>" data-detalle class="hidden">
-                            <td colspan="9" class="px-4 pb-5 pt-0">
+                            <td colspan="10" class="px-4 pb-5 pt-0">
                                 <div class="rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5">
                                     <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between mb-4">
                                         <div class="flex items-start gap-3">
@@ -365,7 +378,7 @@ $hayPendientes = $conteos['pendiente'] > 0;
                                                 </tr>
                                                 <tr>
                                                     <td class="px-4 py-2 text-slate-600">
-                                                        <i class="fa-solid fa-tag w-5 text-center text-slate-400 mr-1"></i> Descuento
+                                                        <i class="fa-solid fa-tag w-5 text-center text-slate-400 mr-1"></i> Descuento por pago puntual
                                                     </td>
                                                     <td class="px-4 py-2 text-right <?= $descuento > 0 ? 'text-green-600 font-semibold' : 'text-slate-700' ?>">
                                                         <?= $descuento > 0 ? '-$' . number_format($descuento, 0, ',', '.') : '$0' ?>

@@ -21,7 +21,19 @@ $llamados   = $lam->getActivosPorUsuario((int) $_SESSION['usuario_id']);
 $pagadas   = count(array_filter($facturas, fn($f) => $f['estado'] === 'pagado'));
 $pendientes= count(array_filter($facturas, fn($f) => $f['estado'] === 'pendiente'));
 $mora      = count(array_filter($facturas, fn($f) => $f['estado'] === 'mora'));
-$totalDeuda= array_sum(array_map(fn($f) => $f['estado'] !== 'pagado' ? $f['total'] : 0, $facturas));
+// Igual que en Estado de Cuenta: se descuenta el pago puntual vigente para que el saldo
+// coincida con la columna «Total a pagar» de la tabla.
+require_once __DIR__ . '/../../services/WompiService.php';
+$wompiActivo = WompiService::activo();
+$totalDeuda= array_sum(array_map(
+    function ($f) use ($fm, $wompiActivo) {
+        if ($f['estado'] === 'pagado') return 0;
+        $base = max(0, (float)$f['total'] - $fm->calcularDescuentoPuntual($f));
+        if ($wompiActivo) $base += WompiService::costoTransaccion($base);
+        return $base;
+    },
+    $facturas
+));
 
 $usuarioActual   = $um->getById($_SESSION['usuario_id']);
 $sinPlaca        = ($usuarioActual['tipo_vehiculo'] ?? 'ninguno') !== 'ninguno'
