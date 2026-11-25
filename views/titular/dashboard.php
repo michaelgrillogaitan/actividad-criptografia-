@@ -21,16 +21,12 @@ $llamados   = $lam->getActivosPorUsuario((int) $_SESSION['usuario_id']);
 $pagadas   = count(array_filter($facturas, fn($f) => $f['estado'] === 'pagado'));
 $pendientes= count(array_filter($facturas, fn($f) => $f['estado'] === 'pendiente'));
 $mora      = count(array_filter($facturas, fn($f) => $f['estado'] === 'mora'));
-// Igual que en Estado de Cuenta: se descuenta el pago puntual vigente para que el saldo
-// coincida con la columna «Total a pagar» de la tabla.
-require_once __DIR__ . '/../../services/WompiService.php';
-$wompiActivo = WompiService::activo();
+// Igual que en Estado de Cuenta: se descuenta el pago puntual vigente. No incluye el costo
+// de transacción de la pasarela: ese cobro solo aparece al momento de pagar.
 $totalDeuda= array_sum(array_map(
-    function ($f) use ($fm, $wompiActivo) {
+    function ($f) use ($fm) {
         if ($f['estado'] === 'pagado') return 0;
-        $base = max(0, (float)$f['total'] - $fm->calcularDescuentoPuntual($f));
-        if ($wompiActivo) $base += WompiService::costoTransaccion($base);
-        return $base;
+        return max(0, (float)$f['total'] - $fm->calcularDescuentoPuntual($f));
     },
     $facturas
 ));

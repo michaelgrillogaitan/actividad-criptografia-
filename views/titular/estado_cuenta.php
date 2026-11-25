@@ -73,18 +73,13 @@ usort($facturasFiltradas, match ($orden) {
     default        => fn ($a, $b) => $porFactura($b) <=> $porFactura($a),
 });
 
-// Saldo pendiente total = suma de lo que realmente se paga en cada factura, es decir,
-// el total menos el descuento por pago puntual que se muestra en la columna «Total a pagar».
-// Antes se sumaba el total bruto (sin descuento) y la tarjeta no coincidía con la tabla.
+// Saldo pendiente total = suma de lo que le corresponde pagar al titular en cada factura:
+// el total menos el descuento por pago puntual vigente. NO incluye el costo de transacción
+// que cobra la pasarela (Wompi) al momento de pagar; ese cobro solo aparece en la factura.
 $totalDeuda = array_sum(array_map(
-    function ($f) use ($fm, $wompiActivo) {
+    function ($f) use ($fm) {
         if ($f['estado'] === 'pagado') return 0;
-        $descuento = $fm->calcularDescuentoPuntual($f);
-        $base = max(0, (float)$f['total'] - $descuento);
-        if ($wompiActivo) {
-            $base += WompiService::costoTransaccion($base);
-        }
-        return $base;
+        return max(0, (float)$f['total'] - $fm->calcularDescuentoPuntual($f));
     },
     $facturas
 ));
@@ -238,7 +233,7 @@ $hayPendientes = $conteos['pendiente'] > 0;
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Valor base</th>
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Intereses</th>
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Descuento</th>
-                            <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Costo de transacción</th>
+                            <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Fecha límite de pago</th>
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Total a pagar</th>
                             <th class="px-4 py-3 whitespace-nowrap text-right font-semibold">Fecha de pago</th>
                             <th class="px-4 py-3 whitespace-nowrap text-center font-semibold">Acción</th>
@@ -296,12 +291,8 @@ $hayPendientes = $conteos['pendiente'] > 0;
                                 <span class="text-slate-400">$0</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="px-4 py-4 whitespace-nowrap text-right text-slate-600">
-                                <?php if ($wompiActivo && $f['estado'] !== 'pagado'): ?>
-                                    $<?= number_format(WompiService::costoTransaccion($totalConDescuento), 0, ',', '.') ?>
-                                <?php else: ?>
-                                    $0
-                                <?php endif; ?>
+                            <td class="px-4 py-4 whitespace-nowrap text-right <?= $f['estado'] === 'mora' ? 'text-red-600 font-semibold' : 'text-slate-600' ?>">
+                                <?= !empty($f['fecha_limite']) ? date('d/m/Y', strtotime($f['fecha_limite'])) : '—' ?>
                             </td>
                             <td class="px-4 py-4 whitespace-nowrap text-right">
                                 <p class="font-bold text-dark">$<?= number_format($totalConDescuento + ($wompiActivo && $f['estado'] !== 'pagado' ? WompiService::costoTransaccion($totalConDescuento) : 0), 0, ',', '.') ?></p>
@@ -387,7 +378,7 @@ $hayPendientes = $conteos['pendiente'] > 0;
                                                 <?php if ($wompiActivo && $f['estado'] !== 'pagado'): ?>
                                                 <tr>
                                                     <td class="px-4 py-2 text-slate-600">
-                                                        <i class="fa-solid fa-truck w-5 text-center text-slate-400 mr-1"></i> Costo de transacción
+                                                        <i class="fa-solid fa-building-columns w-5 text-center text-slate-400 mr-1"></i> Costo de transacción
                                                     </td>
                                                     <td class="px-4 py-2 text-right text-slate-700">$<?= number_format(WompiService::costoTransaccion($totalConDescuento), 0, ',', '.') ?></td>
                                                 </tr>
@@ -590,12 +581,6 @@ $nombreTitular = trim(($titular['nombre'] ?? '') . ' ' . ($titular['apellido'] ?
                         <td class="tracking-wide border-t-2 border-r-2" style="border-color:#e2e2e2">Intereses de Mora</td>
                         <td class="text-center border-t-2" style="border-color:#e2e2e2"><?= $fmtFac($moraFac) ?></td>
                     </tr>
-                    <?php if ($costoTx > 0): ?>
-                    <tr>
-                        <td class="tracking-wide border-t-2 border-r-2" style="border-color:#e2e2e2">Costo de Transacción</td>
-                        <td class="text-center border-t-2" style="border-color:#e2e2e2"><?= $fmtFac($costoTx) ?></td>
-                    </tr>
-                    <?php endif; ?>
                 </tbody>
             </table>
 
