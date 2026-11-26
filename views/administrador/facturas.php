@@ -462,11 +462,19 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                             </div>
                         </label>
                     </div>
-                    <a href="<?= BASE_URL ?>views/contador/exportar.php?format=csv&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
-                       id="btnDescargaEstado"
-                       class="w-full flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-medium transition">
-                        <i class="fa-solid fa-download text-primary"></i> Descargar estado
-                    </a>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="descargarEstadoApartamento('pdf')"
+                                class="flex items-center justify-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 py-2.5 rounded-xl text-sm font-medium transition">
+                            <i class="fa-solid fa-file-pdf"></i> PDF
+                        </button>
+                        <button type="button" onclick="descargarEstadoApartamento('excel')"
+                                class="flex items-center justify-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 py-2.5 rounded-xl text-sm font-medium transition">
+                            <i class="fa-solid fa-file-excel"></i> Excel
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400">
+                        <i class="fa-solid fa-circle-info mr-1"></i>Mismo formato del Estado de Cuenta del titular.
+                    </p>
                 </div>
             </div>
         </div>
@@ -1070,6 +1078,27 @@ function descargarReportePeriodo(formato) {
     let url = BASE_URL + 'views/contador/exportar.php?format=' + fmt + '&desde=' + desde + '&hasta=' + hasta;
     if (estado) url += '&estado=' + estado;
     if (fmt === 'pdf') {
+        window.open(url, '_blank');
+    } else {
+        window.location.href = url;
+    }
+}
+
+// ── Reporte: estado de cartera por apartamento (PDF/Excel como el del titular) ──
+function descargarEstadoApartamento(formato) {
+    const apto       = document.getElementById('rptApto')?.value ?? '';
+    const historial  = document.getElementById('chkHistorial')?.checked ? '1' : '0';
+    const pendientes = document.getElementById('chkPendientes')?.checked ? '1' : '0';
+    if (!apto) {
+        alert('Selecciona una torre y un apartamento para descargar el estado de cartera.');
+        return;
+    }
+    const archivo = formato === 'excel' ? 'estado_apartamento_excel.php' : 'estado_apartamento_pdf.php';
+    const url = BASE_URL + 'views/contador/' + archivo
+        + '?apartamento_id=' + encodeURIComponent(apto)
+        + '&historial=' + historial
+        + '&pendientes=' + pendientes;
+    if (formato === 'pdf') {
         window.open(url, '_blank');
     } else {
         window.location.href = url;

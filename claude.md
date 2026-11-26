@@ -1690,6 +1690,15 @@ vencimiento, fecha de pago, base, mora, total y estado), la fila de totales y el
 pendiente. El PDF sigue saliendo de `views/titular/estado_pdf.php`. Ambos botones están en el encabezado de
 `views/titular/estado_cuenta.php`.
 
+### Estado de cartera por apartamento
+
+La tarjeta «Estado de cartera por apartamento» de `views/administrador/facturas.php` genera **PDF** y
+**Excel** con el mismo formato del Estado de Cuenta del titular, para el apartamento elegido:
+`views/contador/estado_apartamento_pdf.php` y `views/contador/estado_apartamento_excel.php`. Los datos salen
+de `FacturaModel::getByApartamento()` y el encabezado de `FacturaModel::getApartamentoConTitular()`. Los
+interruptores «Incluir historial de pagos» e «Incluir cobros pendientes» se pasan como
+`?historial=0|1&pendientes=0|1`.
+
 ### Reportes financieros
 
 `views/contador/exportar.php` ya generaba PDF, Excel (tres hojas) y CSV según `?format=`. Además:

@@ -26,6 +26,46 @@ class FacturaModel extends BaseModel {
         return $this->query($sql, [$usuarioId])->fetchAll();
     }
 
+    // Facturas de un apartamento, con el mismo formato que getByUsuario(). Lo usa el
+    // «Estado de cartera por apartamento» de Cartera y Finanzas (PDF y Excel).
+    public function getByApartamento(int $apartamentoId, bool $soloActivas = true): array {
+        $sql = "SELECT f.*, cc.nombre AS concepto, cc.tipo,
+                       t.nombre AS torre, a.numero AS apartamento,
+                       u.nombre, u.apellido, u.documento_identidad,
+                       CASE
+                           WHEN f.estado = 'pagado'   THEN 'verde'
+                           WHEN f.estado = 'mora'     THEN 'rojo'
+                           ELSE 'amarillo'
+                       END AS semaforo
+                FROM facturas f
+                JOIN conceptos_cobro cc ON cc.id = f.concepto_id
+                JOIN apartamentos    a  ON a.id  = f.apartamento_id
+                JOIN torres          t  ON t.id  = a.torre_id
+                JOIN usuarios        u  ON u.id  = f.usuario_id
+                WHERE f.apartamento_id = ?";
+        if ($soloActivas) {
+            $sql .= " AND f.status_archivado = 0";
+        }
+        $sql .= " ORDER BY f.periodo DESC";
+        return $this->query($sql, [$apartamentoId])->fetchAll();
+    }
+
+    // Datos de la unidad y de su titular vigente, para encabezar el estado de cartera.
+    public function getApartamentoConTitular(int $apartamentoId): array|false {
+        return $this->query(
+            "SELECT a.id, a.numero AS apartamento, t.nombre AS torre,
+                    u.nombre, u.apellido, u.documento_identidad
+             FROM apartamentos a
+             JOIN torres t ON t.id = a.torre_id
+             LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
+             LEFT JOIN usuarios u ON u.id = hp.usuario_id AND u.activo = 1
+             WHERE a.id = ?
+             ORDER BY hp.id DESC
+             LIMIT 1",
+            [$apartamentoId]
+        )->fetch();
+    }
+
     public function getMapaTorres(): array {
         $tieneParqueadero = $this->columnaExiste('historial_propiedad', 'tipo_parqueadero');
         $tieneDiaCobro    = $this->columnaExiste('usuarios', 'dia_cobro');
