@@ -9,8 +9,6 @@
  *   BASE_URL, CSRF_NAME, CSRF        → como siempre
  *   SOLICITUDES = {
  *       prefijo:     'tkt' | 'ctk' | 'cvk',   // prefijo de los ids de los filtros
- *       csvArchivo:  'solicitudes.csv',       // nombre del CSV descargado
- *       csvAsignado: true | false,            // si el CSV lleva la columna «Asignado a»
  *       paramsMes:   { rol_creador: '…' },    // parámetros extra al cambiar de mes
  *   }
  *   APTOS_FILTRO, APTO_FILTRO_SEL    → datos del filtro de apartamentos
@@ -48,31 +46,6 @@ function cambiarMes(val) {
     // El admin conserva la pestaña Residentes / Celadores (rol_creador)
     Object.entries(SOLICITUDES.paramsMes || {}).forEach(([k, v]) => url.searchParams.set(k, v));
     window.location.href = url.toString();
-}
-
-// ── CSV Download ───────────────────────────────────────────────
-function descargarCSV() {
-    const conAsignado = !!SOLICITUDES.csvAsignado;
-    const cols = ['ID','Categoría','Asunto','Residente','Prioridad','Estado']
-        .concat(conAsignado ? ['Asignado a'] : [], ['Fecha']);
-    const lines = [cols.map(c => `"${c}"`).join(',')];
-    allRows.forEach(r => {
-        const t = JSON.parse(r.dataset.ticket);
-        lines.push([
-            t.id,
-            `"${t.categoria}"`,
-            `"${t.titulo.replaceAll('"','""')}"`,
-            `"${t.creador}"`,
-            t.prioridad,
-            t.estado,
-            ...(conAsignado ? [`"${t.asignado}"`] : []),
-            t.creado_en
-        ].join(','));
-    });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
-    a.download = SOLICITUDES.csvArchivo || 'solicitudes.csv';
-    a.click();
 }
 
 // ── Detail Panel ───────────────────────────────────────────────

@@ -83,9 +83,9 @@ $pageTitle = 'Panel Financiero – Habbit';
                class="flex items-center gap-2 bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 hover:text-emerald-600 px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
                 <i class="fa-solid fa-file-excel text-emerald-600"></i> Exportar Excel
             </a>
-            <a href="exportar.php?format=csv&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
-               class="flex items-center gap-2 bg-white border border-slate-200 hover:border-success text-slate-700 hover:text-success px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
-                <i class="fa-solid fa-download text-success"></i> Exportar CSV
+            <a href="exportar.php?format=pdf&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
+               class="flex items-center gap-2 bg-white border border-slate-200 hover:border-danger text-slate-700 hover:text-danger px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
+                <i class="fa-solid fa-file-pdf text-danger"></i> Exportar PDF
             </a>
         </div>
     </div>
@@ -288,9 +288,9 @@ $pageTitle = 'Panel Financiero – Habbit';
                    class="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-medium transition">
                     <i class="fa-solid fa-file-excel mr-1"></i> Excel
                 </a>
-                <a href="exportar.php?format=csv&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
-                   class="text-xs px-3 py-1.5 rounded-lg bg-success/10 text-success hover:bg-success/20 font-medium transition">
-                    <i class="fa-solid fa-download mr-1"></i> CSV
+                <a href="exportar.php?format=pdf&desde=<?= date('Y-01-01') ?>&hasta=<?= date('Y-m-d') ?>"
+                   class="text-xs px-3 py-1.5 rounded-lg bg-danger/10 text-danger hover:bg-danger/20 font-medium transition">
+                    <i class="fa-solid fa-file-pdf mr-1"></i> PDF
                 </a>
             </div>
         </div>
@@ -321,7 +321,7 @@ $pageTitle = 'Panel Financiero – Habbit';
             </div>
             <div>
                 <p class="font-semibold text-dark text-sm">Reportes financieros</p>
-                <p class="text-xs text-slate-400 mt-0.5">Filtrar por período y exportar en CSV, PDF o Excel</p>
+                <p class="text-xs text-slate-400 mt-0.5">Filtrar por período y exportar en PDF o Excel</p>
             </div>
             <i class="fa-solid fa-chevron-right text-slate-300 ml-auto group-hover:text-primary transition"></i>
         </a>

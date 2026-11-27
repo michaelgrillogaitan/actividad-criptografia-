@@ -1036,12 +1036,12 @@ marcaba entre el 6 % y el 16 % de cada una como duplicado). Lo común quedó en 
 | Qué | Dónde |
 |---|---|
 | Estilos (fila seleccionada, ventana flotante, impresión) | `assets/css/solicitudes.css` |
-| Selector de mes, CSV, cerrar detalle + Esc, filtro de apartamentos, y las piezas del detalle: cabecera, asunto, datos del solicitante, mensaje con evidencia, documentos e historial | `assets/js/solicitudes.js` (funciones `sol…`) |
+| Selector de mes, cerrar detalle + Esc, filtro de apartamentos, y las piezas del detalle: cabecera, asunto, datos del solicitante, mensaje con evidencia, documentos e historial | `assets/js/solicitudes.js` (funciones `sol…`) |
 | Formulario de filtros, selector de mes, paginación, contenedor del detalle, fila del listado | partials `views/layouts/_filtros_solicitudes.php`, `_solicitudes_*.php`, `_fila_solicitud_*.php` |
 | Lectura de filtros, filtro por fecha, nombre del mes y datos de cada fila (comentarios, notas, documentos, campos comunes del panel) | `habbit_sol_…()` y `habbit_mes_label()` en `config/helpers.php`; cada vista suma sus campos propios con `habbit_sol_datos($t) + [ … ]` |
 
-- Lo que cambia por vista llega por la constante JS **`SOLICITUDES`** (`prefijo` de ids, nombre del CSV, si el
-  CSV lleva «Asignado a», parámetros extra al cambiar de mes) y, en PHP, por las variables `$filtro…` que cada
+- Lo que cambia por vista llega por la constante JS **`SOLICITUDES`** (`prefijo` de ids, parámetros extra al
+  cambiar de mes) y, en PHP, por las variables `$filtro…` que cada
   vista fija antes de incluir `_filtros_solicitudes.php`.
 - **`solicitudes.js` se carga sin `defer` y justo antes del `<script>` en línea de la vista**: ese script
   registra listeners con funciones del archivo en cuanto se ejecuta. Si se le pone `defer`, se rompe.
@@ -1614,9 +1614,9 @@ con 0 apartamentos en mora. «Mayor deuda» sí incluye pendientes, a propósito
 ### Formatos de exportación
 | Formato | Contenido |
 |---|---|
-| **Excel** | 3 hojas: "Por Concepto", "Por Torre", "Detalle Facturas" — generado con `XlsxWriter` |
+| **Excel** | Tab-aware: si `?tab=concepto\|torre\|detalle` exporta solo esa hoja; sin `tab` exporta las 3 hojas |
 | **CSV** | Tab-aware: exporta el dataset del tab activo (`?tab=concepto\|torre\|detalle`) |
-| **PDF** | Imprimible: KPIs + tabla Por Concepto + tabla Por Torre |
+| **PDF** | Tab-aware: si `?tab=concepto\|torre\|detalle` exporta solo esa sección (detalle respeta `?estado=`); sin `tab` muestra KPIs + Por Concepto + Por Torre |
 
 ### XlsxWriter (`services/XlsxWriter.php`)
 Genera `.xlsx` real (OOXML) usando PHP nativo `ZipArchive`. Sin dependencias externas.
@@ -1659,7 +1659,7 @@ y los mismos filtros de la vista (`fecha_desde`, `fecha_hasta`, `estado`, `prior
 - **PDF**: cabecera con logo y conjunto, filtros aplicados, KPIs y tabla; abre la impresión del navegador.
 - **Excel**: hoja «Solicitudes» con ID, categoría, asunto, residente, unidad, prioridad, estado, fecha y —solo
   en Administración— «Asignado a».
-- Los botones **PDF / Excel / CSV** viven en `views/layouts/_filtros_solicitudes.php`; cada vista define
+- Los botones **PDF / Excel** viven en `views/layouts/_filtros_solicitudes.php`; cada vista define
   `$filtroExportRol` y los enlaces conservan la URL actual (incluida la pestaña y «Ver archivadas»).
 - El botón «Generar reporte» de `views/layouts/_solicitudes_mes.php` ya no imprime la página completa: abre
   el PDF del listado con los filtros y el mes actuales.
@@ -1703,10 +1703,10 @@ interruptores «Incluir historial de pagos» e «Incluir cobros pendientes» se 
 
 `views/contador/exportar.php` ya generaba PDF, Excel (tres hojas) y CSV según `?format=`. Además:
 
-- El panel «Reportes financieros» de `views/administrador/facturas.php` ahora tiene botones **PDF / Excel /
-  CSV** que usan las fechas y el estado elegidos en el formulario (`descargarReportePeriodo(formato)`).
-- `views/contador/dashboard.php` añade accesos rápidos a Excel (cabecera, desglose por concepto y tarjeta de
-  accesos rápidos) además del PDF/CSV existentes.
+- El panel «Reportes financieros» de `views/administrador/facturas.php` ahora tiene botones **PDF / Excel**
+  que usan las fechas y el estado elegidos en el formulario (`descargarReportePeriodo(formato)`).
+- `views/contador/reporte.php` y `views/contador/dashboard.php` muestran solo botones de descarga **Excel**
+  y **PDF**; el CSV sigue disponible llamando directamente a `exportar.php?format=csv`.
 
 No hay migraciones de base de datos para estas exportaciones.
 

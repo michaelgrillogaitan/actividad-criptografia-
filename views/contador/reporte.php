@@ -37,15 +37,11 @@ $pageTitle = 'Reportes Financieros – Habbit';
             <p class="text-slate-500 text-sm mt-0.5">Vista consolidada de ingresos, morosidad y desglose por período</p>
         </div>
         <div class="flex gap-2 flex-wrap">
-            <a href="exportar.php?format=excel&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>"
+            <a href="exportar.php?format=excel&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>&estado=<?= urlencode($estado) ?>&tab=<?= urlencode($tab) ?>"
                class="flex items-center gap-2 bg-white border border-slate-200 hover:border-green-600 text-slate-700 hover:text-green-700 px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
                 <i class="fa-solid fa-file-excel text-green-600"></i> Descargar Excel
             </a>
-            <a href="exportar.php?format=csv&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>&estado=<?= urlencode($estado) ?>&tab=<?= urlencode($tab) ?>"
-               class="flex items-center gap-2 bg-white border border-slate-200 hover:border-success text-slate-700 hover:text-success px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
-                <i class="fa-solid fa-file-csv text-success"></i> Descargar CSV
-            </a>
-            <a href="exportar.php?format=pdf&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>"
+            <a href="exportar.php?format=pdf&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>&estado=<?= urlencode($estado) ?>&tab=<?= urlencode($tab) ?>"
                class="flex items-center gap-2 bg-white border border-slate-200 hover:border-danger text-slate-700 hover:text-danger px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
                 <i class="fa-solid fa-file-pdf text-danger"></i> Generar PDF
             </a>
@@ -234,15 +230,11 @@ $pageTitle = 'Reportes Financieros – Habbit';
 
             <!-- Export accesos rápidos -->
             <div class="ml-auto flex items-center gap-2 px-4">
-                <a href="exportar.php?format=excel&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>"
+                <a href="exportar.php?format=excel&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>&estado=<?= urlencode($estado) ?>&tab=<?= urlencode($tab) ?>"
                    class="text-xs px-3 py-1.5 rounded-lg bg-green-600/10 text-green-700 hover:bg-green-600/20 font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-file-excel mr-1"></i>Excel
                 </a>
-                <a href="exportar.php?format=csv&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>&estado=<?= urlencode($estado) ?>&tab=<?= urlencode($tab) ?>"
-                   class="text-xs px-3 py-1.5 rounded-lg bg-success/10 text-success hover:bg-success/20 font-medium transition whitespace-nowrap">
-                    <i class="fa-solid fa-download mr-1"></i>CSV
-                </a>
-                <a href="exportar.php?format=pdf&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>"
+                <a href="exportar.php?format=pdf&desde=<?= urlencode($desde) ?>&hasta=<?= urlencode($hasta) ?>&estado=<?= urlencode($estado) ?>&tab=<?= urlencode($tab) ?>"
                    class="text-xs px-3 py-1.5 rounded-lg bg-danger/10 text-danger hover:bg-danger/20 font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-file-pdf mr-1"></i>PDF
                 </a>

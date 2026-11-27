@@ -376,7 +376,7 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                             <option value="mora">En mora</option>
                         </select>
                     </div>
-                    <div class="grid grid-cols-3 gap-2">
+                    <div class="grid grid-cols-2 gap-2">
                         <button onclick="descargarReportePeriodo('pdf')"
                                 class="flex items-center justify-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 py-2.5 rounded-xl text-sm font-medium transition">
                             <i class="fa-solid fa-file-pdf"></i> PDF
@@ -384,10 +384,6 @@ $pageTitle = 'Cartera y Finanzas – Habbit';
                         <button onclick="descargarReportePeriodo('excel')"
                                 class="flex items-center justify-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 py-2.5 rounded-xl text-sm font-medium transition">
                             <i class="fa-solid fa-file-excel"></i> Excel
-                        </button>
-                        <button onclick="descargarReportePeriodo('csv')"
-                                class="flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-medium transition">
-                            <i class="fa-solid fa-file-csv text-primary"></i> CSV
                         </button>
                     </div>
                 </div>

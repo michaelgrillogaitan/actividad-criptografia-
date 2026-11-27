@@ -146,7 +146,7 @@ const BASE_URL  = '<?= addslashes(BASE_URL) ?>';
 const CSRF_NAME = '_csrf';
 const CSRF      = '<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>';
 // Lo que cambia de esta vista para el código compartido de assets/js/solicitudes.js
-const SOLICITUDES = { prefijo: 'ctk', rol: 'contador', csvArchivo: 'solicitudes_contaduria.csv', csvAsignado: false, paramsMes: {} };
+const SOLICITUDES = { prefijo: 'ctk', rol: 'contador', paramsMes: {} };
 
 function abrirDetalle(t, rowEl) {
     if (activeRow) activeRow.classList.remove('selected');

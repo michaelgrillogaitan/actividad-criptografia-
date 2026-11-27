@@ -10,8 +10,9 @@ $fm     = new FacturaModel();
 $desde  = filter_input(INPUT_GET, 'desde', FILTER_SANITIZE_SPECIAL_CHARS) ?? date('Y-01-01');
 $hasta  = filter_input(INPUT_GET, 'hasta', FILTER_SANITIZE_SPECIAL_CHARS) ?? date('Y-m-d');
 $format = filter_input(INPUT_GET, 'format', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'csv';
-$tab    = filter_input(INPUT_GET, 'tab',    FILTER_SANITIZE_SPECIAL_CHARS) ?? 'concepto';
+$tab    = filter_input(INPUT_GET, 'tab',    FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
 $estado = filter_input(INPUT_GET, 'estado', FILTER_SANITIZE_SPECIAL_CHARS) ?? '';
+// Tab válido: concepto | torre | detalle. Vacío => reporte completo (todas las secciones).
 
 if (!in_array($estado, ['', 'pagado', 'pendiente', 'mora'], true)) $estado = '';
 
@@ -27,82 +28,90 @@ $fileBase     = 'reporte_habbit_' . $desde . '_' . $hasta;
 if ($format === 'excel') {
     $xlsx = new XlsxWriter();
 
-    // Hoja 1: Por Concepto
-    $xlsx->addSheet('Por Concepto');
-    $xlsx->setColumnTypes(['string', 'string', 'number', 'currency', 'currency', 'currency']);
-    $xlsx->addRow(['Reporte Financiero – Habbit'], bold: true);
-    $xlsx->addRow(['Período: ' . $periodoLabel]);
-    $xlsx->addRow([]);
-    $xlsx->addRow(['Concepto', 'Tipo', 'Facturas', 'Base ($)', 'Mora ($)', 'Total ($)'], bold: true);
+    $exportarTodo = !in_array($tab, ['concepto', 'torre', 'detalle'], true);
 
-    $sBase = $sMora = $sTotal = 0;
-    foreach ($porConcepto as $r) {
-        $xlsx->addRow([
-            $r['concepto'],
-            $r['tipo'],
-            (int)   $r['cantidad'],
-            (float) $r['base'],
-            (float) $r['mora'],
-            (float) $r['total_general'],
-        ]);
-        $sBase  += $r['base'];
-        $sMora  += $r['mora'];
-        $sTotal += $r['total_general'];
+    // Hoja 1: Por Concepto
+    if ($exportarTodo || $tab === 'concepto') {
+        $xlsx->addSheet('Por Concepto');
+        $xlsx->setColumnTypes(['string', 'string', 'number', 'currency', 'currency', 'currency']);
+        $xlsx->addRow(['Reporte Financiero – Habbit'], bold: true);
+        $xlsx->addRow(['Período: ' . $periodoLabel]);
+        $xlsx->addRow([]);
+        $xlsx->addRow(['Concepto', 'Tipo', 'Facturas', 'Base ($)', 'Mora ($)', 'Total ($)'], bold: true);
+
+        $sBase = $sMora = $sTotal = 0;
+        foreach ($porConcepto as $r) {
+            $xlsx->addRow([
+                $r['concepto'],
+                $r['tipo'],
+                (int)   $r['cantidad'],
+                (float) $r['base'],
+                (float) $r['mora'],
+                (float) $r['total_general'],
+            ]);
+            $sBase  += $r['base'];
+            $sMora  += $r['mora'];
+            $sTotal += $r['total_general'];
+        }
+        $xlsx->addRow(['TOTAL', '', '', (float)$sBase, (float)$sMora, (float)$sTotal], bold: true);
     }
-    $xlsx->addRow(['TOTAL', '', '', (float)$sBase, (float)$sMora, (float)$sTotal], bold: true);
 
     // Hoja 2: Por Torre
-    $xlsx->addSheet('Por Torre');
-    $xlsx->setColumnTypes(['string', 'number', 'number', 'currency', 'currency', 'currency', 'currency']);
-    $xlsx->addRow(['Torre', 'Aptos', 'Facturas', 'Facturado ($)', 'Cobrado ($)', 'Por Cobrar ($)', 'Mora ($)'], bold: true);
+    if ($exportarTodo || $tab === 'torre') {
+        $xlsx->addSheet('Por Torre');
+        $xlsx->setColumnTypes(['string', 'number', 'number', 'currency', 'currency', 'currency', 'currency']);
+        $xlsx->addRow(['Torre', 'Aptos', 'Facturas', 'Facturado ($)', 'Cobrado ($)', 'Por Cobrar ($)', 'Mora ($)'], bold: true);
 
-    $tAptos = $tFacts = $tFacturado = $tCob = $tPorC = $tMora2 = 0;
-    foreach ($porTorre as $t) {
-        $xlsx->addRow([
-            $t['torre'],
-            (int)   $t['aptos'],
-            (int)   ($t['facturas'] ?: 0),
-            (float) $t['total_facturado'],
-            (float) $t['cobrado'],
-            (float) $t['por_cobrar'],
-            (float) $t['mora'],
-        ]);
-        $tAptos     += (int)   $t['aptos'];
-        $tFacts     += (int)   ($t['facturas'] ?: 0);
-        $tFacturado += (float) $t['total_facturado'];
-        $tCob       += (float) $t['cobrado'];
-        $tPorC      += (float) $t['por_cobrar'];
-        $tMora2     += (float) $t['mora'];
+        $tAptos = $tFacts = $tFacturado = $tCob = $tPorC = $tMora2 = 0;
+        foreach ($porTorre as $t) {
+            $xlsx->addRow([
+                $t['torre'],
+                (int)   $t['aptos'],
+                (int)   ($t['facturas'] ?: 0),
+                (float) $t['total_facturado'],
+                (float) $t['cobrado'],
+                (float) $t['por_cobrar'],
+                (float) $t['mora'],
+            ]);
+            $tAptos     += (int)   $t['aptos'];
+            $tFacts     += (int)   ($t['facturas'] ?: 0);
+            $tFacturado += (float) $t['total_facturado'];
+            $tCob       += (float) $t['cobrado'];
+            $tPorC      += (float) $t['por_cobrar'];
+            $tMora2     += (float) $t['mora'];
+        }
+        $xlsx->addRow(['TOTAL', $tAptos, $tFacts, (float)$tFacturado, (float)$tCob, (float)$tPorC, (float)$tMora2], bold: true);
     }
-    $xlsx->addRow(['TOTAL', $tAptos, $tFacts, (float)$tFacturado, (float)$tCob, (float)$tPorC, (float)$tMora2], bold: true);
 
     // Hoja 3: Facturas individuales
-    $xlsx->addSheet('Detalle Facturas');
-    $xlsx->setColumnTypes(['string', 'string', 'string', 'string', 'string', 'string', 'string', 'currency', 'currency', 'string']);
-    $xlsx->addRow(['Residente', 'Torre', 'Apto', 'Concepto', 'Período', 'Vence', 'Pagada', 'Total ($)', 'Mora ($)', 'Estado'], bold: true);
+    if ($exportarTodo || $tab === 'detalle') {
+        $xlsx->addSheet('Detalle Facturas');
+        $xlsx->setColumnTypes(['string', 'string', 'string', 'string', 'string', 'string', 'string', 'currency', 'currency', 'string']);
+        $xlsx->addRow(['Residente', 'Torre', 'Apto', 'Concepto', 'Período', 'Vence', 'Pagada', 'Total ($)', 'Mora ($)', 'Estado'], bold: true);
 
-    foreach ($detalle as $f) {
-        $xlsx->addRow([
-            $f['nombre'] . ' ' . $f['apellido'],
-            $f['torre'],
-            $f['apartamento'],
-            $f['concepto'],
-            date('m/Y', strtotime($f['periodo'])),
-            date('d/m/Y', strtotime($f['fecha_limite'])),
-            !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '',
-            (float) $f['total'],
-            (float) $f['mora_acumulada'],
-            ucfirst($f['estado']),
-        ]);
-    }
-    if (!empty($detalle)) {
-        $xlsx->addRow([
-            'TOTAL (' . count($detalle) . ' registros)',
-            '', '', '', '', '', '',
-            (float) array_sum(array_column($detalle, 'total')),
-            (float) array_sum(array_column($detalle, 'mora_acumulada')),
-            '',
-        ], bold: true);
+        foreach ($detalle as $f) {
+            $xlsx->addRow([
+                $f['nombre'] . ' ' . $f['apellido'],
+                $f['torre'],
+                $f['apartamento'],
+                $f['concepto'],
+                date('m/Y', strtotime($f['periodo'])),
+                date('d/m/Y', strtotime($f['fecha_limite'])),
+                !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '',
+                (float) $f['total'],
+                (float) $f['mora_acumulada'],
+                ucfirst($f['estado']),
+            ]);
+        }
+        if (!empty($detalle)) {
+            $xlsx->addRow([
+                'TOTAL (' . count($detalle) . ' registros)',
+                '', '', '', '', '', '',
+                (float) array_sum(array_column($detalle, 'total')),
+                (float) array_sum(array_column($detalle, 'mora_acumulada')),
+                '',
+            ], bold: true);
+        }
     }
 
     $xlsx->download($fileBase . '.xlsx');
@@ -110,7 +119,8 @@ if ($format === 'excel') {
 
 // ── CSV (respeta el tab activo) ──────────────────────────────────────
 if ($format === 'csv') {
-    $filename = $fileBase . '_' . $tab . '.csv';
+    $tabCsv  = in_array($tab, ['torre', 'detalle'], true) ? $tab : 'concepto';
+    $filename = $fileBase . '_' . $tabCsv . '.csv';
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Pragma: no-cache');
@@ -119,7 +129,7 @@ if ($format === 'csv') {
     if ($out === false) { exit; }
     fputs($out, "\xEF\xBB\xBF"); // BOM para Excel en español
 
-    if ($tab === 'torre') {
+    if ($tabCsv === 'torre') {
         fputcsv($out, ['Torre', 'Aptos', 'Facturas', 'Facturado ($)', 'Cobrado ($)', 'Por Cobrar ($)', 'Mora ($)', '% Cobrado'], ';');
         $totT = $totC = $totP = $totM = 0;
         foreach ($porTorre as $t) {
@@ -143,7 +153,7 @@ if ($format === 'csv') {
         }
         fputcsv($out, ['TOTAL', '', '', number_format($totT,2,',','.'), number_format($totC,2,',','.'), number_format($totP,2,',','.'), number_format($totM,2,',','.'), ''], ';');
 
-    } elseif ($tab === 'detalle') {
+    } elseif ($tabCsv === 'detalle') {
         fputcsv($out, ['Residente', 'Torre', 'Apto', 'Concepto', 'Período', 'Vence', 'Pagada', 'Total ($)', 'Mora ($)', 'Estado'], ';');
         foreach ($detalle as $f) {
             fputcsv($out, [
@@ -200,6 +210,7 @@ if ($format === 'pdf') {
     $moraTotal     = (float)($resumen['mora_total']       ?? 0);
     $cantFacturas  = (int)  ($resumen['total_facturas']   ?? 0);
     $pctCobrado    = $totalGeneral > 0 ? round($totalCobrado / $totalGeneral * 100, 1) : 0;
+    $exportarTodo  = !in_array($tab, ['concepto', 'torre', 'detalle'], true);
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -280,7 +291,7 @@ if ($format === 'pdf') {
 </div>
 
 <!-- Por Concepto -->
-<?php if (!empty($porConcepto)): ?>
+<?php if (($exportarTodo || $tab === 'concepto') && !empty($porConcepto)): ?>
 <p class="section-title">Desglose por Concepto</p>
 <table>
     <thead>
@@ -323,7 +334,7 @@ if ($format === 'pdf') {
 <?php endif; ?>
 
 <!-- Por Torre -->
-<?php if (!empty($porTorre)): ?>
+<?php if (($exportarTodo || $tab === 'torre') && !empty($porTorre)): ?>
 <p class="section-title">Desglose por Torre</p>
 <table>
     <thead>
@@ -376,6 +387,53 @@ if ($format === 'pdf') {
 </table>
 <?php endif; ?>
 
+<?php if ($tab === 'detalle'): ?>
+<p class="section-title">Facturas individuales <?= $estado ? '(' . htmlspecialchars($estado) . ')' : '' ?></p>
+<table>
+    <thead>
+        <tr>
+            <th>Residente</th>
+            <th>Unidad</th>
+            <th>Concepto</th>
+            <th>Período</th>
+            <th>Vence</th>
+            <th>Pagada</th>
+            <th class="r">Total</th>
+            <th class="r">Mora</th>
+            <th class="c">Estado</th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php foreach ($detalle as $f):
+            $badge = match($f['estado']) {
+                'pagado'  => 'b-pagado',
+                'mora'    => 'b-mora',
+                default   => 'b-pendiente',
+            };
+        ?>
+        <tr>
+            <td><?= htmlspecialchars($f['nombre'] . ' ' . $f['apellido']) ?></td>
+            <td><?= htmlspecialchars($f['torre'] . ' – ' . $f['apartamento']) ?></td>
+            <td><?= htmlspecialchars($f['concepto']) ?></td>
+            <td><?= date('m/Y', strtotime($f['periodo'])) ?></td>
+            <td><?= date('d/m/Y', strtotime($f['fecha_limite'])) ?></td>
+            <td><?= !empty($f['fecha_pago']) ? date('d/m/Y', strtotime($f['fecha_pago'])) : '—' ?></td>
+            <td class="r">$<?= number_format($f['total'], 0, ',', '.') ?></td>
+            <td class="r" style="color:<?= $f['mora_acumulada']>0?'#dc2626':'#94a3b8' ?>">$<?= number_format($f['mora_acumulada'], 0, ',', '.') ?></td>
+            <td class="c"><span class="badge <?= $badge ?>"><?= htmlspecialchars($f['estado']) ?></span></td>
+        </tr>
+        <?php endforeach; ?>
+    </tbody>
+    <tfoot>
+        <tr>
+            <td colspan="6">TOTAL (<?= count($detalle) ?> registros)</td>
+            <td class="r">$<?= number_format(array_sum(array_column($detalle, 'total')), 0, ',', '.') ?></td>
+            <td class="r" style="color:#dc2626">$<?= number_format(array_sum(array_column($detalle, 'mora_acumulada')), 0, ',', '.') ?></td>
+            <td></td>
+        </tr>
+    </tfoot>
+</table>
+<?php endif; ?>
 <div class="footer">Habbit &copy; <?= date('Y') ?> &middot; Reporte generado automáticamente</div>
 
 <div class="no-print">

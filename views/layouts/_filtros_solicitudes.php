@@ -144,10 +144,6 @@ $exportUrl   = fn(string $formato): string => BASE_URL . 'views/reportes/exporta
                    class="flex items-center justify-center gap-1.5 border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-4 py-2.5 rounded-xl text-sm font-medium transition">
                     <i class="fa-solid fa-file-excel"></i> Excel
                 </a>
-                <button type="button" onclick="descargarCSV()"
-                        class="flex items-center justify-center gap-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition">
-                    <i class="fa-solid fa-file-csv"></i> CSV
-                </button>
             </div>
         </div>
     </form>
