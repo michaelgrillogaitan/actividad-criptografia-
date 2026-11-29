@@ -3,7 +3,7 @@
 require_once __DIR__ . '/config/config.php';
 
 // ── Verificación rápida: imprime mensaje de prueba si se pasa ?test=1
-// Visita: http://localhost/Kabash%20Retail_1/?test=1
+// Visita: http://localhost/Kabash%20Retail_1%20-%20criptogrefia/?test=1
 if (isset($_GET['test'])) {
     try {
         require_once __DIR__ . '/config/database.php';
@@ -87,8 +87,6 @@ if (!empty($_SESSION['usuario_id'])) {
     $destinos = [
         'titular'       => 'views/titular/dashboard.php',
         'administrador' => 'views/administrador/dashboard.php',
-        'contador'      => 'views/contador/dashboard.php',
-        'celador'       => 'views/celador/dashboard.php',
     ];
     $rol  = $_SESSION['usuario_rol'] ?? '';
     if ($rol === 'ingeniero') { $rol = 'administrador'; }

@@ -9,7 +9,7 @@ define('DB_PASS', '');             // XAMPP: contraseña vacía por defecto
 // ─── URL Base ─────────────────────────────────────────────────────
 // La carpeta tiene un espacio → se codifica como %20 en la URL.
 // Todas las rutas de redirección y assets parten de aquí.
-define('BASE_URL',    'http://localhost/Kabash%20Retail_1/');
+define('BASE_URL',    'http://localhost/Kabash%20Retail_1%20-%20criptogrefia/');
 
 // ─── Rutas internas del servidor ──────────────────────────────────
 // __DIR__ maneja el espacio de forma nativa en Windows/Linux.
@@ -47,7 +47,7 @@ $_isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
          || (($_SERVER['SERVER_PORT'] ?? 80) == 443);
 session_set_cookie_params([
     'lifetime' => SESSION_LIFETIME,
-    'path'     => '/Kabash%20Retail_1/',
+    'path'     => '/',
     'secure'   => $_isHttps,
     'httponly' => true,
     'samesite' => 'Strict',
@@ -242,21 +242,6 @@ define('SMTP_FROM_NAME',  getenv('SMTP_FROM_NAME')  ?: 'Habbit – Gestión Resi
 // Brevo desactiva sola una clave que aparezca publicada. Vive solo en la copia de
 // despliegue (C:\xampp\htdocs\habbit), o en local como variable de entorno.
 define('BREVO_API_KEY',   getenv('BREVO_API_KEY')   ?: '');
-
-// ─── Wompi (pasarela de pagos en línea) ────────────────────────────────────────
-// Las cuatro llaves salen del panel de comercios de Wompi → Desarrolladores. Con las
-// cuatro puestas, el titular paga en línea (PSE, tarjetas, Nequi…); con alguna vacía la
-// pasarela queda apagada y el titular no puede pagar desde la app (es su única forma de
-// pago): los pagos los registra la administración con el botón «Pagado» de Cartera.
-// El ambiente lo dice el prefijo de la llave pública: pub_test_ = pruebas (sandbox),
-// pub_prod_ = producción. Las cuatro tienen que ser del mismo ambiente.
-// NO escribir aquí las llaves reales: este archivo está en el repositorio de GitHub.
-// Viven solo en la copia de despliegue, o en local como variables de entorno (SetEnv en
-// la configuración de Apache). Ver «Pasarela de pagos: Wompi» en CLAUDE.md.
-define('WOMPI_PUBLIC_KEY',       getenv('WOMPI_PUBLIC_KEY')       ?: '');
-define('WOMPI_PRIVATE_KEY',      getenv('WOMPI_PRIVATE_KEY')      ?: '');
-define('WOMPI_EVENTS_SECRET',    getenv('WOMPI_EVENTS_SECRET')    ?: '');
-define('WOMPI_INTEGRITY_SECRET', getenv('WOMPI_INTEGRITY_SECRET') ?: '');
 
 // Nombre del conjunto (aparece en cabeceras y pies de todos los correos)
 define('CONJUNTO_NOMBRE', getenv('CONJUNTO_NOMBRE') ?: 'Conjunto Residencial Habbit');
@@ -882,48 +867,6 @@ habbit_migracion('v31', function (PDO $__pdo): void {
     );
 });
 
-// ─── Migración v32: pagos en línea por Wompi ─────────────────────────────────
-// Una fila por intento de pago (cada vez que el titular pulsa «Pagar en línea»).
-// `referencia` es la que se le manda a Wompi y no se repite; `wompi_id` es el id que Wompi
-// le da a la transacción; `aplicada` = 1 si ese pago fue el que dejó pagada la factura.
-// factura_id y usuario_id quedan en NULL si la factura o el usuario se borran: el registro
-// de un dinero recibido no puede desaparecer con ellos. `estado` es VARCHAR y no ENUM a
-// propósito, para no tener que alterar la tabla si mañana aparece un estado nuevo
-// (iniciada · pendiente · aprobada · rechazada · anulada · error · vencida).
-habbit_migracion('v32', function (PDO $__pdo): void {
-    $__pdo->exec(
-        "CREATE TABLE IF NOT EXISTS transacciones_wompi (
-            id             INT UNSIGNED    AUTO_INCREMENT PRIMARY KEY,
-            factura_id     INT UNSIGNED    NULL,
-            usuario_id     INT UNSIGNED    NULL,
-            referencia     VARCHAR(60)     NOT NULL,
-            monto_centavos BIGINT UNSIGNED NOT NULL,
-            costo_centavos BIGINT UNSIGNED NOT NULL DEFAULT 0,
-            estado         VARCHAR(20)     NOT NULL DEFAULT 'iniciada',
-            wompi_id       VARCHAR(60)     NULL,
-            metodo         VARCHAR(40)     NULL,
-            aplicada       TINYINT(1)      NOT NULL DEFAULT 0,
-            detalle        VARCHAR(255)    NULL,
-            revisado_en    TIMESTAMP       NULL DEFAULT NULL,
-            creado_en      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            actualizado_en TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            UNIQUE KEY uq_tw_referencia (referencia),
-            INDEX idx_tw_factura (factura_id),
-            INDEX idx_tw_usuario (usuario_id),
-            INDEX idx_tw_estado  (estado, creado_en),
-            INDEX idx_tw_wompi   (wompi_id),
-            CONSTRAINT fk_tw_factura FOREIGN KEY (factura_id) REFERENCES facturas(id) ON DELETE SET NULL,
-            CONSTRAINT fk_tw_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
-    );
-});
-
-// ─── Migración v33: costo de transacción de Wompi dentro de cada intento ──────
-// monto_centavos es todo lo que paga el titular; costo_centavos, la parte de ese total que
-// se queda Wompi (ver WompiService::costoTransaccion()). La v32 ya crea la columna en una
-// instalación nueva; esta la agrega donde la tabla nació sin ella (07/10/2026).
-habbit_migracion('v33', fn (PDO $__pdo) => habbit_agregar_columna($__pdo, 'transacciones_wompi', 'costo_centavos', "BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER monto_centavos"));
-
 // ─── Migración v34: autorización de ingreso de trasteo ──────────────────────
 // El titular pide permiso para ingresar un trasteo. El Administrador solo puede
 // autorizarlo (genera un código de portería de un solo uso) o no autorizarlo
@@ -996,6 +939,37 @@ habbit_migracion('v35', function (PDO $__pdo): void {
             FOREIGN KEY (encuesta_id) REFERENCES encuestas(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
+});
+
+// ─── Migración v36: cuenta inicial de esta versión ───────────────────────────
+// Reemplaza el correo semilla anterior por michael@uni.com con la contraseña 123456789.
+// Solo actúa una vez: si el correo viejo ya no existe y el nuevo sí, no vuelve a tocar
+// la contraseña (así un cambio posterior del usuario se conserva).
+habbit_migracion('v36', function (PDO $__pdo): void {
+    $hash  = '$2y$10$7Dxv4QK/WJLiVJLVZjyJqOSpXJ50tLwl1H/kkFda2/6JktC3ovbP6';
+    $rolId = $__pdo->query("SELECT id FROM roles WHERE nombre = 'ingeniero'")->fetchColumn();
+    if (!$rolId) {
+        return;
+    }
+
+    $buscar = $__pdo->prepare("SELECT id FROM usuarios WHERE email = ? LIMIT 1");
+    $buscar->execute(['michael@uni.com']);
+    if ($buscar->fetchColumn()) {
+        return; // La cuenta nueva ya existe: no se resetea su contraseña.
+    }
+
+    $buscar->execute(['michaelgrillito.apg12@gmail.com']);
+    $idViejo = $buscar->fetchColumn();
+    if ($idViejo) {
+        $__pdo->prepare("UPDATE usuarios SET email = ?, password_hash = ? WHERE id = ?")
+            ->execute(['michael@uni.com', $hash, (int) $idViejo]);
+        return;
+    }
+
+    $__pdo->prepare(
+        "INSERT INTO usuarios (rol_id, nombre, apellido, email, documento_identidad, password_hash)
+         VALUES (?, 'Super', 'Admin', 'michael@uni.com', '000000000', ?)"
+    )->execute([(int) $rolId, $hash]);
 });
 
 require_once __DIR__ . '/helpers.php';

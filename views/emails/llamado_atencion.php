@@ -47,9 +47,9 @@ $contenido = <<<HTML
 </div>
 
 <p class="txt">
-  Este llamado permanecerá visible en tu panel de inicio hasta que la administración,
-  el comité de convivencia o el personal de portería lo retire. Si consideras que se
-  trata de un error, comunícate con la administración del conjunto.
+  Este llamado permanecerá visible en tu panel de inicio hasta que la administración
+  lo retire. Si consideras que se trata de un error, comunícate con la administración
+  del conjunto.
 </p>
 
 <div class="btn-wrap">

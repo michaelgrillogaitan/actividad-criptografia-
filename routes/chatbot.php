@@ -2,7 +2,7 @@
 /**
  * Endpoint de chat – reemplaza POST /api/chat del servicio Node.js.
  * Solo responde a quien tiene sesión iniciada con un rol que usa el asistente
- * (administrador, celador, convivencia; ingeniero cuenta como administrador).
+ * (administrador; ingeniero cuenta como administrador).
  */
 ob_start();
 require_once __DIR__ . '/../config/config.php';
@@ -14,7 +14,7 @@ header('Content-Type: application/json; charset=utf-8');
 // cuota de Gemini y leyendo el manual de convivencia del conjunto.
 $rolSesion = $_SESSION['usuario_rol'] ?? '';
 if ($rolSesion === 'ingeniero') { $rolSesion = 'administrador'; }
-if (empty($_SESSION['usuario_id']) || !in_array($rolSesion, ['administrador', 'celador', 'convivencia'], true)) {
+if (empty($_SESSION['usuario_id']) || !in_array($rolSesion, ['administrador'], true)) {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Inicia sesión para usar el asistente.']);
     exit;

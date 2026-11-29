@@ -31,7 +31,7 @@ $bloqueCodigo = $codigoH === '' ? '' : <<<HTML
 <div class="card">
   <div class="card-title">Código de confirmación</div>
   <p class="txt" style="font-size:26px;font-weight:700;letter-spacing:4px;margin:6px 0">{$codigoH}</p>
-  <p class="txt-sm">Muéstralo al administrador o al celador el día de tu reserva.</p>
+  <p class="txt-sm">Muéstralo al administrador el día de tu reserva.</p>
 </div>
 HTML;
 
@@ -40,7 +40,7 @@ $contenido = <<<HTML
 
 <div class="alert a-ok">
   &#10003;&nbsp; <strong>¡Tu reserva ha sido confirmada!</strong><br>
-  Recibimos el pago de tu reserva. A continuación los detalles.
+  Tu reserva quedó registrada. A continuación los detalles.
 </div>
 
 <div class="card">

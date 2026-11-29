@@ -24,7 +24,7 @@ if ($esFallback) {
     ob_end_clean();
     $destino = (Auth::rolActual() === 'administrador')
         ? BASE_URL . 'views/administrador/encuestas.php'
-        : BASE_URL . 'views/titular/noticias.php';
+        : BASE_URL . 'views/titular/encuestas.php';
     header('Location: ' . $destino);
     exit;
 }

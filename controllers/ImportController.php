@@ -3,7 +3,7 @@ require_once __DIR__ . '/../models/UsuarioModel.php';
 require_once __DIR__ . '/../models/AuditoriaModel.php';
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../utils/XlsxReader.php';
-require_once __DIR__ . '/../models/ParqueaderoModel.php';
+require_once __DIR__ . '/../models/VehiculoModel.php';
 
 class ImportController {
     private UsuarioModel   $usuarios;
@@ -35,7 +35,7 @@ class ImportController {
         fputcsv($out, ['Ana','Gómez','11223344','ana@email.com','',
                        'titular','Contraseña123','Torre A','102','','QWE45B','10']);
         fputcsv($out, ['María','López','87654321','maria@email.com','',
-                       'celador','Contraseña123','','','','','']);
+                       'administrador','Contraseña123','','','','','']);
         fclose($out);
         exit;
     }
@@ -135,7 +135,7 @@ class ImportController {
             // Buscar rol
             $rolRow = $this->usuarios->getRolPorNombre($d['rol']);
             if (!$rolRow) {
-                $fallidos[] = "Fila {$numFila}: rol «{$d['rol']}» no reconocido. Válidos: titular, administrador, contador, celador, convivencia.";
+                $fallidos[] = "Fila {$numFila}: rol «{$d['rol']}» no reconocido. Válidos: titular, administrador.";
                 continue;
             }
             $rolId     = (int)$rolRow['id'];
@@ -222,7 +222,7 @@ class ImportController {
                 // (vehiculos_usuario + usuarios.placa_vehiculo con la primera). Con eso cuenta
                 // como su «primer registro»: cambiarlas después requiere el permiso del admin.
                 if ($placas['carro'] || $placas['moto']) {
-                    (new ParqueaderoModel())->guardarVehiculos($nuevoId, $tipoVehiculo, $placas);
+                    (new VehiculoModel())->guardarVehiculos($nuevoId, $tipoVehiculo, $placas);
                 }
 
                 $this->auditoria->registrar($_SESSION['usuario_id'], 'importar_usuario', 'usuarios', $nuevoId);
@@ -291,8 +291,8 @@ class ImportController {
             $placas = [$placa];
         }
 
-        if (count($placas) > ParqueaderoModel::MAX_VEHICULOS_POR_TIPO) {
-            return 'máximo ' . ParqueaderoModel::MAX_VEHICULOS_POR_TIPO . ' vehículos por tipo.';
+        if (count($placas) > VehiculoModel::MAX_VEHICULOS_POR_TIPO) {
+            return 'máximo ' . VehiculoModel::MAX_VEHICULOS_POR_TIPO . ' vehículos por tipo.';
         }
         foreach ($placas as $i => $placa) {
             $limpia = $this->limpiarPlaca($placa);

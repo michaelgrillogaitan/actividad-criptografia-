@@ -776,19 +776,13 @@ CREATE TABLE transacciones_wompi (
 
 -- =============================================================
 --  12. USUARIO INICIAL (rol interno "ingeniero", NO administrador)
---  Correo: michaelgrillito.apg12@gmail.com
---  El usuario se crea SIN contraseña utilizable: '!' no es un hash válido, así que nadie
---  puede iniciar sesión con él hasta que se le ponga una. Este script no trae ninguna
---  contraseña ni ningún hash (antes traía una temporal conocida, visible en el repositorio).
---  Para ponerle contraseña después de importar, cualquiera de las dos:
---    a) En el login → «¿Olvidaste tu contraseña?» con este correo: llega una clave temporal
---       (necesita el envío de correo ya configurado).
---    b) Generar un hash en tu equipo y guardarlo a mano, sin dejarlo en ningún archivo:
---         php -r "echo password_hash('TuContraseña', PASSWORD_DEFAULT);"
---         UPDATE usuarios SET password_hash = '<el hash>' WHERE email = 'michaelgrillito.apg12@gmail.com';
+--  Correo: michael@uni.com
+--  Contraseña inicial: 123456789
+--  El hash es bcrypt y corresponde a esa contraseña. Cámbiala después de importar si el
+--  sistema va a quedar expuesto fuera del equipo local.
 -- =============================================================
 INSERT INTO usuarios (rol_id, nombre, apellido, email, documento_identidad, password_hash)
-VALUES (6, 'Super', 'Admin', 'michaelgrillito.apg12@gmail.com', '000000000', '!');
+VALUES (6, 'Super', 'Admin', 'michael@uni.com', '000000000', '$2y$10$7Dxv4QK/WJLiVJLVZjyJqOSpXJ50tLwl1H/kkFda2/6JktC3ovbP6');
 -- rol_id = 6 → "ingeniero" (ver INSERT INTO roles más arriba). Este es el único
 -- usuario que este script crea con ese rol — es intencional y exclusivo de
 -- esta instalación personal, no una plantilla para terceros.

@@ -13,50 +13,20 @@ $base  = BASE_URL . 'views/';
 $menus = [
     'titular' => <<<'TXT'
         fa-house | Inicio | titular/dashboard.php
-        fa-file-invoice | Estado de Cuenta | titular/estado_cuenta.php
-        fa-ticket | Mis Solicitudes | titular/mis_tickets.php
         fa-triangle-exclamation | Llamados de Atención | titular/mis_llamados.php
         fa-calendar-check | Reservas | titular/reservas.php
-        fa-newspaper | Noticias | titular/noticias.php
+        fa-list-check | Encuestas | titular/encuestas.php
         fa-users | Mis Residentes | titular/mis_residentes.php
         TXT,
     'administrador' => <<<'TXT'
         fa-house | Inicio | administrador/dashboard.php
         fa-user-group | Usuarios | administrador/usuarios.php
         fa-building | Apartamentos | administrador/apartamentos.php
-        fa-id-badge | Parqueaderos | administrador/parqueaderos.php
-        fa-credit-card | Cartera y Financiero | administrador/facturas.php
-        fa-chart-bar | Reportes | contador/reporte.php
-        fa-ticket | Solicitudes | administrador/tickets.php
         fa-triangle-exclamation | Llamados de Atención | administrador/llamados.php
         fa-list-check | Encuestas | administrador/encuestas.php
         fa-calendar-check | Reservas | administrador/reservas.php
-        fa-newspaper | Noticias | administrador/noticias.php
         fa-file-pen | Auditoría | administrador/auditoria.php
         fa-robot | Chatbot | administrador/chatbot_config.php
-        TXT,
-    'contador' => <<<'TXT'
-        fa-house | Inicio | contador/dashboard.php
-        fa-ticket | Solicitudes | contador/tickets.php
-        fa-credit-card | Cartera y Financiero | administrador/facturas.php
-        fa-chart-bar | Reportes | contador/reporte.php
-        fa-file-export | Exportar | contador/exportar.php
-        TXT,
-    'celador' => <<<'TXT'
-        fa-house | Inicio | celador/dashboard.php
-        fa-circle-plus | Nuevo Reporte | celador/crear_ticket.php
-        fa-list-check | Mis Reportes | celador/mis_tickets.php
-        fa-calendar-check | Reservas y Autorizaciones | celador/reservas.php
-        # Reutiliza la vista del titular: ahí las encuestas ya están limitadas a
-        # usuario_rol === 'titular', así que el celador solo ve los comunicados.
-        fa-newspaper | Noticias | titular/noticias.php
-        fa-building | Mapa de Torres | administrador/apartamentos.php
-        fa-square-parking | Parqueaderos | administrador/parqueaderos.php
-        TXT,
-    'convivencia' => <<<'TXT'
-        fa-house | Inicio | convivencia/dashboard.php
-        fa-handshake | Solicitudes asignadas | convivencia/tickets.php
-        fa-triangle-exclamation | Llamados de Atención | administrador/llamados.php
         TXT,
 ];
 

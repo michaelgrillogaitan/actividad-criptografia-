@@ -183,7 +183,7 @@ $pageTitle = 'Importar Usuarios – Habbit';
                         ['apellido',            'text-red-500',    'Obligatorio'],
                         ['documento_identidad', 'text-red-500',    'Obligatorio'],
                         ['email',               'text-red-500',    'Obligatorio'],
-                        ['rol',                 'text-red-500',    'Obligatorio · titular / administrador / contador / celador / convivencia'],
+                        ['rol',                 'text-red-500',    'Obligatorio · titular / administrador'],
                         ['password',            'text-red-500',    'Obligatorio · mín. 8 caracteres'],
                         ['telefono',            'text-slate-400',  'Opcional'],
                         ['torre',               'text-warning',    'Obligatorio para titular · se crea automáticamente si no existe'],

@@ -23,7 +23,7 @@ $pageTitle = 'Mis Llamados de Atención – Habbit';
 <main class="p-6 min-h-screen">
     <div class="mb-6">
         <h1 class="text-2xl font-bold text-dark">Mis Llamados de Atención</h1>
-        <p class="text-slate-500">Consulta los llamados que la administración, convivencia o portería te han emitido.</p>
+        <p class="text-slate-500">Consulta los llamados que la administración te ha emitido.</p>
     </div>
 
     <!-- Estado actual -->
@@ -47,8 +47,8 @@ $pageTitle = 'Mis Llamados de Atención – Habbit';
                 Tienes <?= count($vigentes) ?> llamado<?= count($vigentes) === 1 ? '' : 's' ?> de atención vigente<?= count($vigentes) === 1 ? '' : 's' ?>
             </p>
             <p class="text-xs text-red-700 mt-0.5">
-                Permanecerá<?= count($vigentes) === 1 ? '' : 'n' ?> aquí hasta que la administración,
-                el comité de convivencia o la portería lo<?= count($vigentes) === 1 ? '' : 's' ?>
+                Permanecerá<?= count($vigentes) === 1 ? '' : 'n' ?> aquí hasta que la administración
+                lo<?= count($vigentes) === 1 ? '' : 's' ?>
                 retire<?= count($vigentes) === 1 ? '' : 'n' ?>.
             </p>
         </div>

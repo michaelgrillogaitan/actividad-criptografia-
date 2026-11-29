@@ -116,30 +116,6 @@ class UsuarioController {
         exit;
     }
 
-    public function toggleNotifNoticias(): void {
-        Auth::requerir('titular');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
-        Auth::verificarCsrf();
-
-        $id  = $_SESSION['usuario_id'];
-        $usr = $this->usuarios->getById($id);
-        if (!$usr) {
-            header('Location: ' . BASE_URL . 'views/titular/noticias.php');
-            exit;
-        }
-
-        $nuevo = ((int)($usr['notif_noticias'] ?? 1) === 1) ? 0 : 1;
-        Database::getConnection()
-            ->prepare("UPDATE usuarios SET notif_noticias = ? WHERE id = ?")
-            ->execute([$nuevo, $id]);
-
-        $_SESSION['success'] = $nuevo
-            ? 'Notificaciones de noticias activadas.'
-            : 'Notificaciones de noticias desactivadas.';
-        header('Location: ' . BASE_URL . 'views/titular/noticias.php');
-        exit;
-    }
-
     public function desactivar(): void {
         Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
@@ -167,7 +143,7 @@ class UsuarioController {
             $this->auditoria->registrar($_SESSION['usuario_id'], 'eliminar_usuario', 'usuarios', $id);
             $_SESSION['success'] = 'Usuario eliminado permanentemente.';
         } else {
-            $_SESSION['error'] = 'No se puede eliminar: el usuario tiene facturas, tickets o historial asociado. Puedes desactivarlo en su lugar.';
+            $_SESSION['error'] = 'No se puede eliminar: el usuario tiene facturas o historial asociado. Puedes desactivarlo en su lugar.';
         }
         header('Location: ' . BASE_URL . 'views/administrador/usuarios.php');
         exit;

@@ -38,7 +38,7 @@ class UsuarioModel extends BaseModel {
         $tieneParqueadero = $this->columnaExiste('historial_propiedad', 'tipo_parqueadero');
         $parqSql          = $tieneParqueadero ? ', hp.tipo_parqueadero' : '';
 
-        $where  = ["r.nombre <> 'ingeniero'"];
+        $where  = ["r.nombre IN ('titular', 'administrador')"];
         $params = [];
         $q = trim((string) ($filtros['q'] ?? ''));
         if ($q !== '') {
@@ -93,7 +93,7 @@ class UsuarioModel extends BaseModel {
              LEFT JOIN historial_propiedad hp ON hp.usuario_id = u.id AND hp.fecha_fin IS NULL
              LEFT JOIN apartamentos a ON a.id = hp.apartamento_id
              LEFT JOIN torres t ON t.id = a.torre_id
-             WHERE r.nombre <> 'ingeniero'
+             WHERE r.nombre IN ('titular', 'administrador')
              ORDER BY u.creado_en DESC"
         )->fetchAll();
         if (!$tieneParqueadero) {
@@ -208,7 +208,6 @@ class UsuarioModel extends BaseModel {
         $checks = [
             "SELECT 1 FROM facturas           WHERE usuario_id  = ? LIMIT 1",
             "SELECT 1 FROM historial_propiedad WHERE usuario_id  = ? LIMIT 1",
-            "SELECT 1 FROM tickets             WHERE creado_por  = ? LIMIT 1",
             "SELECT 1 FROM pagos               WHERE usuario_id  = ? LIMIT 1",
         ];
         foreach ($checks as $sql) {
@@ -223,8 +222,11 @@ class UsuarioModel extends BaseModel {
     }
 
     public function getRoles(): array {
-        // "ingeniero" es un rol interno oculto: nunca debe listarse en ningún selector/UI
-        return $this->query("SELECT * FROM roles WHERE nombre <> 'ingeniero'")->fetchAll();
+        // Esta versión solo conserva titular y administrador. "ingeniero" sigue siendo
+        // un rol interno oculto y nunca debe listarse en ningún selector/UI.
+        return $this->query(
+            "SELECT * FROM roles WHERE nombre IN ('titular', 'administrador') ORDER BY id"
+        )->fetchAll();
     }
 
     // Verifica si un rol_id corresponde al rol interno "ingeniero" (para bloquear su creación vía la app)
@@ -253,7 +255,10 @@ class UsuarioModel extends BaseModel {
 
     public function getRolPorNombre(string $nombre): array|false {
         $nombre = strtolower(trim($nombre));
-        if ($nombre === 'ingeniero') return false; // rol interno: nunca resoluble desde import/formularios
+        // Roles eliminados en esta versión: no se pueden resolver ni importar.
+        if (in_array($nombre, ['ingeniero', 'celador', 'convivencia', 'contador', 'vigilante', 'seguridad', 'contadora'], true)) {
+            return false;
+        }
         $row = $this->query("SELECT id FROM roles WHERE LOWER(nombre) = ?", [$nombre])->fetch();
         if ($row) return $row;
         // Alias y correcciones comunes
@@ -261,11 +266,6 @@ class UsuarioModel extends BaseModel {
             'residente'    => 'titular',
             'propietario'  => 'titular',
             'admin'        => 'administrador',
-            'convivecia'   => 'convivencia',
-            'conviviencia' => 'convivencia',
-            'vigilante'    => 'celador',
-            'seguridad'    => 'celador',
-            'contadora'    => 'contador',
         ];
         if (isset($alias[$nombre])) {
             return $this->query("SELECT id FROM roles WHERE LOWER(nombre) = ?", [$alias[$nombre]])->fetch();
@@ -313,13 +313,11 @@ class UsuarioModel extends BaseModel {
 
     /**
      * Datos de apoyo para la ventana «Información del usuario» de administrador/usuarios.php,
-     * como mapas por id de usuario y con una consulta agrupada cada uno (no una por usuario):
+     * como mapas por id de usuario y con una consulta agrupada (no una por usuario):
      *   'residentes' → residentes del hogar activos que registró
-     *   'puestos'    → parqueaderos que tiene asignados hoy
-     *   'cartera'    → facturas sin archivar: cuántas debe, cuánto, y cuántas ha pagado
      */
     public function getDetallesParaFicha(): array {
-        $residentes = $puestos = $cartera = [];
+        $residentes = [];
 
         foreach ($this->query(
             "SELECT titular_id, nombre, apellido, documento_identidad, telefono
@@ -331,34 +329,7 @@ class UsuarioModel extends BaseModel {
             ];
         }
 
-        if ($this->tablaExiste('asignaciones_parqueadero')) {
-            foreach ($this->query(
-                "SELECT ap.usuario_id, p.numero, z.nombre AS zona, z.tipo
-                 FROM asignaciones_parqueadero ap
-                 JOIN parqueaderos p      ON p.id = ap.parqueadero_id
-                 JOIN zonas_parqueadero z ON z.id = p.zona_id
-                 WHERE ap.fecha_fin IS NULL AND p.activo = 1 AND z.activo = 1
-                 ORDER BY z.tipo, z.nombre, p.numero"
-            )->fetchAll() as $r) {
-                $puestos[(int) $r['usuario_id']][] = ['zona' => $r['zona'], 'numero' => $r['numero'], 'tipo' => $r['tipo']];
-            }
-        }
-
-        foreach ($this->query(
-            "SELECT usuario_id,
-                    SUM(estado = 'pendiente') AS pendientes,
-                    SUM(estado = 'mora')      AS en_mora,
-                    SUM(estado = 'pagado')    AS pagadas,
-                    COALESCE(SUM(CASE WHEN estado <> 'pagado' THEN total END), 0) AS deuda
-             FROM facturas WHERE status_archivado = 0 GROUP BY usuario_id"
-        )->fetchAll() as $r) {
-            $cartera[(int) $r['usuario_id']] = [
-                'pendientes' => (int) $r['pendientes'], 'en_mora' => (int) $r['en_mora'],
-                'pagadas'    => (int) $r['pagadas'],    'deuda'   => (float) $r['deuda'],
-            ];
-        }
-
-        return ['residentes' => $residentes, 'puestos' => $puestos, 'cartera' => $cartera];
+        return ['residentes' => $residentes];
     }
 
     public function getResidentesHogar(int $titular_id): array {

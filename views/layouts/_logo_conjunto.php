@@ -3,9 +3,8 @@
  * Encabezado con el logo del conjunto que sube el administrador
  * (uploads/logo_conjunto.<ext>, ver routes/admin.php?action=subir_logo).
  *
- * Se incluye al principio del <main> en el inicio de titular, contador,
- * celador y convivencia. El dashboard del administrador NO lo usa: tiene su
- * propia versión con el botón de cámara para cambiar el logo.
+ * Se incluye al principio del <main> del inicio del titular. El dashboard del
+ * administrador no usa este partial: arma su propia versión con el botón de cámara.
  *
  * Si todavía no se ha subido ninguno, cae al ícono de edificio para que el
  * encabezado no quede vacío ni descuadrado.

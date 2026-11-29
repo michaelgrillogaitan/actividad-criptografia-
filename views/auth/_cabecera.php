@@ -1,6 +1,6 @@
 <?php
 /**
- * Inicio del documento de las pantallas de acceso (login, recuperar, verificar_2fa):
+ * Inicio del documento de las pantallas de acceso (login y recuperar):
  * doctype, metas, favicon, Font Awesome y assets/css/auth.css.
  *
  * Deja el <head> ABIERTO: la vista agrega su <style> propio (si lo tiene), pone los estilos

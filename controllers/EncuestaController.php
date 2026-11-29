@@ -231,7 +231,7 @@ class EncuestaController {
     }
 
     public function descargar(): void {
-        Auth::requerir(['titular', 'administrador', 'contador', 'celador', 'convivencia']);
+        Auth::requerir(['titular', 'administrador']);
 
         $id  = (int) filter_input(INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT);
         $adj = $id ? (new EncuestaAdjuntoModel())->getById($id) : null;
@@ -322,7 +322,7 @@ class EncuestaController {
         $opcionId   = (int)(filter_input(INPUT_POST, 'opcion_id',   FILTER_SANITIZE_NUMBER_INT) ?? 0);
         $usuarioId  = (int) $_SESSION['usuario_id'];
         $anchor     = $encuestaId ? '#encuesta-' . $encuestaId : '';
-        $base       = BASE_URL . 'views/titular/noticias.php';
+        $base       = BASE_URL . 'views/titular/encuestas.php';
 
         if (!$encuestaId || !$opcionId) {
             $_SESSION['error'] = 'Selecciona una opción antes de votar.';

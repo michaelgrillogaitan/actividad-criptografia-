@@ -265,8 +265,7 @@ class EncuestaModel extends BaseModel {
         $sql = "SELECT DISTINCT u.email
                 FROM usuarios u
                 JOIN roles r ON r.id = u.rol_id AND r.nombre = 'titular'
-                WHERE u.activo = 1 AND u.email IS NOT NULL AND u.email <> ''
-                  AND (u.notif_noticias IS NULL OR u.notif_noticias = 1)";
+                WHERE u.activo = 1 AND u.email IS NOT NULL AND u.email <> ''";
         $params = [];
         if ($encuesta['destinatario'] === 'torre') {
             $sql .= " AND EXISTS (

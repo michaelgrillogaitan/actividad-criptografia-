@@ -7,10 +7,6 @@ require_once __DIR__ . '/../../models/ReservaModel.php';
 Auth::requerir('administrador');
 
 $model    = new ReservaModel();
-// Cancela las reservas que pasaron su límite de pago antes de listar, para que el
-// horario quede libre y nadie vea como vigente algo ya vencido. Solo toca la BD:
-// el correo de aviso lo manda cron/diario.php.
-$model->cancelarVencidas();
 $espacios = $model->getTodosEspacios();
 $reservas = $model->getTodasReservas();
 $tab      = filter_input(INPUT_GET, 'tab', FILTER_SANITIZE_SPECIAL_CHARS) ?? 'espacios';
@@ -35,6 +31,24 @@ $pageTitle = 'Reservas – Habbit';
     </div>
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
+
+    <!-- Verificar código de reserva en portería -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 mb-6">
+        <h2 class="font-bold text-dark mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-qrcode text-primary"></i> Verificar código en portería
+        </h2>
+        <form method="POST" action="<?= BASE_URL ?>routes/reservas.php" class="flex flex-col sm:flex-row gap-3">
+            <?= Auth::campoCsrf() ?>
+            <input type="hidden" name="action" value="confirmar_codigo">
+            <input type="text" name="codigo" required maxlength="10" placeholder="Código de la reserva"
+                   class="flex-1 px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-mono tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-primary/40">
+            <button type="submit"
+                    class="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-500 transition">
+                <i class="fa-solid fa-check mr-1.5"></i>Verificar
+            </button>
+        </form>
+        <p class="text-xs text-slate-400 mt-2">Solo se validan reservas confirmadas para el día de hoy.</p>
+    </div>
 
     <!-- Tabs -->
     <div class="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit mb-6">
@@ -80,18 +94,13 @@ $pageTitle = 'Reservas – Habbit';
                 <span class="text-xs text-slate-400 shrink-0"><?= (int)$e['reservas_activas'] ?> reservas</span>
             </div>
 
-            <div class="bg-primary/5 border border-primary/10 rounded-xl px-3 py-2 flex items-baseline justify-between">
-                <span class="text-xs text-slate-500">Valor por hora</span>
-                <span class="text-sm font-bold text-primary">$<?= number_format((float)($e['precio_hora'] ?? 0), 0, ',', '.') ?></span>
-            </div>
-
             <?php if (!empty($e['descripcion'])): ?>
             <p class="text-xs text-slate-500 leading-relaxed"><?= htmlspecialchars($e['descripcion']) ?></p>
             <?php endif; ?>
 
             <div class="flex gap-2 mt-auto pt-1">
                 <!-- Editar -->
-                <button onclick="abrirEditar(<?= $e['id'] ?>, '<?= htmlspecialchars(addslashes($e['nombre'])) ?>', '<?= htmlspecialchars(addslashes($e['descripcion'] ?? '')) ?>', <?= (float)($e['precio_hora'] ?? 0) ?>)"
+                <button onclick="abrirEditar(<?= $e['id'] ?>, '<?= htmlspecialchars(addslashes($e['nombre'])) ?>', '<?= htmlspecialchars(addslashes($e['descripcion'] ?? '')) ?>')"
                         class="flex-1 text-xs py-1.5 rounded-lg bg-slate-50 text-slate-600 hover:bg-slate-100 transition font-medium">
                     <i class="fa-solid fa-pen mr-1"></i>Editar
                 </button>
@@ -141,7 +150,6 @@ $pageTitle = 'Reservas – Habbit';
                         <th class="text-left px-5 py-3 font-semibold text-slate-600">Apto</th>
                         <th class="text-left px-5 py-3 font-semibold text-slate-600">Fecha</th>
                         <th class="text-left px-5 py-3 font-semibold text-slate-600">Horario</th>
-                        <th class="text-right px-5 py-3 font-semibold text-slate-600">Valor</th>
                         <th class="text-left px-5 py-3 font-semibold text-slate-600">Código</th>
                         <th class="text-left px-5 py-3 font-semibold text-slate-600">Estado</th>
                         <th class="px-5 py-3"></th>
@@ -166,9 +174,6 @@ $pageTitle = 'Reservas – Habbit';
                         </td>
                         <td class="px-5 py-3.5 text-slate-600">
                             <?= substr($r['hora_inicio'], 0, 5) ?> – <?= substr($r['hora_fin'], 0, 5) ?>
-                        </td>
-                        <td class="px-5 py-3.5 text-right text-slate-600">
-                            $<?= number_format((float)($r['precio_total'] ?? 0), 0, ',', '.') ?>
                         </td>
                         <td class="px-5 py-3.5">
                             <?php if (!empty($r['codigo_confirmacion'])): ?>
@@ -240,13 +245,6 @@ $pageTitle = 'Reservas – Habbit';
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label for="creaEspacioPrecio" class="block text-sm font-medium text-slate-700 mb-1.5">Valor por hora reservada *</label>
-                <input type="number" id="creaEspacioPrecio" name="precio_hora" required min="1" step="any"
-                       placeholder="Ej: 20000"
-                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                <p class="text-xs text-slate-400 mt-1">Se cobra al titular por cada hora que reserve este espacio.</p>
-            </div>
-            <div>
                 <label for="creaEspacioDesc" class="block text-sm font-medium text-slate-700 mb-1.5">Descripción <span class="text-slate-400 font-normal">(opcional)</span></label>
                 <textarea id="creaEspacioDesc" name="descripcion" rows="3" maxlength="500"
                           placeholder="Capacidad, normas de uso…"
@@ -282,11 +280,6 @@ $pageTitle = 'Reservas – Habbit';
                        class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
             </div>
             <div>
-                <label for="editPrecioHora" class="block text-sm font-medium text-slate-700 mb-1.5">Valor por hora reservada *</label>
-                <input type="number" name="precio_hora" id="editPrecioHora" required min="1" step="any"
-                       class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-            </div>
-            <div>
                 <label for="editDescripcion" class="block text-sm font-medium text-slate-700 mb-1.5">Descripción</label>
                 <textarea name="descripcion" id="editDescripcion" rows="3" maxlength="500"
                           class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"></textarea>
@@ -302,13 +295,12 @@ $pageTitle = 'Reservas – Habbit';
 </div>
 
 <script>
-function abrirEditar(id, nombre, descripcion, precioHora) {
+function abrirEditar(id, nombre, descripcion) {
     const el = document.getElementById('editId');
     if (!el) return;
     el.value = id;
     setVal('editNombre',      nombre);
     setVal('editDescripcion', descripcion);
-    setVal('editPrecioHora',  precioHora);
     document.getElementById('modalEditarEspacio')?.classList.remove('hidden');
 }
 </script>

@@ -3,44 +3,26 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/BaseModel.php';
 
-Auth::requerir(['administrador', 'celador']);
-$esCelador = $_SESSION['usuario_rol'] === 'celador';
+Auth::requerir('administrador');
 
 class ApartamentoModel extends BaseModel {
     public function getTorresConApartamentos(): array {
-        $torres          = $this->query("SELECT * FROM torres ORDER BY nombre")->fetchAll();
-        $tieneParqueadero = $this->columnaExiste('historial_propiedad', 'tipo_parqueadero');
+        $torres           = $this->query("SELECT * FROM torres ORDER BY nombre")->fetchAll();
         $tieneVehiculo    = $this->columnaExiste('usuarios', 'tipo_vehiculo');
         $tienePlaca       = $this->columnaExiste('usuarios', 'placa_vehiculo');
         $vehiculoSql      = $tieneVehiculo ? ', u.tipo_vehiculo' : '';
         $placaSql         = $tienePlaca    ? ', u.placa_vehiculo' : '';
         foreach ($torres as &$t) {
-            if ($tieneParqueadero) {
-                $t['apartamentos'] = $this->query(
-                    "SELECT a.*,
-                            hp.usuario_id, hp.tipo_parqueadero,
-                            u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad{$vehiculoSql}{$placaSql}
-                     FROM apartamentos a
-                     LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
-                     LEFT JOIN usuarios u ON u.id = hp.usuario_id
-                     WHERE a.torre_id = ?
-                     ORDER BY CAST(a.numero AS UNSIGNED), a.numero",
-                    [$t['id']]
-                )->fetchAll();
-            } else {
-                $aptos = $this->query(
-                    "SELECT a.*, hp.usuario_id, u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad{$vehiculoSql}{$placaSql}
-                     FROM apartamentos a
-                     LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
-                     LEFT JOIN usuarios u ON u.id = hp.usuario_id
-                     WHERE a.torre_id = ?
-                     ORDER BY CAST(a.numero AS UNSIGNED), a.numero",
-                    [$t['id']]
-                )->fetchAll();
-                foreach ($aptos as &$a) { $a['tipo_parqueadero'] = 'ninguno'; }
-                unset($a);
-                $t['apartamentos'] = $aptos;
-            }
+            $t['apartamentos'] = $this->query(
+                "SELECT a.*, hp.usuario_id,
+                        u.nombre, u.apellido, u.email, u.telefono, u.documento_identidad{$vehiculoSql}{$placaSql}
+                 FROM apartamentos a
+                 LEFT JOIN historial_propiedad hp ON hp.apartamento_id = a.id AND hp.fecha_fin IS NULL
+                 LEFT JOIN usuarios u ON u.id = hp.usuario_id
+                 WHERE a.torre_id = ?
+                 ORDER BY CAST(a.numero AS UNSIGNED), a.numero",
+                [$t['id']]
+            )->fetchAll();
             if (!$tieneVehiculo) {
                 foreach ($t['apartamentos'] as &$a) { $a['tipo_vehiculo'] = 'ninguno'; }
                 unset($a);
@@ -50,6 +32,7 @@ class ApartamentoModel extends BaseModel {
                 unset($a);
             }
         }
+        unset($t);
         return $torres;
     }
 
@@ -99,9 +82,9 @@ class ApartamentoModel extends BaseModel {
 
     /**
      * Motivos por los que un apartamento NO se puede eliminar (arreglo vacío = sí se puede).
-     * Solo se borra una unidad que no tiene a nadie ni nada a su nombre: con titular vigente,
-     * facturas, solicitudes que la señalan o residentes activos hay historia que no se puede
-     * perder (y las llaves foráneas tampoco lo permitirían).
+     * Solo se borra una unidad que no tiene a nadie ni nada a su nombre. Las comprobaciones de
+     * facturas y solicitudes se mantienen porque esas tablas siguen existiendo en la base de
+     * datos y sus llaves foráneas impedirían el borrado; aquí solo se informa el motivo.
      */
     public function bloqueosApartamento(int $id): array {
         $cuenta = fn(string $sql) => (int) $this->query($sql, [$id])->fetchColumn();
@@ -111,10 +94,7 @@ class ApartamentoModel extends BaseModel {
             $motivos[] = 'tiene un titular asignado';
         }
         if (($n = $cuenta("SELECT COUNT(*) FROM facturas WHERE apartamento_id = ?")) > 0) {
-            $motivos[] = "tiene {$n} factura(s)";
-        }
-        if (($n = $cuenta("SELECT COUNT(*) FROM tickets WHERE apartamento_id = ?")) > 0) {
-            $motivos[] = "{$n} solicitud(es) lo señalan como posible implicado";
+            $motivos[] = "tiene {$n} registro(s) de facturación";
         }
         if (($n = $cuenta("SELECT COUNT(*) FROM residentes_hogar WHERE apartamento_id = ? AND activo = 1")) > 0) {
             $motivos[] = "tiene {$n} residente(s) del hogar";
@@ -151,8 +131,7 @@ class ApartamentoModel extends BaseModel {
     }
 
     /**
-     * Elimina una torre con todos sus apartamentos, solo si TODOS se pueden eliminar: basta
-     * uno con titular, facturas, solicitudes o residentes para que no se toque nada.
+     * Elimina una torre con todos sus apartamentos, solo si TODOS se pueden eliminar.
      * Devuelve ['error' => string|null, 'apartamentos' => cuántos se borraron].
      */
     public function eliminarTorre(int $id): array {
@@ -191,8 +170,7 @@ class ApartamentoModel extends BaseModel {
 
 $am = new ApartamentoModel();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$esCelador) {
-    // Los formularios ya enviaban el token, pero nadie lo verificaba.
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Auth::verificarCsrf();
     $action = filter_input(INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS);
     if ($action === 'editar_torre') {
@@ -215,8 +193,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$esCelador) {
             (float) filter_input(INPUT_POST, 'area', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION)
         );
     } elseif ($action === 'eliminar_apto' || $action === 'eliminar_torre') {
-        // Eliminar es definitivo: el modelo se niega si la unidad tiene titular, facturas,
-        // solicitudes o residentes, y cada eliminación queda en la auditoría.
+        // Eliminar es definitivo: el modelo se niega si la unidad tiene titular, historial o
+        // residentes, y cada eliminación queda en la auditoría.
         require_once __DIR__ . '/../../models/AuditoriaModel.php';
         $auditoria = new AuditoriaModel();
         if ($action === 'eliminar_apto') {
@@ -246,24 +224,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$esCelador) {
     exit;
 }
 
-$torres           = $am->getTorresConApartamentos();
-
-// Índice ligero para el buscador del celador (torre, número, titular y primera placa). El
-// detalle completo de cada apartamento ya no va en la página: lo pide el navegador al abrir
-// la ventana (routes/apartamentos.php), porque con un conjunto grande pesaba más de 1 MB.
-$aptoDataJS = [];
-// Solo el celador tiene el buscador: al administrador no se le envía el índice.
-foreach ($esCelador ? $torres : [] as $torre) {
-    foreach ($torre['apartamentos'] as $a) {
-        $aptoDataJS[$a['id']] = [
-            'numero'  => $a['numero'],
-            'torre'   => $torre['nombre'],
-            'titular' => !empty($a['usuario_id'])
-                ? ['nombre' => $a['nombre'] . ' ' . $a['apellido'], 'placa' => $a['placa_vehiculo'] ?? null]
-                : null,
-        ];
-    }
-}
+$torres = $am->getTorresConApartamentos();
 
 $pageTitle = 'Apartamentos – Habbit';
 ?>
@@ -276,32 +237,13 @@ $pageTitle = 'Apartamentos – Habbit';
             <h1 class="text-2xl font-bold text-dark">Torres y Apartamentos</h1>
             <p class="text-slate-500">Mapa físico del conjunto residencial.</p>
         </div>
-        <?php if (!$esCelador): ?>
         <button onclick="toggleModal('modalTorre'); actualizarPreviewTorre()"
                 class="border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
             <i class="fa-solid fa-building-circle-arrow-right"></i> Nueva torre
         </button>
-        <?php endif; ?>
     </div>
 
     <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
-
-    <?php if ($esCelador): ?>
-    <!-- Buscador celador -->
-    <div class="mb-6 relative">
-        <div class="relative">
-            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-            <label for="buscadorTorres" class="sr-only">Buscar por torre, apartamento o nombre</label>
-            <input type="text" id="buscadorTorres"
-                   placeholder="Buscar por torre, apartamento o nombre del titular..."
-                   autocomplete="off"
-                   aria-label="Buscar por torre, apartamento o nombre"
-                   class="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white shadow-sm">
-        </div>
-        <div id="buscadorTorresResultados"
-             class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 z-30 max-h-80 overflow-y-auto"></div>
-    </div>
-    <?php endif; ?>
 
     <!-- Tarjetas de torres -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -320,12 +262,10 @@ $pageTitle = 'Apartamentos – Habbit';
             </div>
         </button>
         <div class="flex items-center gap-2 flex-shrink-0">
-            <?php if (!$esCelador): ?>
             <button onclick="abrirEditarTorre(<?= $torre['id'] ?>, '<?= htmlspecialchars(addslashes($torre['nombre'])) ?>', <?= $torre['pisos'] ?>)"
                     class="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition" title="Editar torre">
                 <i class="fa-solid fa-pen-to-square"></i>
             </button>
-            <?php endif; ?>
             <span class="bg-primary/10 text-primary text-sm font-bold px-3 py-1.5 rounded-full">
                 <?= count($torre['apartamentos']) ?>
             </span>
@@ -409,15 +349,11 @@ $pageTitle = 'Apartamentos – Habbit';
             <span class="flex items-center gap-1.5 text-xs text-slate-500">
                 <span class="w-3 h-3 rounded bg-slate-100 border border-slate-300 inline-block"></span> Vacío
             </span>
-            <span class="flex items-center gap-1.5 text-xs text-slate-500">
-                <i class="fa-solid fa-square-parking text-primary text-[10px]"></i> Con parqueadero
-            </span>
         </div>
 
         <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 xl:grid-cols-8 gap-2">
             <?php foreach ($torre['apartamentos'] as $a):
                 $tieneResidente = !empty($a['usuario_id']);
-                $tieneParqueo   = !empty($a['tipo_parqueadero']) && $a['tipo_parqueadero'] !== 'ninguno';
                 $bg = $tieneResidente
                     ? 'bg-primary/10 border-primary/30 hover:bg-primary/20'
                     : 'bg-slate-50 border-slate-200 hover:bg-slate-100';
@@ -431,9 +367,6 @@ $pageTitle = 'Apartamentos – Habbit';
                 </span>
                 <?php else: ?>
                 <span class="block text-slate-400 text-[10px] mt-0.5">Vacío</span>
-                <?php endif; ?>
-                <?php if ($tieneParqueo): ?>
-                <i class="fa-solid fa-square-parking text-primary text-[9px] mt-0.5 block"></i>
                 <?php endif; ?>
             </button>
             <?php endforeach; ?>
@@ -473,17 +406,9 @@ $pageTitle = 'Apartamentos – Habbit';
             <!-- Titular -->
             <div>
                 <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                    <i class="fa-solid fa-user text-slate-300"></i> Titular
+                    <i class="fa-solid fa-user text-slate-300"></i> Titular y vehículos
                 </p>
                 <div id="det-titular-bloque"></div>
-            </div>
-
-            <!-- Vehículo y Parqueadero -->
-            <div>
-                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                    <i class="fa-solid fa-car text-slate-300"></i> Vehículo y Parqueadero
-                </p>
-                <div id="det-parqueadero-bloque"></div>
             </div>
 
             <!-- Residentes del hogar -->
@@ -495,17 +420,8 @@ $pageTitle = 'Apartamentos – Habbit';
                 <div id="det-residentes-bloque"></div>
             </div>
 
-            <!-- Facturas recientes -->
-            <div>
-                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                    <i class="fa-solid fa-file-invoice-dollar text-slate-300"></i> Facturas recientes
-                </p>
-                <div id="det-facturas-bloque"></div>
-            </div>
-
-            <?php if (!$esCelador): ?>
-            <!-- Eliminar apartamento (solo administrador). El servidor es quien decide si se
-                 puede; aquí solo se adelanta el motivo para no mandar un intento inútil. -->
+            <!-- Eliminar apartamento. El servidor es quien decide si se puede; aquí solo se
+                 adelanta el motivo para no mandar un intento inútil. -->
             <form method="POST" class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3"
                   onsubmit="return confirm('¿Eliminar este apartamento? Esta acción no se puede deshacer.')">
                 <input type="hidden" name="action" value="eliminar_apto">
@@ -517,7 +433,6 @@ $pageTitle = 'Apartamentos – Habbit';
                     <i class="fa-solid fa-trash mr-1.5"></i>Eliminar apartamento
                 </button>
             </form>
-            <?php endif; ?>
 
         </div>
     </div>
@@ -564,7 +479,7 @@ $pageTitle = 'Apartamentos – Habbit';
         </form>
 
         <!-- Eliminar la torre con todos sus apartamentos: solo si ninguno tiene titular,
-             facturas, solicitudes ni residentes (lo decide eliminarTorre() en el servidor). -->
+             historial o residentes (lo decide eliminarTorre() en el servidor). -->
         <form method="POST" class="mt-5 pt-4 border-t border-slate-100"
               onsubmit="return confirm('¿Eliminar esta torre y TODOS sus apartamentos? Esta acción no se puede deshacer.')">
             <input type="hidden" name="action"   value="eliminar_torre">
@@ -574,14 +489,12 @@ $pageTitle = 'Apartamentos – Habbit';
                     class="w-full py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-medium hover:bg-red-50 transition">
                 <i class="fa-solid fa-trash mr-1.5"></i>Eliminar torre y sus apartamentos
             </button>
-            <p class="text-xs text-slate-400 mt-2">Solo se elimina si ningún apartamento tiene titular, facturas, solicitudes ni residentes.</p>
+            <p class="text-xs text-slate-400 mt-2">Solo se elimina si ningún apartamento tiene titular, historial ni residentes.</p>
         </form>
     </div>
 </div>
 
 <script>
-const aptoData = <?= json_encode($aptoDataJS, JSON_UNESCAPED_UNICODE) ?>;
-
 async function abrirDetalle(id) {
     const d = await cargarDetalleApto(id);   // assets/js/common.js
     if (!d) return;
@@ -595,7 +508,6 @@ async function abrirDetalle(id) {
     if (elimBtn) {
         const motivo = d.titular ? 'tiene un titular asignado'
                      : d.residentes.length ? 'tiene residentes del hogar registrados'
-                     : d.facturas.length ? 'tiene facturas'
                      : '';
         setVal('det-eliminar-id', id);
         elimBtn.disabled = motivo !== '';
@@ -604,20 +516,14 @@ async function abrirDetalle(id) {
             : 'Unidad vacía: se puede eliminar.');
     }
 
-    // Titular y parqueadero: los bloques los arma assets/js/common.js
-    document.getElementById('det-titular-bloque').innerHTML     = htmlTitularApto(d.titular);
-    document.getElementById('det-parqueadero-bloque').innerHTML = htmlParqueaderoApto(d.spots, !!d.titular);
+    // Titular (incluye sus vehículos) y residentes: los bloques los arma assets/js/common.js
+    document.getElementById('det-titular-bloque').innerHTML = htmlTitularApto(d.titular);
 
-    // ── Residentes del hogar ─────────────────────────────────────────
     const resBloque = document.getElementById('det-residentes-bloque');
     const resCnt    = document.getElementById('det-residentes-count');
     if (resCnt) resCnt.textContent = d.residentes.length ? `${d.residentes.length}` : '';
 
-    resBloque.innerHTML = htmlResidentesHogar(d.residentes, !!d.titular);   // assets/js/common.js
-
-    // ── Facturas recientes ───────────────────────────────────────────
-    const facBloque = document.getElementById('det-facturas-bloque');
-    facBloque.innerHTML = htmlFacturasRecientes(d.facturas);   // assets/js/common.js
+    resBloque.innerHTML = htmlResidentesHogar(d.residentes, !!d.titular);
 
     document.getElementById('modalDetalle')?.classList.remove('hidden');
 }
@@ -676,28 +582,6 @@ document.addEventListener('DOMContentLoaded', actualizarPreviewTorre);
 document.addEventListener('click', e => {
     if (e.target.id === 'modalDetalle') e.target.classList.add('hidden');
 });
-
-// ── Buscador celador (Torres) ─────────────────────────────────────────────
-// Buscador de apartamentos por torre, número o titular (esqueleto en assets/js/common.js)
-document.addEventListener('DOMContentLoaded', () => buscadorDesplegable(
-    'buscadorTorres', 'buscadorTorresResultados',
-    q => Object.entries(aptoData)
-        .filter(([, a]) => (a.torre ?? '').toLowerCase().includes(q)
-                        || (a.numero ?? '').toLowerCase().includes(q)
-                        || (a.titular?.nombre ?? '').toLowerCase().includes(q))
-        .map(([id, a]) => ({id, ...a})),
-    a => {
-        const titNombre = a.titular ? escHtml(a.titular.nombre) : '<span class="text-slate-400">Sin titular</span>';
-        const placa = a.titular?.placa ? `<span class="text-[10px] font-mono bg-slate-100 px-1.5 py-0.5 rounded-full ml-1">${escHtml(a.titular.placa)}</span>` : '';
-        return {
-            alAbrir: `abrirDetalle(${a.id})`,
-            fondo:   'bg-primary/10',
-            icono:   'fa-door-open text-primary',
-            cuerpo:  `<p class="text-sm font-semibold text-dark leading-tight">${escHtml(a.torre)} – Apto ${escHtml(a.numero)}</p>
-                      <p class="text-xs text-slate-500 truncate">${titNombre}${placa}</p>`,
-        };
-    }
-));
 </script>
 
 </div></body></html>

@@ -1,30 +1,34 @@
 <?php
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
-require_once __DIR__ . '/../../models/FacturaModel.php';
-require_once __DIR__ . '/../../models/TicketModel.php';
 require_once __DIR__ . '/../../models/UsuarioModel.php';
+require_once __DIR__ . '/../../models/DetalleApartamentoModel.php';
+require_once __DIR__ . '/../../models/LlamadoAtencionModel.php';
+require_once __DIR__ . '/../../models/EncuestaModel.php';
+require_once __DIR__ . '/../../models/ReservaModel.php';
 
 Auth::requerir('administrador');
 
 $rolLabel = ucfirst(Auth::rolActual()); // "Administrador" o "Ingeniero" (solo lo ve el propio usuario)
 
-$fm     = new FacturaModel();
-$tm     = new TicketModel();
-$um     = new UsuarioModel();
+$um        = new UsuarioModel();
+$dm        = new DetalleApartamentoModel();
+$lm        = new LlamadoAtencionModel();
+$em        = new EncuestaModel();
+$rm        = new ReservaModel();
 
-$resumen   = $fm->getResumenGlobal();
-$mapaData  = $fm->getMapaTorres();
-$morosidad = $fm->getMonitorMorosidad();
-$tickets   = $tm->getParaAdministrador(['no_finales' => true]); // abiertas: sin Cerrado/Tramitado/Archivado
 $usuarios  = $um->getTodos();
+$mapaData  = $dm->getMapaTorres();
+$llamados  = $lm->getTodos(true);
+$encuestas = $em->getTodas(['estado' => 'activa']);
+$reservas  = $rm->getTodasReservas();
 
-$stats  = ['pagado' => 0, 'pendiente' => 0, 'mora' => 0];
-$montos = ['pagado' => 0, 'pendiente' => 0, 'mora' => 0];
-foreach ($resumen as $r) {
-    $stats[$r['estado']]  = $r['total'];
-    $montos[$r['estado']] = $r['monto_total'];
-}
+$usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ?? 1) === 1));
+$aptosOcupados   = count(array_filter($mapaData, fn($a) => !empty($a['titular_id'])));
+$reservasActivas = count(array_filter(
+    $reservas,
+    fn($r) => $r['estado'] === 'confirmada' && $r['fecha_reserva'] >= date('Y-m-d')
+));
 
 // Agrupar apartamentos por torre para el mapa
 $torres = [];
@@ -36,42 +40,22 @@ foreach ($mapaData as $row) {
     $torres[$tid]['apartamentos'][] = $row;
 }
 
-// El detalle de cada apartamento (titular, vehículos, residentes, facturas) ya no se arma
-// aquí para todos: lo pide el navegador al abrir la ventana (routes/apartamentos.php).
-
 $pageTitle = 'Panel Administrador – Habbit';
 
 // Logo del conjunto — misma detección que usan los demás roles vía el partial
 // views/layouts/_logo_conjunto.php. Aquí no se usa ese partial porque este
 // encabezado añade el botón de cámara para cambiarlo.
 $logoUrl = habbit_logo_conjunto();
-
-// Tickets urgentes (prioridad urgente)
-$ticketsUrgentes = count(array_filter($tickets, fn($t) => $t['prioridad'] === 'urgente'));
-
-// Usuarios activos
-$usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ?? 1) === 1));
 ?>
 <?php include_once __DIR__ . '/../layouts/head.php'; ?>
 <?php include_once __DIR__ . '/../layouts/sidebar.php'; ?>
 
 <main class="p-6 min-h-screen">
 
-    <?php if (!empty($_SESSION['success'])): ?>
-    <div class="mb-5 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 flex items-center gap-2 text-sm">
-        <i class="fa-solid fa-circle-check"></i>
-        <?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?>
-    </div>
-    <?php endif; ?>
-    <?php if (!empty($_SESSION['error'])): ?>
-    <div class="mb-5 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 flex items-center gap-2 text-sm">
-        <i class="fa-solid fa-circle-exclamation"></i>
-        <?= htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?>
-    </div>
-    <?php endif; ?>
+    <?php include_once __DIR__ . '/../layouts/_alert.php'; ?>
 
     <?php
-    // El cron diario es el único camino de los avisos de mora y los recordatorios de pago:
+    // El cron diario publica las encuestas programadas y hace la limpieza automática:
     // si lleva más de 36 h sin correr (o nunca corrió), se avisa aquí.
     $cronUltimo = habbit_cron_ultima_ejecucion();
     if (!$cronUltimo || time() - $cronUltimo['fecha'] > 36 * 3600): ?>
@@ -82,8 +66,8 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
             <?= $cronUltimo
                 ? 'La última vez fue el ' . date('d/m/Y \a \l\a\s g:i a', $cronUltimo['fecha']) . '.'
                 : 'Todavía no se han ejecutado nunca.' ?>
-            Mientras tanto no salen los avisos de mora, los recordatorios de pago ni los avisos de
-            reservas canceladas por falta de pago. Hay que programar el cron diario en el hosting.
+            Mientras tanto no se publican las encuestas programadas ni se borra la información antigua.
+            Hay que programar el cron diario en el hosting.
         </p>
     </div>
     <?php endif; ?>
@@ -129,94 +113,88 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
         <p class="text-slate-500 text-sm">Aquí encontrarás un resumen de tu panel de control como <?= htmlspecialchars($rolLabel) ?></p>
     </div>
 
-    <!-- ── 3 KPI Cards ── -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+    <!-- ── KPI Cards ── -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
 
-        <!-- Solicitudes y PQR's -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
-            <div class="flex items-center gap-3 mb-5">
-                <div class="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                    <i class="fa-solid fa-headset text-primary text-lg"></i>
-                </div>
-                <div>
-                    <p class="font-bold text-dark text-sm leading-tight">Solicitudes y PQR's</p>
-                    <p class="text-xs text-slate-400">Resumen de Solicitudes</p>
-                </div>
-            </div>
-            <div class="flex-1">
-                <p class="text-4xl font-black text-dark leading-none mb-1"><?= count($tickets) ?></p>
-                <p class="text-base font-semibold text-slate-500 mb-2">Tickets Abiertos</p>
-                <?php if ($ticketsUrgentes > 0): ?>
-                <p class="text-xs text-red-500 font-semibold mb-5">Urgentes o Críticos: <?= $ticketsUrgentes ?></p>
-                <?php else: ?>
-                <p class="text-xs text-slate-400 mb-5">Sin tickets urgentes</p>
-                <?php endif; ?>
-            </div>
-            <a href="tickets.php" class="text-sm text-primary hover:underline font-medium flex items-center gap-1.5 mt-auto">
-                Ver todas las solicitudes <i class="fa-solid fa-arrow-right text-xs"></i>
-            </a>
-        </div>
-
-        <!-- Estado de Cartera -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
-            <div class="flex items-center gap-3 mb-5">
-                <div class="w-11 h-11 rounded-full bg-success/10 flex items-center justify-center flex-shrink-0">
-                    <i class="fa-solid fa-coins text-success text-lg"></i>
-                </div>
-                <div>
-                    <p class="font-bold text-dark text-sm leading-tight">Estado de Cartera</p>
-                    <p class="text-xs text-slate-400">Resumen Financiero</p>
-                </div>
-            </div>
-            <div class="flex-1 space-y-2.5 mb-5">
-                <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-success flex-shrink-0"></span>
-                    <p class="text-sm text-slate-600">
-                        Inmuebles al Día: <span class="font-bold text-dark"><?= $stats['pagado'] ?></span>
-                    </p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-warning flex-shrink-0"></span>
-                    <p class="text-sm text-slate-600">
-                        Inmuebles Pendientes: <span class="font-bold text-dark"><?= $stats['pendiente'] ?></span>
-                    </p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <i class="fa-solid fa-triangle-exclamation text-danger text-xs flex-shrink-0"></i>
-                    <p class="text-sm text-slate-600">
-                        Inmuebles en Mora: <span class="font-bold text-dark"><?= $stats['mora'] ?></span>
-                    </p>
-                </div>
-                <?php if ($montos['mora'] > 0): ?>
-                <p class="text-xs text-red-500 font-semibold pl-4">
-                    Valor en mora: $<?= number_format($montos['mora'], 0, ',', '.') ?>
-                </p>
-                <?php endif; ?>
-            </div>
-            <a href="<?= BASE_URL ?>views/contador/reporte.php" class="text-sm text-primary hover:underline font-medium flex items-center gap-1.5 mt-auto">
-                Ver Informe Completo <i class="fa-solid fa-arrow-right text-xs"></i>
-            </a>
-        </div>
-
-        <!-- Total de Usuarios -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
+        <!-- Usuarios -->
+        <a href="usuarios.php" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col hover:shadow-md transition">
             <div class="flex items-center gap-3 mb-5">
                 <div class="w-11 h-11 rounded-full bg-indigo-50 flex items-center justify-center flex-shrink-0">
                     <i class="fa-solid fa-users text-indigo-500 text-lg"></i>
                 </div>
                 <div>
-                    <p class="font-bold text-dark text-sm leading-tight">Total de Usuarios</p>
+                    <p class="font-bold text-dark text-sm leading-tight">Usuarios</p>
                     <p class="text-xs text-slate-400">Miembros registrados</p>
                 </div>
             </div>
             <div class="flex-1">
                 <p class="text-4xl font-black text-dark leading-none mb-1"><?= $usuariosActivos ?></p>
-                <p class="text-base font-semibold text-slate-500 mb-5">Usuarios Activos</p>
+                <p class="text-base font-semibold text-slate-500 mb-5">Usuarios activos</p>
             </div>
-            <a href="usuarios.php" class="text-sm text-primary hover:underline font-medium flex items-center gap-1.5 mt-auto">
+            <span class="text-sm text-primary font-medium flex items-center gap-1.5 mt-auto">
                 Ver todos los usuarios <i class="fa-solid fa-arrow-right text-xs"></i>
-            </a>
-        </div>
+            </span>
+        </a>
+
+        <!-- Apartamentos -->
+        <a href="apartamentos.php" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col hover:shadow-md transition">
+            <div class="flex items-center gap-3 mb-5">
+                <div class="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-building text-primary text-lg"></i>
+                </div>
+                <div>
+                    <p class="font-bold text-dark text-sm leading-tight">Apartamentos</p>
+                    <p class="text-xs text-slate-400">Unidades del conjunto</p>
+                </div>
+            </div>
+            <div class="flex-1">
+                <p class="text-4xl font-black text-dark leading-none mb-1"><?= $aptosOcupados ?></p>
+                <p class="text-base font-semibold text-slate-500 mb-5">de <?= count($mapaData) ?> ocupados</p>
+            </div>
+            <span class="text-sm text-primary font-medium flex items-center gap-1.5 mt-auto">
+                Gestionar apartamentos <i class="fa-solid fa-arrow-right text-xs"></i>
+            </span>
+        </a>
+
+        <!-- Llamados de atención -->
+        <a href="llamados.php" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col hover:shadow-md transition">
+            <div class="flex items-center gap-3 mb-5">
+                <div class="w-11 h-11 rounded-full bg-danger/10 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-danger text-lg"></i>
+                </div>
+                <div>
+                    <p class="font-bold text-dark text-sm leading-tight">Llamados de atención</p>
+                    <p class="text-xs text-slate-400">Vigentes</p>
+                </div>
+            </div>
+            <div class="flex-1">
+                <p class="text-4xl font-black text-dark leading-none mb-1"><?= count($llamados) ?></p>
+                <p class="text-base font-semibold text-slate-500 mb-5">Llamados activos</p>
+            </div>
+            <span class="text-sm text-primary font-medium flex items-center gap-1.5 mt-auto">
+                Ver llamados <i class="fa-solid fa-arrow-right text-xs"></i>
+            </span>
+        </a>
+
+        <!-- Reservas -->
+        <a href="reservas.php" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col hover:shadow-md transition">
+            <div class="flex items-center gap-3 mb-5">
+                <div class="w-11 h-11 rounded-full bg-success/10 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-calendar-check text-success text-lg"></i>
+                </div>
+                <div>
+                    <p class="font-bold text-dark text-sm leading-tight">Reservas</p>
+                    <p class="text-xs text-slate-400">Espacios comunes</p>
+                </div>
+            </div>
+            <div class="flex-1">
+                <p class="text-4xl font-black text-dark leading-none mb-1"><?= $reservasActivas ?></p>
+                <p class="text-base font-semibold text-slate-500 mb-5">Reservas próximas</p>
+            </div>
+            <span class="text-sm text-primary font-medium flex items-center gap-1.5 mt-auto">
+                Gestionar reservas <i class="fa-solid fa-arrow-right text-xs"></i>
+            </span>
+        </a>
     </div>
 
     <!-- ── Accesos rápidos ── -->
@@ -237,25 +215,25 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
             </span>
         </button>
 
-        <button onclick="toggleModal('modalMorosidad')"
-                class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex items-center justify-between hover:border-danger/40 hover:shadow-md transition text-left w-full group">
+        <a href="encuestas.php"
+           class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex items-center justify-between hover:border-primary/40 hover:shadow-md transition text-left w-full group">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-danger/10 flex items-center justify-center group-hover:bg-danger/20 transition">
-                    <i class="fa-solid fa-chart-line text-danger"></i>
+                <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition">
+                    <i class="fa-solid fa-square-poll-vertical text-primary"></i>
                 </div>
                 <div>
-                    <p class="font-bold text-dark text-sm">Monitor de morosidad</p>
-                    <p class="text-xs text-slate-400">Residentes con deudas</p>
+                    <p class="font-bold text-dark text-sm">Encuestas</p>
+                    <p class="text-xs text-slate-400">Consulta la opinión de los titulares</p>
                 </div>
             </div>
-            <span class="bg-danger/10 text-danger text-sm font-bold px-3 py-1.5 rounded-full">
-                <?= count($morosidad) ?>
+            <span class="bg-primary/10 text-primary text-sm font-bold px-3 py-1.5 rounded-full">
+                <?= count($encuestas) ?>
             </span>
-        </button>
+        </a>
     </div>
 </main>
 
-<!-- Modal subir logo -->
+<!-- Modal identidad del conjunto -->
 <div id="modalLogo" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-5">
@@ -281,40 +259,6 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
             <button type="submit"
                     class="w-full py-2.5 rounded-xl bg-primary hover:bg-blue-500 text-white font-semibold text-sm transition">
                 <i class="fa-solid fa-floppy-disk mr-2"></i>Guardar nombre
-            </button>
-        </form>
-
-        <hr class="border-slate-100 mb-4">
-        <!-- Datos que encabezan la factura del titular (migración v28) -->
-        <p class="text-xs font-semibold text-slate-500 mb-3">Datos para la factura</p>
-        <form method="POST" action="<?= BASE_URL ?>routes/admin.php" class="space-y-3 mb-5">
-            <input type="hidden" name="action" value="actualizar_datos_conjunto">
-            <?= Auth::campoCsrf() ?>
-            <?php
-            $datosConjunto = habbit_datos_conjunto();
-            $camposConjunto = [
-                ['nit',       'NIT',       'text',  30,  'Ej: 901508071'],
-                ['direccion', 'Dirección', 'text',  200, 'Ej: CLL 6 SUR 24 180 MADRID (CUNDINAMARCA)'],
-                ['telefono',  'Teléfono',  'text',  30,  'Ej: 3026434910'],
-                ['email',     'Email',     'email', 120, 'Ej: administracion@conjunto.com'],
-            ];
-            foreach ($camposConjunto as [$campo, $label, $tipo, $max, $ph]): ?>
-            <div>
-                <label for="dc-<?= $campo ?>" class="block text-xs font-medium text-slate-600 mb-1"><?= $label ?></label>
-                <input type="<?= $tipo ?>" id="dc-<?= $campo ?>" name="<?= $campo ?>" maxlength="<?= $max ?>"
-                       value="<?= htmlspecialchars($datosConjunto[$campo]) ?>" placeholder="<?= htmlspecialchars($ph) ?>"
-                       class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-            </div>
-            <?php endforeach; ?>
-            <div>
-                <label for="dc-info_legal" class="block text-xs font-medium text-slate-600 mb-1">Información legal</label>
-                <textarea id="dc-info_legal" name="info_legal" rows="4" maxlength="3000"
-                          class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"><?= htmlspecialchars($datosConjunto['info_legal']) ?></textarea>
-                <p class="text-[11px] text-slate-400 mt-1">Aparece al pie de la factura que ve el titular al pagar.</p>
-            </div>
-            <button type="submit"
-                    class="w-full py-2.5 rounded-xl bg-primary hover:bg-blue-500 text-white font-semibold text-sm transition">
-                <i class="fa-solid fa-floppy-disk mr-2"></i>Guardar datos
             </button>
         </form>
 
@@ -373,13 +317,7 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
                 </p>
                 <div class="grid grid-cols-4 gap-1.5">
                     <?php foreach ($torre['apartamentos'] as $apto):
-                        $color = match($apto['estado']) {
-                            'mora'         => 'semaforo-rojo',
-                            'pendiente'    => 'semaforo-amarillo',
-                            'pagado'       => 'semaforo-verde',
-                            'sin_facturas' => 'bg-blue-200',
-                            default        => 'bg-slate-200',
-                        };
+                        $color = !empty($apto['titular_id']) ? 'bg-primary/70' : 'bg-slate-300';
                     ?>
                     <button type="button" onclick="abrirDetalleApto(<?= $apto['apartamento_id'] ?>)"
                             class="h-9 w-full rounded-lg <?= $color ?> flex items-center justify-center cursor-pointer transition-transform hover:scale-110 hover:brightness-110"
@@ -394,58 +332,12 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
             <?php endforeach; ?>
         </div>
         <div class="flex flex-wrap items-center gap-4 mt-5 pt-4 border-t border-slate-100 text-xs text-slate-500">
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded semaforo-verde inline-block"></span> Pagado</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded semaforo-amarillo inline-block"></span> Pendiente</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded semaforo-rojo inline-block"></span> Mora</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-blue-200 inline-block"></span> Sin facturas</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-200 inline-block"></span> Vacío</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-primary/70 inline-block"></span> Ocupado</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-300 inline-block"></span> Vacío</span>
         </div>
         <?php endif; ?>
     </div>
 </div>
-
-<!-- Modal Tickets abiertos -->
-<div id="modalTickets" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between mb-5">
-            <h3 class="font-bold text-dark text-lg">
-                <i class="fa-solid fa-ticket text-warning mr-2"></i>Solicitudes abiertas
-                <span class="ml-2 bg-warning/15 text-warning text-sm font-bold px-2.5 py-1 rounded-full"><?= count($tickets) ?></span>
-            </h3>
-            <button onclick="toggleModal('modalTickets')" class="text-slate-400 hover:text-slate-600">
-                <i class="fa-solid fa-xmark text-xl"></i>
-            </button>
-        </div>
-        <div class="space-y-3">
-            <?php foreach ($tickets as $t):
-                $prioColor = match($t['prioridad']) {
-                    'urgente' => 'border-l-red-500',
-                    'media'   => 'border-l-yellow-400',
-                    default   => 'border-l-slate-300',
-                };
-            ?>
-            <div class="border-l-4 <?= $prioColor ?> pl-3 py-1">
-                <p class="text-sm font-medium text-dark"><?= htmlspecialchars($t['titulo']) ?></p>
-                <p class="text-xs text-slate-400">
-                    <?= htmlspecialchars($t['creador_nombre']) ?> ·
-                    <?= date('d/m/Y', strtotime($t['creado_en'])) ?>
-                </p>
-            </div>
-            <?php endforeach; ?>
-            <?php if (empty($tickets)): ?>
-            <div class="text-center py-8">
-                <i class="fa-solid fa-circle-check text-success text-3xl mb-2"></i>
-                <p class="text-slate-400 text-sm">Sin solicitudes abiertas</p>
-            </div>
-            <?php endif; ?>
-        </div>
-        <a href="tickets.php" class="mt-5 block text-center text-sm text-primary hover:underline border-t border-slate-100 pt-4">
-            Ver todas las solicitudes →
-        </a>
-    </div>
-</div>
-
-<?php $linkFacturasMorosidad = 'facturas.php'; include_once __DIR__ . '/../layouts/_monitor_morosidad.php'; ?>
 
 <!-- Modal detalle apartamento (se abre encima del mapa) -->
 <div id="modalDetalleApto" class="fixed inset-0 bg-black/40 z-[60] hidden flex items-center justify-center p-4">
@@ -471,16 +363,9 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
             <!-- Titular -->
             <div>
                 <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                    <i class="fa-solid fa-user text-slate-300"></i> Titular
+                    <i class="fa-solid fa-user text-slate-300"></i> Titular y vehículos
                 </p>
                 <div id="da-titular"></div>
-            </div>
-            <!-- Vehículo y Parqueadero -->
-            <div>
-                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                    <i class="fa-solid fa-car text-slate-300"></i> Vehículo y Parqueadero
-                </p>
-                <div id="da-parqueadero"></div>
             </div>
             <!-- Residentes -->
             <div>
@@ -490,24 +375,14 @@ $usuariosActivos = count(array_filter($usuarios, fn($u) => (int)($u['activo'] ??
                 </p>
                 <div id="da-residentes"></div>
             </div>
-            <!-- Facturas -->
-            <div>
-                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                    <i class="fa-solid fa-file-invoice-dollar text-slate-300"></i> Facturas recientes
-                </p>
-                <div id="da-facturas"></div>
-            </div>
         </div>
     </div>
 </div>
 
 <script>
 const estadoInfo = {
-    mora:         { texto: 'En mora',      clase: 'bg-red-100 text-red-700' },
-    pendiente:    { texto: 'Pendiente',    clase: 'bg-yellow-100 text-yellow-700' },
-    pagado:       { texto: 'Al día',       clase: 'bg-green-100 text-green-700' },
-    sin_facturas: { texto: 'Sin facturas', clase: 'bg-blue-100 text-blue-700' },
-    vacio:        { texto: 'Vacío',        clase: 'bg-slate-100 text-slate-500' },
+    ocupado: { texto: 'Ocupado', clase: 'bg-green-100 text-green-700' },
+    vacio:   { texto: 'Vacío',   clase: 'bg-slate-100 text-slate-500' },
 };
 async function abrirDetalleApto(id) {
     const d = await cargarDetalleApto(id);   // assets/js/common.js
@@ -521,34 +396,18 @@ async function abrirDetalleApto(id) {
         badge.className   = 'text-[10px] font-semibold px-2 py-0.5 rounded-full mt-0.5 inline-block ' + ei.clase;
     }
 
-    // Titular y parqueadero: los bloques los arma assets/js/common.js
-    document.getElementById('da-titular').innerHTML     = htmlTitularApto(d.titular);
-    document.getElementById('da-parqueadero').innerHTML = htmlParqueaderoApto(d.spots, !!d.titular);
+    // Titular (incluye sus vehículos) y residentes: los bloques los arma assets/js/common.js
+    document.getElementById('da-titular').innerHTML = htmlTitularApto(d.titular);
 
-    // ── Residentes del hogar ─────────────────────────────────────
     const resEl  = document.getElementById('da-residentes');
     const resCnt = document.getElementById('da-res-count');
     resCnt.textContent = d.residentes.length || '';
-    resEl.innerHTML = htmlResidentesHogar(d.residentes, !!d.titular);   // assets/js/common.js
-
-    // ── Facturas recientes ───────────────────────────────────────
-    const facEl = document.getElementById('da-facturas');
-    facEl.innerHTML = htmlFacturasRecientes(d.facturas);   // assets/js/common.js
-
-    // Deuda en mora destacada — limpiar banner anterior antes de insertar
-    facEl.parentElement.querySelectorAll('.da-deuda-banner').forEach(el => el.remove());
-    if (d.deuda > 0) {
-        facEl.insertAdjacentHTML('beforebegin', `
-            <div class="da-deuda-banner bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center justify-between -mt-2 mb-2">
-                <p class="text-xs font-medium text-red-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Saldo pendiente</p>
-                <p class="text-base font-black text-red-700">${fmt(d.deuda)}</p>
-            </div>`);
-    }
+    resEl.innerHTML = htmlResidentesHogar(d.residentes, !!d.titular);
 
     document.getElementById('modalDetalleApto')?.classList.remove('hidden');
 }
 
-['modalMapaTorres','modalTickets','modalMorosidad'].forEach(id => {
+['modalMapaTorres'].forEach(id => {
     document.getElementById(id)?.addEventListener('click', e => {
         if (e.target === document.getElementById(id)) toggleModal(id);
     });

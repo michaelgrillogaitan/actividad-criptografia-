@@ -5,13 +5,13 @@
  * Incluir al final de cualquier vista que lo requiera, justo antes de </body>:
  *   <?php include_once __DIR__ . '/../layouts/chatbot_widget.php'; ?>
  *
- * Roles soportados: administrador | celador | convivencia
- * Solo se muestra para esos tres roles.
+ * Roles soportados: administrador (ingeniero cuenta como administrador)
+ * Solo se muestra para ese rol.
  */
 
 $rolActual    = $_SESSION['usuario_rol'] ?? '';
 if ($rolActual === 'ingeniero') { $rolActual = 'administrador'; }
-$rolesPermitidos = ['administrador', 'celador', 'convivencia'];
+$rolesPermitidos = ['administrador'];
 
 if (!in_array($rolActual, $rolesPermitidos, true)) return;
 
@@ -34,7 +34,7 @@ $avatarBot = '<div class="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 mt-
 
 <!-- ── Botón flotante ─────────────────────────────────────────────────────── -->
 <button id="chatbotToggle"
-        aria-label="Abrir a Flynn, el asistente de convivencia"
+        aria-label="Abrir a Flynn, el asistente del conjunto"
         class="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full shadow-lg overflow-hidden
                bg-white border border-slate-200 text-primary flex items-center justify-center
                transition-all duration-200 hover:scale-110">
@@ -83,7 +83,7 @@ $avatarBot = '<div class="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 mt-
             <?= $avatarBot ?>
             <div class="bg-slate-100 rounded-2xl rounded-tl-none px-4 py-2.5 max-w-[80%]">
                 <p class="text-slate-700 text-sm leading-relaxed">
-                    Hola, soy Flynn, el asistente de convivencia. Puedo responder preguntas
+                    Hola, soy Flynn, el asistente del conjunto. Puedo responder preguntas
                     basadas en el <strong>Manual de Convivencia</strong> del conjunto.
                     ¿En qué te puedo ayudar?
                 </p>
@@ -138,7 +138,7 @@ $avatarBot = '<div class="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 mt-
         ${AVATAR_BOT}
         <div class="bg-slate-100 rounded-2xl rounded-tl-none px-4 py-2.5 max-w-[80%]">
             <p class="text-slate-700 text-sm leading-relaxed">
-                Hola, soy Flynn, el asistente de convivencia. Puedo responder preguntas
+                Hola, soy Flynn, el asistente del conjunto. Puedo responder preguntas
                 basadas en el <strong>Manual de Convivencia</strong> del conjunto.
                 ¿En qué te puedo ayudar?
             </p>

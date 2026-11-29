@@ -13,6 +13,5 @@ match ($action) {
     'actualizar'             => $ctrl->actualizar(),
     'desactivar'             => $ctrl->desactivar(),
     'eliminar_definitivo'    => $ctrl->eliminarDefinitivo(),
-    'toggle_notif_noticias'  => $ctrl->toggleNotifNoticias(),
     default                  => header('Location: ' . BASE_URL . 'views/administrador/usuarios.php'),
 };

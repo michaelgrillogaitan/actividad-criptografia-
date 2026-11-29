@@ -29,9 +29,9 @@ unset($__u);
 
 // Ficha «Información del usuario» (se abre al hacer clic en una fila): todo lo que hay de
 // cada uno, armado aquí una sola vez con consultas agrupadas.
-require_once __DIR__ . '/../../models/ParqueaderoModel.php';
+require_once __DIR__ . '/../../models/VehiculoModel.php';
 $fichaExtra   = $um->getDetallesParaFicha();
-$vehiculosMap = (new ParqueaderoModel())->getVehiculosPorUsuario();
+$vehiculosMap = (new VehiculoModel())->getVehiculosPorUsuario();
 $fichas       = [];
 foreach ($usuarios as $u) {
     $id  = (int) $u['id'];
@@ -45,17 +45,12 @@ foreach ($usuarios as $u) {
         'telefono'   => $u['telefono'] ?? '',
         'documento'  => $u['documento_identidad'] ?? '',
         'creado'     => !empty($u['creado_en']) ? habbit_fecha_es('d \d\e F \d\e Y', $u['creado_en']) : '',
-        'notif'      => (int) ($u['notif_noticias'] ?? 1) === 1,
         'unidad'     => !empty($u['torre']) ? $u['torre'] . ' – Apto ' . $u['apartamento'] : '',
         'relacion'   => $u['tipo_relacion'] ?? '',
-        'dia_cobro'  => $u['dia_cobro'] ?? null,
         'tipo_vehiculo' => $u['tipo_vehiculo'] ?? 'ninguno',
         'placa'      => $u['placa_vehiculo'] ?? null,
         'vehiculos'  => $vehiculosMap[$id] ?? [],
-        'puestos'    => $fichaExtra['puestos'][$id] ?? [],
         'residentes' => $fichaExtra['residentes'][$id] ?? [],
-        'cartera'    => $fichaExtra['cartera'][$id] ?? ['pendientes' => 0, 'en_mora' => 0, 'pagadas' => 0, 'deuda' => 0],
-        'solicitudes'    => $ant['solicitudes'],
         'llamados'       => $ant['llamados'],
         'llamados_total' => $ant['llamados_total'],
     ];
@@ -161,8 +156,6 @@ $pageTitle = 'Usuarios – Habbit';
                             $rolColor = match($u['rol']) {
                                 'administrador' => 'bg-purple-100 text-purple-700',
                                 'titular'       => 'bg-blue-100 text-blue-700',
-                                'contador'      => 'bg-green-100 text-green-700',
-                                'celador'       => 'bg-orange-100 text-orange-700',
                                 default         => 'bg-slate-100 text-slate-600',
                             };
                             ?>
@@ -217,7 +210,7 @@ $pageTitle = 'Usuarios – Habbit';
                                     </button>
                                 </form>
                                 <form method="POST" action="<?= BASE_URL ?>routes/usuarios.php"
-                                      onsubmit="return confirm('⚠️ ¿Eliminar permanentemente a <?= htmlspecialchars(addslashes($u['nombre'] . ' ' . $u['apellido'])) ?>?\n\nEsta acción no se puede deshacer.\nSolo es posible si el usuario no tiene facturas, tickets ni historial.')">
+                                      onsubmit="return confirm('⚠️ ¿Eliminar permanentemente a <?= htmlspecialchars(addslashes($u['nombre'] . ' ' . $u['apellido'])) ?>?\n\nEsta acción no se puede deshacer.\nSolo es posible si el usuario no tiene facturas ni historial.')">
                                     <input type="hidden" name="action" value="eliminar_definitivo">
                                     <input type="hidden" name="id"     value="<?= $u['id'] ?>">
                                     <?= Auth::campoCsrf() ?>
@@ -329,13 +322,13 @@ $pageTitle = 'Usuarios – Habbit';
 <script>
 const FICHAS = <?= json_encode($fichas, JSON_UNESCAPED_UNICODE) ?>;
 
-// Ventana con toda la información del usuario. Los bloques de vehículos, parqueadero y
-// residentes son los mismos del detalle de apartamento (assets/js/common.js).
+// Ventana con toda la información del usuario. Los bloques de vehículos y residentes
+// son los mismos del detalle de apartamento (assets/js/common.js).
 function abrirFichaUsuario(id) {
     const u = FICHAS[id];
     if (!u) return;
     const rolClase = { administrador: 'bg-purple-100 text-purple-700', titular: 'bg-blue-100 text-blue-700',
-                       contador: 'bg-green-100 text-green-700', celador: 'bg-orange-100 text-orange-700' };
+                       ingeniero: 'bg-slate-100 text-slate-600' };
     const iniciales = u.nombre.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
     const titulo = t => `<p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">${t}</p>`;
     const dato   = (icono, etiqueta, valor) => `
@@ -373,38 +366,21 @@ function abrirFichaUsuario(id) {
         </div>`;
 
     if (esTitular) {
-        const c = u.cartera;
-        const debe = c.pendientes + c.en_mora;
         html += `
         <div>
             ${titulo('Vivienda')}
             <div class="bg-slate-50 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 ${dato('fa-building', 'Unidad', u.unidad ? escHtml(u.unidad) : '<span class="text-red-500">Sin asignar</span>')}
                 ${dato('fa-key', 'Tipo de relación', escHtml(relacion || '—'))}
-                ${dato('fa-calendar-day', 'Día de cobro', u.dia_cobro ? 'Día ' + escHtml(u.dia_cobro) : '—')}
-                ${dato('fa-bell', 'Avisos de noticias por correo', u.notif ? 'Activados' : 'Desactivados')}
             </div>
         </div>
         <div>
             ${titulo('Vehículos')}
-            <div class="bg-slate-50 rounded-xl px-4 pb-4 pt-2">${htmlVehiculosTitular({ ...u, dia_cobro: null })}</div>
-        </div>
-        <div>
-            ${titulo('Parqueadero asignado')}
-            ${htmlParqueaderoApto(u.puestos, true)}
+            <div class="bg-slate-50 rounded-xl px-4 pb-4 pt-2">${htmlVehiculosTitular(u)}</div>
         </div>
         <div>
             ${titulo('Residentes del hogar' + (u.residentes.length ? ' (' + u.residentes.length + ')' : ''))}
             ${htmlResidentesHogar(u.residentes, true)}
-        </div>
-        <div>
-            ${titulo('Cartera')}
-            <div class="${debe > 0 ? 'bg-red-50 border border-red-200' : 'bg-green-50 border border-green-200'} rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                <div><p class="text-lg font-black ${debe > 0 ? 'text-red-700' : 'text-green-700'}">${fmt(c.deuda)}</p><p class="text-[10px] text-slate-500">Saldo pendiente</p></div>
-                <div><p class="text-lg font-black text-dark">${c.pendientes}</p><p class="text-[10px] text-slate-500">Pendientes</p></div>
-                <div><p class="text-lg font-black ${c.en_mora > 0 ? 'text-red-700' : 'text-dark'}">${c.en_mora}</p><p class="text-[10px] text-slate-500">En mora</p></div>
-                <div><p class="text-lg font-black text-dark">${c.pagadas}</p><p class="text-[10px] text-slate-500">Pagadas</p></div>
-            </div>
         </div>`;
     }
 
@@ -413,7 +389,6 @@ function abrirFichaUsuario(id) {
         <div>
             ${titulo('Antecedentes')}
             <div class="bg-slate-50 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                ${dato('fa-ticket', 'Solicitudes radicadas en total', u.solicitudes)}
                 ${esTitular ? dato(u.llamados > 0 ? 'fa-triangle-exclamation text-red-400' : 'fa-shield-halved text-green-400',
                     'Llamados de atención' + (retirados > 0 ? ' · ' + retirados + ' retirado(s)' : ''),
                     u.llamados > 0 ? `<span class="text-red-600">${u.llamados} vigente(s)</span>` : 'Sin llamados vigentes') : ''}

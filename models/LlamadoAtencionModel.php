@@ -4,7 +4,7 @@ require_once __DIR__ . '/BaseModel.php';
 class LlamadoAtencionModel extends BaseModel {
 
     // Roles autorizados a emitir y a retirar un llamado de atención
-    public const ROLES_AUTORIZADOS = ['administrador', 'celador', 'convivencia', 'ingeniero'];
+    public const ROLES_AUTORIZADOS = ['administrador', 'ingeniero'];
 
     public function crear(array $data): int {
         $this->query(

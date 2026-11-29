@@ -3,14 +3,14 @@
  * Datos de apartamentos que las pantallas piden al vuelo (JSON).
  *   ?action=detalle&id=N → detalle de un apartamento, para la ventana que abren el mapa de
  *                          torres del inicio del administrador y la pantalla Apartamentos.
- * Lo usan el administrador y el celador, que son quienes abren esas pantallas.
+ * Lo usa el administrador, que es quien abre esas pantallas.
  */
 ob_start();
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../models/DetalleApartamentoModel.php';
 
-Auth::requerir(['administrador', 'celador']);
+Auth::requerir('administrador');
 session_write_close();   // solo lectura: no hace falta retener la sesión mientras se consulta
 
 header('Content-Type: application/json; charset=utf-8');

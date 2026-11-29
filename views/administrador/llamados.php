@@ -3,13 +3,10 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../models/LlamadoAtencionModel.php';
 
-// Vista compartida por administrador y convivencia. El celador quedó fuera: no
-// emite llamados ni los retira, así que tampoco tiene la pestaña en su menú.
-Auth::requerir(['administrador', 'convivencia']);
+// Solo el administrador gestiona los llamados de atención.
+Auth::requerir('administrador');
 
-// El celador entra a consultar y retirar, pero no puede emitir: se le oculta el
-// botón y el modal. El bloqueo real está en LlamadoController::crear().
-$puedeEmitir = in_array(Auth::rolActual(), ['administrador', 'ingeniero', 'convivencia'], true);
+$puedeEmitir = true;
 
 $model     = new LlamadoAtencionModel();
 $titulares = $model->getTitulares();

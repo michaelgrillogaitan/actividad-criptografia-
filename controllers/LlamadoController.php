@@ -41,10 +41,9 @@ class LlamadoController {
         $this->auditoria = new AuditoriaModel();
     }
 
-    // El celador NO puede emitir llamados: solo administrador y convivencia.
-    // Sí conserva poder retirarlos (ver retirar()).
+    // Solo el administrador emite llamados de atención.
     public function crear(): void {
-        Auth::requerir(['administrador', 'convivencia']);
+        Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
@@ -116,9 +115,9 @@ class LlamadoController {
         $this->volver();
     }
 
-    // Al celador se le quitó el acceso completo al módulo: ni emite ni retira.
+    // Solo el administrador retira llamados.
     public function retirar(): void {
-        Auth::requerir(['administrador', 'convivencia']);
+        Auth::requerir('administrador');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { return; }
         Auth::verificarCsrf();
 
@@ -147,11 +146,11 @@ class LlamadoController {
         $this->volver();
     }
 
-    // Descarga de un adjunto: lo alcanza el staff del módulo y el titular al que va
+    // Descarga de un adjunto: lo alcanza el administrador y el titular al que va
     // dirigido el llamado. La carpeta está bloqueada por .htaccess, así que esta es la
     // única vía para leer el archivo.
     public function descargar(): void {
-        Auth::requerir(['administrador', 'convivencia', 'titular']);
+        Auth::requerir(['administrador', 'titular']);
 
         $id  = (int) filter_input(INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT);
         $doc = $id ? $this->llamados->getDocumento($id) : null;

@@ -22,7 +22,7 @@ $tituloH   = htmlspecialchars(html_entity_decode($titulo ?? 'Nueva encuesta', EN
 $preguntaH = htmlspecialchars(html_entity_decode($pregunta ?? '', ENT_QUOTES, 'UTF-8'));
 $cierreF   = emailFmtFecha($fecha_cierre ?? date('Y-m-d'));
 $alcanceH  = htmlspecialchars($alcance ?? 'Todo el conjunto');
-$url       = rtrim($base_url ?? '', '/') . '/views/titular/noticias.php#encuesta-' . (int) ($encuesta_id ?? 0);
+$url       = rtrim($base_url ?? '', '/') . '/views/titular/encuestas.php#encuesta-' . (int) ($encuesta_id ?? 0);
 
 $filas  = emailFila('Encuesta', $tituloH);
 $filas .= emailFila('Dirigida a', $alcanceH);
