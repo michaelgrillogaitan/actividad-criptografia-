@@ -245,11 +245,6 @@ define('BREVO_API_KEY',   getenv('BREVO_API_KEY')   ?: '');
 
 // Nombre del conjunto (aparece en cabeceras y pies de todos los correos)
 define('CONJUNTO_NOMBRE', getenv('CONJUNTO_NOMBRE') ?: 'Conjunto Residencial Habbit');
-// Clave API de Google Gemini para el chatbot PHP
-// Obtener en: https://aistudio.google.com/app/apikey
-define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') ?: 'TU_CLAVE_GEMINI_AQUI');
-// Token de admin para el chatbot — mantener por compatibilidad con instalaciones Node.js existentes
-define('CHATBOT_ADMIN_TOKEN', getenv('CHATBOT_ADMIN_TOKEN') ?: '123456789');
 
 habbit_migracion('v5', function (PDO $__pdo): void {
     // Elimina duplicados en conceptos_cobro, conserva el de menor id por nombre

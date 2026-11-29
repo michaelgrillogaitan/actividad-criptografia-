@@ -26,7 +26,6 @@ $menus = [
         fa-list-check | Encuestas | administrador/encuestas.php
         fa-calendar-check | Reservas | administrador/reservas.php
         fa-file-pen | Auditoría | administrador/auditoria.php
-        fa-robot | Chatbot | administrador/chatbot_config.php
         TXT,
 ];
 
@@ -140,4 +139,3 @@ document.addEventListener('DOMContentLoaded', function () {
 }());
 </script>
 
-<?php include_once __DIR__ . '/chatbot_widget.php'; ?>
